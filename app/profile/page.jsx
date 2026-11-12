@@ -6,6 +6,7 @@ import { auth } from '@/lib/firebase';
 import { MAX_SEMESTER } from '@/lib/config';
 import { useCRDashboard, useToast, authLoadingScreen } from '@/lib/useCRDashboard';
 import AppShell from '../components/AppShell';
+import Link from 'next/link';
 
 const semesterOptions = Array.from({ length: MAX_SEMESTER }, (_, i) => i + 1);
 
@@ -162,6 +163,9 @@ export default function ProfilePage() {
             <Row label="TG name">{crData?.tgName}</Row>
             <Row label="Email">{crData?.email || user?.email}</Row>
           </dl>
+             <Link href="/delete-account" className="block text-center text-xs text-slate-500 hover:text-rose-400 underline py-2">
+     Delete my account
+   </Link>
         </section>
       )}
 
