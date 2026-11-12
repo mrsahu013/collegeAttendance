@@ -66,8 +66,12 @@ export default function Register() {
         } catch (e) {
           console.error(e);
         }
+
+        setLoading(false);
+      } else {
+        // If not logged in, redirect them to the login page
+        router.push("/login");
       }
-      setLoading(false);
     });
     return () => unsubscribe();
   }, [router]);
