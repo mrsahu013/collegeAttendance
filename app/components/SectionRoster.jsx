@@ -16,7 +16,15 @@ const smallBtn =
 const sectionLabel = (profile) =>
   profile?.section ? `Section ${profile.section}` : "Section —";
 
-export default function SectionRoster({ rows = [], loading, showToast, onChanged }) {
+export default function SectionRoster({
+  rows = [],
+  teachers = [],
+  loading,
+  showToast,
+  onChanged,
+  onAssign,
+  assigningUid = "",
+}) {
   const [selectedUid, setSelectedUid] = useState("");
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
@@ -24,6 +32,7 @@ export default function SectionRoster({ rows = [], loading, showToast, onChanged
   const [editingSid, setEditingSid] = useState(null);
   const [saving, setSaving] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [tgEdit, setTgEdit] = useState({ uid: null, value: "" });
 
   const sections = useMemo(
     () =>
@@ -67,6 +76,20 @@ export default function SectionRoster({ rows = [], loading, showToast, onChanged
     setSelectedUid(event.target.value);
     setSearch("");
     resetForm();
+    setTgEdit({ uid: null, value: "" });
+  };
+
+  const currentTg = active?.profile?.tgUid || "";
+  const tgValue = tgEdit.uid === activeUid ? tgEdit.value : currentTg;
+  const tgDirty = tgValue !== currentTg;
+  const assigning = assigningUid === activeUid;
+  const currentTgMissing =
+    !!currentTg && !teachers.some((teacher) => teacher.uid === currentTg);
+
+  const assignTg = async () => {
+    if (!active || !onAssign || !tgDirty) return;
+    await onAssign(active.uid, tgValue || null);
+    setTgEdit({ uid: null, value: "" });
   };
 
   const saveStudent = async (event) => {
@@ -215,6 +238,43 @@ export default function SectionRoster({ rows = [], loading, showToast, onChanged
             {active.profile?.tgName || "Unassigned"}
           </p>
         )}
+
+        <div className="mt-4 pt-3 border-t border-slate-800 flex flex-wrap items-end gap-2.5">
+          <label className="block min-w-0 flex-1 sm:max-w-md">
+            <span className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+              Teacher Guardian for this section
+            </span>
+            <select
+              value={tgValue}
+              onChange={(e) => setTgEdit({ uid: activeUid, value: e.target.value })}
+              className={field}
+            >
+              <option value="">Unassigned</option>
+              {teachers.map((teacher) => (
+                <option key={teacher.uid} value={teacher.uid}>
+                  {teacher.name}
+                  {teacher.username ? ` (@${teacher.username})` : ""}
+                  {teacher.active === false ? " (inactive)" : ""}
+                </option>
+              ))}
+              {currentTgMissing && (
+                <option value={currentTg}>Current TG (inactive or not listed)</option>
+              )}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={assignTg}
+            disabled={!tgDirty || assigning}
+            className={`${smallBtn} ${
+              tgDirty
+                ? "bg-purple-500/10 text-purple-300 border-purple-500/30 hover:bg-purple-500 hover:text-white"
+                : "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed"
+            }`}
+          >
+            {assigning ? "Assigning..." : "Assign TG"}
+          </button>
+        </div>
 
         <form
           onSubmit={saveStudent}

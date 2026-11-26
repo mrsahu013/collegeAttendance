@@ -555,9 +555,12 @@ export default function BranchPage() {
       {tab === "students" && (
         <SectionRoster
           rows={rows}
+          teachers={activeTeachers}
           loading={loadingClasses}
           showToast={showToast}
           onChanged={reloadClasses}
+          onAssign={assignClass}
+          assigningUid={assigningUid}
         />
       )}
 
