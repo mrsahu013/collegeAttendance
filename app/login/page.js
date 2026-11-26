@@ -4,8 +4,6 @@ import { useState } from "react";
 import { auth, db } from "@/lib/firebase";
 import {
   signInWithEmailAndPassword,
-  GoogleAuthProvider,
-  signInWithPopup,
 } from "firebase/auth";
 import { ref, get } from "firebase/database";
 import { useRouter } from "next/navigation";
@@ -25,9 +23,6 @@ const friendlyError = (err) => {
       return "Too many attempts. Please wait a few minutes or ask your HOD/TG to reset your password.";
     case "auth/network-request-failed":
       return "Network error. Check your internet connection.";
-    case "auth/popup-closed-by-user":
-    case "auth/cancelled-popup-request":
-      return "";
     default:
       return err?.message || "Something went wrong. Please try again.";
   }
@@ -81,20 +76,6 @@ export default function Login() {
         password,
       );
       await routeAfterLogin(credential.user);
-    } catch (err) {
-      setError(friendlyError(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleGoogleLogin = async () => {
-    setError("");
-    setLoading(true);
-    const provider = new GoogleAuthProvider();
-    try {
-      const result = await signInWithPopup(auth, provider);
-      await routeAfterLogin(result.user);
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -159,26 +140,6 @@ export default function Login() {
           Username accounts are created by your HOD, TG or the admin. If you
           forgot the password, ask the person who created your account to reset
           it.
-        </p>
-
-        <div className="relative flex py-5 items-center">
-          <div className="flex-grow border-t border-slate-800"></div>
-          <span className="flex-shrink mx-4 text-slate-500 text-xs uppercase">
-            Or
-          </span>
-          <div className="flex-grow border-t border-slate-800"></div>
-        </div>
-
-        <button
-          onClick={handleGoogleLogin}
-          disabled={loading}
-          className="w-full bg-slate-800 border border-slate-700 text-slate-200 p-3.5 rounded-xl font-semibold hover:bg-slate-700 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
-        >
-          <span>Sign in with Google</span>
-        </button>
-        <p className="text-center text-xs text-slate-500 mt-3">
-          Google sign-in is only for accounts that were created with it before.
-          New accounts use a username.
         </p>
       </div>
     </div>

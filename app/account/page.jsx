@@ -107,8 +107,8 @@ export default function AccountPage() {
           Change password
         </h2>
         <p className="text-xs text-slate-500 mb-4">
-          Enter your current password first. If you signed in with Google and
-          never set a password, ask your HOD/admin to set one for you.
+          Enter your current password first. If you do not know it, ask your
+          HOD, TG or the administrator to set a new one for you.
         </p>
         <form onSubmit={changePassword} className="space-y-3">
           <input

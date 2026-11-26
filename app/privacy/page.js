@@ -49,12 +49,12 @@ export default function PrivacyPolicy() {
             <span className="text-slate-200 font-medium">
               Account details:
             </span>{" "}
-            HOD, TG and CR accounts use a username and a password (handled by
-            Firebase Authentication, we never see it in plain text). The app
-            stores the username and an internal, non-deliverable login address
-            that ends in <code>@students.invalid</code>; no mail is sent there.
-            Older accounts that signed in with Google keep their Google email and
-            user ID.
+            HOD, TG and CR accounts use a username and a password. The
+            administrator uses an email address and a password. Passwords are
+            handled by Firebase Authentication; we never see them in plain text.
+            Username accounts also store an internal, non-deliverable login
+            address that ends in <code>@students.invalid</code>; no mail is sent
+            there.
           </p>
           <p>
             <span className="text-slate-200 font-medium">

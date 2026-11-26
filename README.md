@@ -147,6 +147,10 @@ Change `LAST_UPDATED` in `lib/config.js`. The privacy page and the footer both r
 
 ## Notes
 
+- Google sign-in is not available. Every account signs in with its username (or
+  the administrator email) and a password. If an older Google-only account still
+  exists, set a password for it in Firebase Console → Authentication before it
+  can log in.
 - Contact messages can be sent by anyone. If you get spam, enable Firebase App Check.
 - Anyone who has a message code can read that message and its reply, so codes are long and random.
 - Attendance older than 180 days is removed when a class is opened in the dashboard.
