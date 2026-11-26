@@ -4,9 +4,10 @@ Attendance app for colleges with a four-level account hierarchy:
 
 **Administrator → HOD → Teacher Guardian (TG) → Class Representative (CR)**
 
-Each CR keeps one student roster, marks attendance for Semester 1 to 8, and can
-share the result on WhatsApp or as a JPG. HODs and TGs can open any class in
-their scope, edit attendance, manage students and reset passwords.
+Each section keeps one student roster, used for attendance in Semester 1 to 8,
+and the CR can share the result on WhatsApp or as a JPG. HODs manage students
+section-wise; TGs manage their own class roster; CRs can view the roster and mark
+attendance.
 
 Built with Next.js (App Router), Tailwind CSS and Firebase (Authentication and
 Realtime Database), plus the Firebase Admin SDK for account management.
@@ -17,11 +18,12 @@ Realtime Database), plus the Firebase Admin SDK for account management.
 - Administrator creates HODs for a college + branch (department)
 - HOD sees every class in their department and creates TGs
 - TG sees only their assigned classes and creates CRs
-- CR keeps the original attendance, students, progress and profile pages
+- CR keeps the original attendance, progress and profile pages; the student list is read-only
 - HOD / TG class workspace: report, attendance editor, student roster
+- Section-wise student management for HODs, with bulk paste (`Name, Roll`)
 - Server-side account creation, password reset, disable/enable and deletion
 - Scope enforced by Realtime Database rules, not just the UI
-- One shared student roster, bulk upload (CSV or roll-number range)
+- One shared student roster, bulk paste (`Name, Roll`) or CSV/roll-range import
 - Semester-wise attendance (Sem 1 to 8), kept for 180 days
 - Progress page with per-semester and per-student percentages (below 75% in red)
 - Share as WhatsApp text or download as a JPG
@@ -131,6 +133,9 @@ Public routes are listed in `PUBLIC_PATHS` in `lib/useCRDashboard.js`.
 - The administrator creates HODs. A HOD needs a college name and branch.
 - A HOD creates TGs in their own department.
 - A TG creates CRs; the CR is automatically assigned to that TG.
+- A HOD manages students section-wise from **Branch → Students**. A TG can add,
+  edit, delete or bulk-import students in the classes assigned to them. A CR can
+  view the roster but cannot change it.
 - HODs and TGs can open a class, edit its attendance and roster, set a new
   password for the CR, or delete the CR account.
 - Usernames and department keys are immutable from the client. The API is the

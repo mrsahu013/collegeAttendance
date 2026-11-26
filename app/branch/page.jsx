@@ -17,6 +17,7 @@ import AppShell from "../components/AppShell";
 import ClassCard from "../components/ClassCard";
 import CreateCRForm from "../components/CreateCRForm";
 import PasswordResetDialog from "../components/PasswordResetDialog";
+import SectionRoster from "../components/SectionRoster";
 
 const field =
   "w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500";
@@ -481,6 +482,7 @@ export default function BranchPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
         {[
           { id: "classes", label: `Classes (${rows.length})` },
+          { id: "students", label: "Students" },
           { id: "teachers", label: `Teachers (${teachers.length})` },
         ].map((t) => (
           <button
@@ -548,6 +550,15 @@ export default function BranchPage() {
             ))
           )}
         </section>
+      )}
+
+      {tab === "students" && (
+        <SectionRoster
+          rows={rows}
+          loading={loadingClasses}
+          showToast={showToast}
+          onChanged={reloadClasses}
+        />
       )}
 
       {tab === "teachers" && (

@@ -41,6 +41,7 @@ import {
   authLoadingScreen,
 } from "@/lib/useCRDashboard";
 import AppShell from "../../components/AppShell";
+import BulkStudentImport from "../../components/BulkStudentImport";
 
 const card = "bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6";
 const field =
@@ -1152,6 +1153,15 @@ export default function ClassPage() {
               already saved.
             </p>
           </section>
+
+          <BulkStudentImport
+            classUid={crUid}
+            existingStudents={students}
+            onImported={async (added) => {
+              setStudents((prev) => ({ ...prev, ...added }));
+            }}
+            showToast={showToast}
+          />
 
           <section className={card}>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">

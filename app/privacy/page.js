@@ -132,7 +132,8 @@ export default function PrivacyPolicy() {
         <Section title="5. Who can see the data">
           <ul className="list-disc pl-5 space-y-1">
             <li>
-              A CR can see their own profile, students and attendance.
+              A CR can see their own profile, students and attendance. The
+              student list is read-only for a CR.
             </li>
             <li>
               A TG can see and manage the classes assigned to them, including
@@ -191,10 +192,11 @@ export default function PrivacyPolicy() {
 
         <Section title="7. Student data and consent">
           <p>
-            CRs add student names and roll numbers on their own. By doing so,
-            the CR confirms that they are allowed to share this information for
-            attendance purposes within their class and college. Please only
-            enter what is needed for attendance.
+            HODs and Teacher Guardians add student names and roll numbers
+            section-wise. By doing so, they confirm that the college is allowed
+            to share this information for attendance purposes within the class
+            and department. CRs can view the list but cannot change it. Please
+            only enter what is needed for attendance.
           </p>
         </Section>
 
@@ -220,9 +222,10 @@ export default function PrivacyPolicy() {
         <Section title="10. Your choices">
           <ul className="list-disc pl-5 space-y-1">
             <li>
-              A CR can edit or delete any student, and delete any saved
-              attendance record, from the app. A HOD or TG can do the same for
-              the classes they manage.
+              A HOD or Teacher Guardian can add, edit or delete students and
+              saved attendance records for the classes they manage. A CR can
+              view the student list and mark or overwrite attendance for their
+              own class.
             </li>
             <li>
               You can ask your TG, HOD or the administrator to set a new

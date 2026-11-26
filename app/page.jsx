@@ -255,13 +255,14 @@ export default function Home() {
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-10 text-center">
           <h2 className="text-lg font-semibold text-slate-200 mb-2">No students yet</h2>
           <p className="text-sm text-slate-400 mb-6 max-w-md mx-auto">
-            Add your students once. The same list is used for Semester 1 to 8.
+            Your HOD or Teacher Guardian adds the section roster. It is shared by
+            Semester 1 to 8.
           </p>
           <Link
             href="/students"
             className="inline-block bg-gradient-to-r from-cyan-500 to-blue-600 text-white px-6 py-3 rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
           >
-            Add students
+            View students
           </Link>
         </div>
       ) : (
