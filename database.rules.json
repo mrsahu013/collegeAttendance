@@ -80,7 +80,7 @@
       "$deptKey": {
         ".read": "auth != null && ((auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === $deptKey))",
         "$crUid": {
-          ".write": "auth != null && auth.uid === $crUid && newData.val() === true && root.child('users').child($crUid).child('deptKey').val() === $deptKey"
+          ".write": "auth != null && (auth.uid === $crUid && newData.val() === true && root.child('users').child($crUid).child('deptKey').val() === $deptKey || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === $deptKey))"
         }
       }
     },
@@ -89,7 +89,7 @@
       "$tgUid": {
         ".read": "auth != null && (auth.uid === $tgUid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'))",
         "$crUid": {
-          ".write": "auth != null && auth.uid === $crUid && newData.val() === true && root.child('users').child($crUid).child('tgUid').val() === $tgUid"
+          ".write": "auth != null && (auth.uid === $crUid && newData.val() === true && root.child('users').child($crUid).child('tgUid').val() === $tgUid || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($crUid).child('tgUid').val() === auth.uid))"
         }
       }
     },
