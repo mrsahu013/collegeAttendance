@@ -43,9 +43,13 @@ export default function ForgotPassword() {
         <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 mb-2 text-center">
           Reset Password
         </h1>
-        <p className="text-slate-400 text-sm text-center mb-6">
-          Enter your email address and we&apos;ll send you a link to reset your
-          password.
+        <p className="text-slate-400 text-sm text-center mb-4">
+          Enter the email address of an older email account and we&apos;ll send
+          a reset link.
+        </p>
+        <p className="text-xs text-slate-500 text-center mb-6 leading-relaxed">
+          Accounts that sign in with a username cannot receive email. Ask your
+          TG, HOD or the administrator to set a new password for you.
         </p>
 
         {error && (

@@ -34,29 +34,42 @@ export default function PrivacyPolicy() {
 
         <Section title="1. About this app">
           <p>
-            Mark Student is an attendance management tool for Class
-            Representatives (CRs). It lets a CR keep a list of students in their
-            class, mark daily attendance and share the result. This policy
-            explains what data the app stores and how it is used.
+            Mark Student is an attendance management tool for colleges. It uses
+            four account levels: an administrator, Heads of Department (HODs),
+            Teacher Guardians (TGs) and Class Representatives (CRs). CRs keep a
+            list of students in their class, mark daily attendance and share the
+            result. HODs and TGs can manage the classes assigned to their
+            department or class. This policy explains what data the app stores
+            and how it is used.
           </p>
         </Section>
 
         <Section title="2. Information we collect">
           <p>
             <span className="text-slate-200 font-medium">
-              CR account details:
+              Account details:
             </span>{" "}
-            email address, password (handled by Firebase Authentication, we
-            never see it in plain text), and if you sign in with Google, your
-            Google account email and user ID.
+            HOD, TG and CR accounts use a username and a password (handled by
+            Firebase Authentication, we never see it in plain text). The app
+            stores the username and an internal, non-deliverable login address
+            that ends in <code>@students.invalid</code>; no mail is sent there.
+            Older accounts that signed in with Google keep their Google email and
+            user ID.
+          </p>
+          <p>
+            <span className="text-slate-200 font-medium">
+              Staff details:
+            </span>{" "}
+            for HODs and TGs we store the name, role, username, college name,
+            branch / department, an active flag and who created the account.
           </p>
           <p>
             <span className="text-slate-200 font-medium">
               CR profile details:
             </span>{" "}
             your name, roll number, college name, branch, section, default
-            semester, Teacher Guardian (TG) name, and a unique 10-digit user ID
-            the app creates for you.
+            semester, Teacher Guardian (TG) name, a department key and a unique
+            10-digit user ID the app creates for you.
           </p>
           <p>
             <span className="text-slate-200 font-medium">
@@ -76,9 +89,9 @@ export default function PrivacyPolicy() {
               Contact messages:
             </span>{" "}
             if you use the Contact page (logged in or not), we store your name,
-            email address, the message type, your message, the time sent, and a
-            message code (like MS-XXXXXXXXXX). If we reply, the reply is stored
-            with it.
+            the reply email you provide, the message type, your message, the time
+            sent, and a message code (like MS-XXXXXXXXXX). If we reply, the reply
+            is stored with it.
           </p>
         </Section>
 
@@ -94,9 +107,9 @@ export default function PrivacyPolicy() {
               you choose to share.
             </li>
             <li>
-              To let the administrator manage accounts, correct data when asked
-              or when a mistake is found, and send announcements and password
-              reset emails.
+              To let the administrator manage all accounts, and to let HODs and
+              TGs manage the classes in their scope, including resetting a
+              password, correcting data, or deleting an account when asked.
             </li>
             <li>To read your feedback or questions and reply to you.</li>
           </ul>
@@ -119,12 +132,20 @@ export default function PrivacyPolicy() {
         <Section title="5. Who can see the data">
           <ul className="list-disc pl-5 space-y-1">
             <li>
-              You can see the profile, students and attendance you created.
+              A CR can see their own profile, students and attendance.
             </li>
             <li>
-              The app administrator can view and edit all CR profiles, student
+              A TG can see and manage the classes assigned to them, including
+              their students and attendance.
+            </li>
+            <li>
+              A HOD can see and manage every class in their college + branch
+              (department), including its students and attendance.
+            </li>
+            <li>
+              The app administrator can view and edit all profiles, student
               lists and attendance records (for example to fix a mistake), and
-              can delete a CR account&apos;s data.
+              can delete accounts and their data.
             </li>
             <li>
               The administrator can read all contact messages and write replies.
@@ -144,25 +165,25 @@ export default function PrivacyPolicy() {
           <ul className="list-disc pl-5 space-y-1">
             <li>
               Attendance records are kept for {RETENTION_DAYS} days (about 6
-              months) and then removed automatically. The cleanup runs when a CR
-              opens their dashboard, so a record may stay a little longer if the
-              CR has not logged in. You can also delete any saved record
-              yourself from the Progress page.
+              months) and then removed automatically. The cleanup runs when a
+              class is opened in the dashboard, so a record may stay a little
+              longer if nobody opens that class. A CR or their HOD / TG can also
+              delete any saved record.
             </li>
             <li>
-              Student lists and CR profiles are kept until you delete them or
-              the administrator removes your account.
+              Student lists, CR profiles and staff accounts are kept until they
+              are deleted by someone with access or by the administrator.
             </li>
             <li>
-              When the administrator deletes a CR, that CR&apos;s profile,
-              students and attendance records are removed. The login account
-              itself may remain in Firebase Authentication until deleted on
-              request.
+              When an account is deleted, its login is removed and its profile,
+              students, attendance and department / TG index entries are removed
+              too. A HOD with classes or TGs, or a TG with classes, must be
+              cleared or reassigned first.
             </li>
             <li>
               Contact messages are kept until the administrator deletes them.
               You can ask us to delete yours at any time. They are not tied to
-              your CR account, so deleting a CR account does not remove them
+              your account, so deleting an account does not remove them
               automatically.
             </li>
           </ul>
@@ -199,15 +220,20 @@ export default function PrivacyPolicy() {
         <Section title="10. Your choices">
           <ul className="list-disc pl-5 space-y-1">
             <li>
-              You can edit or delete any student, and delete any saved
-              attendance record, from the app at any time.
+              A CR can edit or delete any student, and delete any saved
+              attendance record, from the app. A HOD or TG can do the same for
+              the classes they manage.
+            </li>
+            <li>
+              You can ask your TG, HOD or the administrator to set a new
+              password for your account. Username accounts cannot receive email.
             </li>
             <li>
               You can ask for your account and all related data to be deleted by
-              contacting us using the link below.
+              contacting us using the link below or asking your HOD / TG.
             </li>
             <li>
-              You can ask us to correct your CR details, student list or an
+              You can ask us to correct your profile, student list or an
               attendance record if something is wrong.
             </li>
             <li>

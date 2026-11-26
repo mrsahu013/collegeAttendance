@@ -63,7 +63,8 @@ export default function MessagesTab({ showToast }) {
   }, []);
 
   useEffect(() => {
-    load();
+    // Load once after mount without a synchronous cascade in the effect.
+    Promise.resolve().then(load);
   }, [load]);
 
   const patchLocal = (ticket, fields) =>

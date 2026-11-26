@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { ref, set, get } from 'firebase/database';
 import { useCRDashboard } from '@/lib/useCRDashboard';
+import { isSyntheticEmail } from '@/lib/roles';
 
 const TYPES = [
   { id: 'feedback', label: 'Feedback', hint: 'An idea or a compliment' },
@@ -46,11 +47,16 @@ const field =
 
 export default function ContactPage() {
   const { user } = useCRDashboard();
+  const supportEmail =
+    process.env.NEXT_PUBLIC_CONTACT_EMAIL ||
+    process.env.NEXT_PUBLIC_MASTER_ADMIN_EMAIL ||
+    '';
   const [tab, setTab] = useState('send'); // 'send' | 'reply'
 
   // Send form
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [lockedName, setLockedName] = useState(false);
   const [type, setType] = useState('feedback');
   const [message, setMessage] = useState('');
   const [website, setWebsite] = useState(''); // honeypot, real users never fill it
@@ -65,25 +71,28 @@ export default function ContactPage() {
   const [lookupError, setLookupError] = useState('');
   const [found, setFound] = useState(null);
 
-  // Prefill email and fetch crName for signed-in CRs, locking inputs
+  // Prefill name/email for signed-in users. Username accounts use a synthetic,
+  // non-deliverable login email, so those users still type a reply address.
+  const realEmail =
+    user?.email && !isSyntheticEmail(user.email) ? user.email : '';
+  const emailValue = email || realEmail;
+
   useEffect(() => {
-    if (user) {
-      setEmail(user.email || 'mrsahu013@gmail.com');
-    }
+    if (!user) return;
 
     const fetchCRName = async () => {
-      if (user?.uid) {
-        try {
-          const snapshot = await get(ref(db, `users/${user.uid}`));
-          if (snapshot.exists()) {
-            const data = snapshot.val();
-            if (data.crName) {
-              setName(data.crName);
-            }
+      if (!user.uid) return;
+      try {
+        const snapshot = await get(ref(db, `users/${user.uid}`));
+        if (snapshot.exists()) {
+          const data = snapshot.val();
+          if (data.crName) {
+            setName(data.crName);
+            setLockedName(true);
           }
-        } catch (err) {
-          console.error("Error fetching CR name:", err);
         }
+      } catch (err) {
+        console.error("Error fetching CR name:", err);
       }
     };
 
@@ -96,7 +105,7 @@ export default function ContactPage() {
     if (website) return;
 
     const cleanName = name.trim();
-    const cleanEmail = email.trim();
+    const cleanEmail = emailValue.trim();
     const cleanMessage = message.trim();
 
     if (!cleanName) return setError('Please enter your name.');
@@ -197,15 +206,22 @@ export default function ContactPage() {
             Contact us
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Send feedback, report a problem or ask a question. You don't need an account.
+            Send feedback, report a problem or ask a question. You don&apos;t
+            need an account.
           </p>
 
-          <p className="text-sm text-red-400 mt-1">
-  If you are not logged in then contact me at{" "}
-  <Link href="mailto:mrsahu013@gmail.com" className="text-cyan-400 hover:underline">
-    mrsahu013@gmail.com
-  </Link>
-</p>
+          {!user && supportEmail && (
+            <p className="text-sm text-slate-400 mt-1">
+              Not logged in? You can also email{" "}
+              <a
+                href={`mailto:${supportEmail}`}
+                className="text-cyan-400 hover:underline"
+              >
+                {supportEmail}
+              </a>
+              .
+            </p>
+          )}
         </div>
 
         <div role="tablist" className="flex gap-1 bg-slate-900 border border-slate-800 rounded-xl p-1">
@@ -310,23 +326,24 @@ export default function ContactPage() {
                       maxLength={100}
                       autoComplete="name"
                       required
-                      disabled={Boolean(user)}
+                      disabled={lockedName}
                       className={field}
                     />
                   </div>
                   <div>
                     <label htmlFor="c-email" className="block text-xs font-semibold text-slate-400 mb-1.5">
-                      Email
+                      Email for our reply
                     </label>
                     <input
                       id="c-email"
                       type="email"
-                      value={email || 'mrsahu013@gmail.com'}
+                      value={emailValue}
                       onChange={(e) => setEmail(e.target.value)}
                       maxLength={150}
                       autoComplete="email"
+                      placeholder="you@example.com"
                       required
-                      disabled={Boolean(user)}
+                      disabled={!!realEmail}
                       className={field}
                     />
                   </div>

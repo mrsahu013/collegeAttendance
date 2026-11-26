@@ -1,22 +1,23 @@
 // app/admin/CRCard.jsx
 'use client';
 import { useState, useMemo } from 'react';
-import { auth, db } from '@/lib/firebase';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { db } from '@/lib/firebase';
 import { ref, update, push, set, remove } from 'firebase/database';
 import { MAX_SEMESTER } from '@/lib/config';
 import { normalizeRoll } from '@/lib/dateUtils';
 import { byRoll } from '@/lib/sort';
+import { apiFetch } from '@/lib/apiClient';
+import { displayLogin } from '@/lib/roles';
+import PasswordResetDialog from '../components/PasswordResetDialog';
 
 const semesterOptions = Array.from({ length: MAX_SEMESTER }, (_, i) => i + 1);
 
+// Fields that are safe to edit here. College, branch, section, TG and
+// department key are managed through the account/assignment API so the
+// deptClasses / tgClasses indexes stay in sync.
 const PROFILE_FIELDS = [
   { key: 'crName', label: 'CR name' },
   { key: 'crRollNumber', label: 'CR roll number' },
-  { key: 'collegeName', label: 'College' },
-  { key: 'branch', label: 'Branch' },
-  { key: 'section', label: 'Section' },
-  { key: 'tgName', label: 'TG name' },
 ];
 
 const inputCls =
@@ -30,6 +31,10 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [form, setForm] = useState({});
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // ----- Password reset -----
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
 
   // ----- Student editing -----
   const [showStudents, setShowStudents] = useState(false);
@@ -80,14 +85,19 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
     }
   };
 
-  const sendReset = async () => {
-    if (!cr.email) return showToast('This CR has no email saved.', 'error');
-    if (!confirm(`Send a password reset email to ${cr.email}?`)) return;
+  const sendReset = () => setPwOpen(true);
+
+  const submitNewPassword = async (password) => {
+    setPwBusy(true);
     try {
-      await sendPasswordResetEmail(auth, cr.email);
-      showToast(`Reset email sent to ${cr.email}.`);
-    } catch (err) {
-      showToast('Could not send reset email: ' + err.message, 'error');
+      await apiFetch('/api/accounts', {
+        method: 'PATCH',
+        body: { uid, action: 'password', password },
+      });
+      showToast(`Password updated for ${cr.crName}.`);
+      setPwOpen(false);
+    } finally {
+      setPwBusy(false);
     }
   };
 
@@ -164,19 +174,16 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
   const deleteCR = async () => {
     if (
       !confirm(
-        "Delete this CR's profile, students and attendance records? (Their login account stays in Firebase Authentication.)",
+        `Delete the account and all data for ${cr.crName}?\n\nThis removes their login, students and attendance records. This cannot be undone.`,
       )
     )
       return;
     try {
-      const updates = {
-        [`users/${uid}`]: null,
-        [`students/${uid}`]: null,
-        [`attendance/${uid}`]: null,
-      };
-      if (cr.userId) updates[`userIds/${cr.userId}`] = null;
-      await update(ref(db), updates);
-      showToast('CR data removed successfully.');
+      await apiFetch('/api/accounts', {
+        method: 'DELETE',
+        body: { uid },
+      });
+      showToast('CR account and data deleted.');
       await onChanged();
     } catch (err) {
       showToast('Error deleting CR: ' + err.message, 'error');
@@ -217,8 +224,13 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
             )}
           </div>
           <p className="text-xs text-slate-400 mt-1 break-words">
-            {cr.collegeName} • {cr.branch} (Sec {cr.section}) • TG: {cr.tgName} •{' '}
-            <span className="text-slate-500">{cr.email}</span>
+            {cr.collegeName} • {cr.branch} (Sec {cr.section}) • TG: {cr.tgName}
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5 break-words">
+            <span className="font-mono text-cyan-400">
+              {displayLogin(cr) || 'no login'}
+            </span>
+            {cr.deptKey ? ` • dept ${cr.deptKey}` : ''}
           </p>
         </div>
 
@@ -235,14 +247,14 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
             onClick={sendReset}
             className={`${smallBtn} bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700`}
           >
-            Send password reset
+            Set password
           </button>
           <button
             type="button"
             onClick={deleteCR}
             className={`${smallBtn} bg-rose-500/10 text-rose-400 border-rose-500/20 hover:bg-rose-500 hover:text-white`}
           >
-            Delete CR & Data
+            Delete account
           </button>
         </div>
       </div>
@@ -281,10 +293,12 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-              Email and user ID (cannot be edited)
+              Login, department and user ID (cannot be edited)
             </label>
             <p className="text-xs text-slate-500 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 break-all">
-              {cr.email || 'no email'} • {cr.userId || 'no ID yet'}
+              {displayLogin(cr) || 'no login'}
+              {cr.deptKey ? ` • ${cr.deptKey}` : ''}
+              {cr.userId ? ` • ID ${cr.userId}` : ''}
             </p>
           </div>
           <div className="sm:col-span-2 flex justify-end gap-2">
@@ -415,6 +429,14 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
           </div>
         )}
       </div>
+
+      <PasswordResetDialog
+        open={pwOpen}
+        targetName={cr.crName}
+        busy={pwBusy}
+        onClose={() => setPwOpen(false)}
+        onSubmit={submitNewPassword}
+      />
     </div>
   );
 }

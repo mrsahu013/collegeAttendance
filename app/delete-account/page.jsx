@@ -12,7 +12,7 @@ import AppShell from '../components/AppShell';
 const CONFIRM_WORD = 'DELETE';
 
 export default function DeleteAccountPage() {
-  const { user, loadingAuth, crData } = useCRDashboard();
+  const { user, loadingAuth, role, crData } = useCRDashboard();
   const { toast, showToast } = useToast();
 
   const [pendingAt, setPendingAt] = useState(null); // requestedAt of an existing request
@@ -84,6 +84,7 @@ export default function DeleteAccountPage() {
 
   if (loadingAuth) return authLoadingScreen;
   if (!user) return null;
+  if (role && role !== 'cr') return null;
 
   const canSubmit = agree && typed.trim().toUpperCase() === CONFIRM_WORD && !busy;
 

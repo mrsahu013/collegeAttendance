@@ -35,6 +35,7 @@ export default function ProgressPage() {
   const {
     user,
     loadingAuth,
+    role,
     students,
     historyTree,
     setHistoryTree,
@@ -140,6 +141,7 @@ export default function ProgressPage() {
 
   if (loadingAuth) return authLoadingScreen;
   if (!user) return null;
+  if (role && role !== 'cr') return null;
 
   return (
     <AppShell

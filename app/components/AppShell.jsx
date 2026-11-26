@@ -1,29 +1,30 @@
 // app/components/AppShell.jsx
-// One layout for every CR page:
+// One layout for every page:
 //   laptop (lg+): fixed left sidebar + content
 //   phone:        sticky top bar + bottom tab bar
-'use client';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
-import { MAX_SEMESTER } from '@/lib/config';
-import { useCRDashboard } from '@/lib/useCRDashboard';
-import Toast from './Toast';
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { MAX_SEMESTER } from "@/lib/config";
+import { ROLE_SHORT } from "@/lib/roles";
+import { useCRDashboard } from "@/lib/useCRDashboard";
+import Toast from "./Toast";
 
 const semesterOptions = Array.from({ length: MAX_SEMESTER }, (_, i) => i + 1);
 
 const ICONS = {
-  check: 'M20 6 9 17l-5-5',
+  check: "M20 6 9 17l-5-5",
   users:
-    'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
-  chart: 'M3 3v18h18 M7 14l4-4 4 4 5-6',
-  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
-  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9',
-  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
+  chart: "M3 3v18h18 M7 14l4-4 4 4 5-6",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
 };
 
-export function Icon({ name, className = 'w-5 h-5' }) {
+export function Icon({ name, className = "w-5 h-5" }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -40,18 +41,55 @@ export function Icon({ name, className = 'w-5 h-5' }) {
   );
 }
 
-const NAV = [
-  { href: '/', label: 'Attendance', icon: 'check' },
-  { href: '/students', label: 'Students', icon: 'users' },
-  { href: '/progress', label: 'Progress', icon: 'chart' },
-  { href: '/profile', label: 'Profile', icon: 'user' },
+const NAV_CR = [
+  { href: "/", label: "Attendance", icon: "check" },
+  { href: "/students", label: "Students", icon: "users" },
+  { href: "/progress", label: "Progress", icon: "chart" },
+  { href: "/profile", label: "Profile", icon: "user" },
 ];
 
-export default function AppShell({ title, subtitle, toast, showSemester = false, children }) {
+const NAV_HOD = [
+  {
+    href: "/branch",
+    label: "Branch",
+    icon: "chart",
+    match: ["/branch", "/class"],
+  },
+  { href: "/account", label: "Account", icon: "user" },
+];
+
+const NAV_TG = [
+  {
+    href: "/team",
+    label: "My class",
+    icon: "users",
+    match: ["/team", "/class"],
+  },
+  { href: "/account", label: "Account", icon: "user" },
+];
+
+const NAV_ADMIN = [{ href: "/admin", label: "Admin", icon: "shield" }];
+
+const GRID = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+};
+
+export default function AppShell({
+  title,
+  subtitle,
+  toast,
+  showSemester = false,
+  children,
+}) {
   const pathname = usePathname();
   const {
-    user,
+    role,
+    staff,
     crData,
+    isAdmin,
     semester,
     selectSemester,
     showAnnouncement,
@@ -59,11 +97,28 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
     dismissAnnouncement,
   } = useCRDashboard();
 
-  const adminEmail = process.env.NEXT_PUBLIC_MASTER_ADMIN_EMAIL;
-  const isAdmin =
-    !!adminEmail && !!user?.email && user.email.toLowerCase() === adminEmail.toLowerCase();
+  const nav =
+    role === "hod"
+      ? NAV_HOD
+      : role === "tg"
+        ? NAV_TG
+        : role === "admin"
+          ? NAV_ADMIN
+          : NAV_CR;
 
-  const logout = () => signOut(auth); // provider redirects to /login
+  const isActive = (item) => {
+    if (item.match) {
+      return item.match.some(
+        (p) => pathname === p || pathname.startsWith(p + "/"),
+      );
+    }
+    return pathname === item.href;
+  };
+
+  const logout = () => signOut(auth);
+
+  const portalLabel =
+    role === "hod" ? "HOD Portal" : role === "tg" ? "TG Portal" : "CR Portal";
 
   return (
     <>
@@ -76,21 +131,21 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
             <p className="text-xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
               Mark Student
             </p>
-            <p className="text-xs text-slate-500 mt-0.5">CR Portal</p>
+            <p className="text-xs text-slate-500 mt-0.5">{portalLabel}</p>
           </div>
 
           <nav className="flex flex-col gap-1">
-            {NAV.map((l) => {
-              const active = pathname === l.href;
+            {nav.map((l) => {
+              const active = isActive(l);
               return (
                 <Link
                   key={l.href}
                   href={l.href}
-                  aria-current={active ? 'page' : undefined}
+                  aria-current={active ? "page" : undefined}
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                     active
-                      ? 'bg-cyan-500 text-slate-950'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-800"
                   }`}
                 >
                   <Icon name={l.icon} />
@@ -101,18 +156,38 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
           </nav>
 
           <div className="mt-auto space-y-3">
-            {crData && (
+            {staff ? (
               <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-                <p className="text-sm font-semibold text-slate-100 truncate">{crData.crName}</p>
+                <p className="text-sm font-semibold text-slate-100 truncate">
+                  {staff.name}
+                </p>
+                <p className="text-xs text-slate-400 truncate">
+                  {ROLE_SHORT[staff.role] || role}
+                  {staff.branch ? ` · ${staff.branch}` : ""}
+                </p>
+                {staff.username && (
+                  <p className="text-xs font-mono text-cyan-400 mt-1 truncate">
+                    @{staff.username}
+                  </p>
+                )}
+              </div>
+            ) : crData ? (
+              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                <p className="text-sm font-semibold text-slate-100 truncate">
+                  {crData.crName}
+                </p>
                 <p className="text-xs text-slate-400 truncate">
                   {crData.branch} &middot; Sec {crData.section}
                 </p>
                 {crData.userId && (
-                  <p className="text-xs font-mono text-cyan-400 mt-1">ID {crData.userId}</p>
+                  <p className="text-xs font-mono text-cyan-400 mt-1">
+                    ID {crData.userId}
+                  </p>
                 )}
               </div>
-            )}
-            {isAdmin && (
+            ) : null}
+
+            {isAdmin && role !== "admin" && (
               <Link
                 href="/admin"
                 className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-cyan-400 border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500 hover:text-slate-950 transition-colors"
@@ -134,7 +209,9 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
         {/* ---------- Content ---------- */}
         <div className="flex-1 min-w-0 flex flex-col">
           <header
-            style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
+            style={{
+              paddingTop: "calc(0.75rem + env(safe-area-inset-top, 0px))",
+            }}
             className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-4 pb-3 sm:px-6 lg:px-8"
           >
             <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
@@ -143,7 +220,9 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="text-xs sm:text-sm text-slate-400 truncate">{subtitle}</p>
+                  <p className="text-xs sm:text-sm text-slate-400 truncate">
+                    {subtitle}
+                  </p>
                 )}
               </div>
 
@@ -164,7 +243,7 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
                     {semesterOptions.map((n) => (
                       <option key={n} value={n}>
                         {n}
-                        {crData?.semester === n ? ' (default)' : ''}
+                        {crData?.semester === n ? " (default)" : ""}
                       </option>
                     ))}
                   </select>
@@ -177,7 +256,9 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
             {showAnnouncement && (
               <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-amber-400 mb-1">Announcement</p>
+                  <p className="text-xs font-bold text-amber-400 mb-1">
+                    Announcement
+                  </p>
                   <p className="text-sm text-amber-100 whitespace-pre-wrap break-words">
                     {announcement.message}
                   </p>
@@ -198,34 +279,38 @@ export default function AppShell({ title, subtitle, toast, showSemester = false,
       </div>
 
       {/* ---------- Bottom tab bar (phone / tablet) ---------- */}
-      <nav
-        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-4 border-t border-slate-800 bg-slate-900/95 backdrop-blur"
-        aria-label="Main"
-      >
-        {NAV.map((l) => {
-          const active = pathname === l.href;
-          return (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition-colors ${
-                active ? 'text-cyan-400' : 'text-slate-500 active:text-slate-300'
-              }`}
-            >
-              <span
-                className={`px-4 py-1 rounded-full transition-colors ${
-                  active ? 'bg-cyan-500/15' : ''
+      {nav.length > 0 && (
+        <nav
+          style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 grid ${
+            GRID[Math.min(nav.length, 4)] || "grid-cols-4"
+          } border-t border-slate-800 bg-slate-900/95 backdrop-blur`}
+          aria-label="Main"
+        >
+          {nav.map((l) => {
+            const active = isActive(l);
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition-colors ${
+                  active ? "text-cyan-400" : "text-slate-500 active:text-slate-300"
                 }`}
               >
-                <Icon name={l.icon} />
-              </span>
-              {l.label}
-            </Link>
-          );
-        })}
-      </nav>
+                <span
+                  className={`px-4 py-1 rounded-full transition-colors ${
+                    active ? "bg-cyan-500/15" : ""
+                  }`}
+                >
+                  <Icon name={l.icon} />
+                </span>
+                {l.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </>
   );
 }

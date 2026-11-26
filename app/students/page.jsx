@@ -12,7 +12,7 @@ const field =
   'w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-3 text-sm focus:outline-none focus:border-cyan-500 text-slate-100 placeholder:text-slate-500';
 
 export default function StudentsPage() {
-  const { user, loadingAuth, students, setStudents } = useCRDashboard();
+  const { user, loadingAuth, role, students, setStudents } = useCRDashboard();
   const { toast, showToast } = useToast();
 
   const [studentName, setStudentName] = useState('');
@@ -284,6 +284,7 @@ export default function StudentsPage() {
 
   if (loadingAuth) return authLoadingScreen;
   if (!user) return null;
+  if (role && role !== 'cr') return null;
 
   const bulkCount = bulkInput.split('\n').filter((line) => line.trim()).length;
 

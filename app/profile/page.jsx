@@ -23,7 +23,7 @@ function Row({ label, children }) {
 }
 
 export default function ProfilePage() {
-  const { user, loadingAuth, crData, semester, selectSemester, updateProfile } = useCRDashboard();
+  const { user, loadingAuth, role, crData, semester, selectSemester, updateProfile } = useCRDashboard();
   const { toast, showToast } = useToast();
 
   const [editingProfile, setEditingProfile] = useState(false);
@@ -68,6 +68,7 @@ export default function ProfilePage() {
 
   if (loadingAuth) return authLoadingScreen;
   if (!user) return null;
+  if (role && role !== 'cr') return null;
 
   return (
     <AppShell title="Profile" subtitle="Your details and default semester" toast={toast}>

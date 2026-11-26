@@ -1,16 +1,26 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { auth, db } from "@/lib/firebase";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { ref, get, child, remove, set, update } from "firebase/database";
+import {
+  ref as dbRef,
+  get,
+  child,
+  remove,
+  set,
+  update,
+} from "firebase/database";
 import { useRouter } from "next/navigation";
 import { getLocalDate, formatDate } from "@/lib/dateUtils";
 import { RETENTION_DAYS, MAX_SEMESTER } from "@/lib/config";
 import MessagesTab from "./MessagesTab";
 import CRCard from "./CRCard";
+import HierarchyTab from "./HierarchyTab";
 
 const collator = new Intl.Collator(undefined, { numeric: true });
 const byRollField = (a, b) => collator.compare(String(a.roll), String(b.roll));
+// Used only inside event handlers, never during render.
+const now = () => Date.now();
 
 // Flat shared roster per CR. Handles legacy / intermediate sem-nested data too.
 const rosterForCR = (studentsNode) => {
@@ -107,23 +117,34 @@ export default function AdminDashboard() {
 
   // Toast (replaces alert)
   const [toast, setToast] = useState(null);
-  const toastTimer = useRef(null);
   const showToast = (message, type = "success") => {
     setToast({ message, type });
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
   };
 
   useEffect(() => {
-    return () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-    };
-  }, []);
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const router = useRouter();
 
   const MASTER_ADMIN_EMAIL = process.env.NEXT_PUBLIC_MASTER_ADMIN_EMAIL;
   const todayStr = getLocalDate();
+
+  const fetchAllSystemData = async () => {
+    const rootRef = dbRef(db);
+    const [usersSnap, studentsSnap, attSnap, annSnap] = await Promise.all([
+      get(child(rootRef, "users")),
+      get(child(rootRef, "students")),
+      get(child(rootRef, "attendance")),
+      get(child(rootRef, "announcements/global")),
+    ]);
+    setUsers(usersSnap.exists() ? usersSnap.val() : {});
+    setStudentsData(studentsSnap.exists() ? studentsSnap.val() : {});
+    setAttendanceData(attSnap.exists() ? attSnap.val() : {});
+    setCurrentAnnouncement(annSnap.exists() ? annSnap.val() : null);
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -158,20 +179,6 @@ export default function AdminDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
-  const fetchAllSystemData = async () => {
-    const dbRef = ref(db);
-    const [usersSnap, studentsSnap, attSnap, annSnap] = await Promise.all([
-      get(child(dbRef, "users")),
-      get(child(dbRef, "students")),
-      get(child(dbRef, "attendance")),
-      get(child(dbRef, "announcements/global")),
-    ]);
-    setUsers(usersSnap.exists() ? usersSnap.val() : {});
-    setStudentsData(studentsSnap.exists() ? studentsSnap.val() : {});
-    setAttendanceData(attSnap.exists() ? attSnap.val() : {});
-    setCurrentAnnouncement(annSnap.exists() ? annSnap.val() : null);
-  };
-
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
@@ -202,7 +209,7 @@ export default function AdminDashboard() {
     )
       return;
     try {
-      await remove(ref(db, record.path));
+      await remove(dbRef(db, record.path));
       showToast("Attendance record deleted.");
       await reloadAfterChange();
     } catch (err) {
@@ -221,10 +228,10 @@ export default function AdminDashboard() {
     absent.sort(byRollField);
 
     try {
-      await update(ref(db, record.path), {
+      await update(dbRef(db, record.path), {
         present,
         absent,
-        editedAt: Date.now(),
+        editedAt: now(),
       });
       showToast(`${entry.name} marked ${toPresent ? "present" : "absent"}.`);
       await reloadAfterChange();
@@ -242,7 +249,7 @@ export default function AdminDashboard() {
         message: announcementText.trim(),
         timestamp: Date.now(),
       };
-      await set(ref(db, `announcements/global`), payload);
+      await set(dbRef(db, `announcements/global`), payload);
       setCurrentAnnouncement(payload);
       setAnnouncementText("");
       showToast("Announcement broadcasted to all CR dashboards!");
@@ -255,7 +262,7 @@ export default function AdminDashboard() {
     if (!confirm("Remove the current announcement from all dashboards?"))
       return;
     try {
-      await remove(ref(db, "announcements/global"));
+      await remove(dbRef(db, "announcements/global"));
       setCurrentAnnouncement(null);
       showToast("Announcement removed.");
     } catch (err) {
@@ -398,6 +405,7 @@ export default function AdminDashboard() {
       <div className="max-w-6xl mx-auto flex flex-wrap gap-2 mb-6 border-b border-slate-800 pb-4">
         {[
           { id: "overview", label: "📊 System Overview" },
+          { id: "hierarchy", label: "🏛️ Hierarchy" },
           { id: "crs", label: "👥 CR & Student Management" },
           { id: "attendance", label: "📋 Attendance Logs" },
           { id: "broadcast", label: "📢 Broadcasts" },
@@ -736,9 +744,9 @@ export default function AdminDashboard() {
                                       <div className="flex justify-end">
                                         <button
                                           type="button"
-                                          onClick={() =>
-                                            handleDeleteRecord(record)
-                                          }
+                                          onClick={() => {
+                                            handleDeleteRecord(record);
+                                          }}
                                           className="text-xs font-semibold text-rose-400 border border-rose-500/30 px-3 py-1.5 rounded-lg hover:bg-rose-500 hover:text-white transition-all"
                                         >
                                           Delete this record
@@ -769,13 +777,13 @@ export default function AdminDashboard() {
                                                   </span>
                                                   <button
                                                     type="button"
-                                                    onClick={() =>
+                                                    onClick={() => {
                                                       handleMoveStudent(
                                                         record,
                                                         p,
                                                         false,
-                                                      )
-                                                    }
+                                                      );
+                                                    }}
                                                     className="shrink-0 text-[11px] font-semibold text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-md hover:bg-rose-500 hover:text-white"
                                                   >
                                                     Make absent
@@ -809,13 +817,13 @@ export default function AdminDashboard() {
                                                   </span>
                                                   <button
                                                     type="button"
-                                                    onClick={() =>
+                                                    onClick={() => {
                                                       handleMoveStudent(
                                                         record,
                                                         a,
                                                         true,
-                                                      )
-                                                    }
+                                                      );
+                                                    }}
                                                     className="shrink-0 text-[11px] font-semibold text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-md hover:bg-emerald-500 hover:text-white"
                                                   >
                                                     Make present
@@ -843,6 +851,8 @@ export default function AdminDashboard() {
         )}
 
         {activeTab === "messages" && <MessagesTab showToast={showToast} />}
+
+        {activeTab === "hierarchy" && <HierarchyTab showToast={showToast} />}
 
         {activeTab === "broadcast" && (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl p-6 max-w-xl mx-auto">

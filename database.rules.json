@@ -6,14 +6,32 @@
       ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       ".write": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === root.child('users').child($uid).child('deptKey').val()) || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($uid).child('tgUid').val() === auth.uid))",
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (newData.exists() && root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === root.child('users').child($uid).child('deptKey').val()) || (newData.exists() && root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($uid).child('tgUid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['crName','crRollNumber','collegeName','branch','section','tgName'])",
         "userId": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{10}$/) && (!data.exists() || data.val() === newData.val()) && root.child('userIds').child(newData.val()).val() === $uid"
         },
+        "deptKey": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200 && (!data.exists() || data.val() === newData.val())"
+        },
+        "classKey": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 260 && (!data.exists() || data.val() === newData.val())"
+        },
+        "tgUid": {
+          ".validate": "newData.isString() && newData.val().length <= 128 && (!data.exists() || data.val() === newData.val())"
+        },
+        "username": {
+          ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())"
+        },
+        "loginEmail": {
+          ".validate": "newData.isString() && (!data.exists() || data.val() === newData.val())"
+        },
         "semester": {
           ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 8"
+        },
+        "disabled": {
+          ".validate": "newData.isBoolean()"
         },
         "semMigrated": {
           ".validate": "newData.isBoolean() && !data.exists()"
@@ -24,8 +42,8 @@
       ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       ".write": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === root.child('users').child($uid).child('deptKey').val()) || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($uid).child('tgUid').val() === auth.uid))",
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === root.child('users').child($uid).child('deptKey').val()) || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($uid).child('tgUid').val() === auth.uid))",
         "$sid": {
           ".validate": "newData.hasChildren(['name','rollNumber']) && newData.child('name').isString() && newData.child('name').val().length <= 100 && newData.child('rollNumber').isString() && newData.child('rollNumber').val().length <= 30"
         }
@@ -35,8 +53,8 @@
       ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       ".write": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === root.child('users').child($uid).child('deptKey').val()) || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($uid).child('tgUid').val() === auth.uid))",
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === root.child('users').child($uid).child('deptKey').val()) || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'tg' && root.child('users').child($uid).child('tgUid').val() === auth.uid))",
         "$sem": {
           ".validate": "$sem.matches(/^sem[1-8]$/)",
           "$date": {
@@ -44,6 +62,40 @@
           }
         }
       }
+    },
+    "staff": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === data.child('deptKey').val()))"
+      }
+    },
+    "deptStaff": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
+      "$deptKey": {
+        ".read": "auth != null && ((auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === $deptKey))"
+      }
+    },
+    "deptClasses": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
+      "$deptKey": {
+        ".read": "auth != null && ((auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com') || (root.child('staff').child(auth.uid).child('active').val() !== false && root.child('staff').child(auth.uid).child('role').val() === 'hod' && root.child('staff').child(auth.uid).child('deptKey').val() === $deptKey))",
+        "$crUid": {
+          ".write": "auth != null && auth.uid === $crUid && newData.val() === true && root.child('users').child($crUid).child('deptKey').val() === $deptKey"
+        }
+      }
+    },
+    "tgClasses": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
+      "$tgUid": {
+        ".read": "auth != null && (auth.uid === $tgUid || (auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'))",
+        "$crUid": {
+          ".write": "auth != null && auth.uid === $crUid && newData.val() === true && root.child('users').child($crUid).child('tgUid').val() === $tgUid"
+        }
+      }
+    },
+    "usernames": {
+      ".read": false,
+      ".write": false
     },
     "announcements": {
       "global": {
@@ -92,16 +144,14 @@
           ".validate": false
         }
       },
-      ".indexOn": [
-        "email"
-      ]
+      ".indexOn": ["email"]
     },
     "deletionRequests": {
       ".read": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       ".write": "auth != null && auth.token.email != null && auth.token.email.toLowerCase() === 'mrsahu013@gmail.com'",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !root.child('staff').child(auth.uid).exists()",
         ".validate": "newData.hasChildren(['requestedAt']) && newData.child('requestedAt').val() === now",
         "requestedAt": {
           ".validate": "newData.isNumber()"

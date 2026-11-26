@@ -63,16 +63,33 @@ async function processOne(uid, req, requestedAt) {
 
   const email = userRecord?.email || req?.email || "";
 
-  const profileSnap = await db.ref(`users/${uid}`).get();
-  const userId = profileSnap.exists() ? profileSnap.val().userId : null;
+  const [profileSnap, staffSnap] = await Promise.all([
+    db.ref(`users/${uid}`).get(),
+    db.ref(`staff/${uid}`).get(),
+  ]);
+  const profile = profileSnap.exists() ? profileSnap.val() : null;
+  const staff = staffSnap.exists() ? staffSnap.val() : null;
+  const userId = profile?.userId || null;
 
   const updates = {
     [`users/${uid}`]: null,
     [`students/${uid}`]: null,
     [`attendance/${uid}`]: null,
     [`deletionRequests/${uid}`]: null,
+    [`staff/${uid}`]: null,
   };
   if (userId) updates[`userIds/${userId}`] = null;
+
+  if (staff) {
+    if (staff.deptKey) updates[`deptStaff/${staff.deptKey}/${uid}`] = null;
+    if (staff.username) updates[`usernames/${staff.username}`] = null;
+  }
+
+  if (profile) {
+    if (profile.username) updates[`usernames/${profile.username}`] = null;
+    if (profile.deptKey) updates[`deptClasses/${profile.deptKey}/${uid}`] = null;
+    if (profile.tgUid) updates[`tgClasses/${profile.tgUid}/${uid}`] = null;
+  }
 
   // Contact messages sent with this email address
   if (email) {
