@@ -12,6 +12,7 @@ export default function ClassCard({
   onAssign,
   onReset,
   onDelete,
+  onCreateCR,
   assigning = false,
   deleting = false,
 }) {
@@ -32,12 +33,23 @@ export default function ClassCard({
             href={`/class/${uid}`}
             className="text-sm font-bold text-cyan-400 hover:underline break-words"
           >
-            {profile.crName}
+            {profile.name}
           </Link>
           <p className="text-xs text-slate-400 mt-0.5 break-words">
-            Roll {profile.crRollNumber} &middot; Sec {profile.section} &middot;{" "}
-            {profile.collegeName} ({profile.branch})
+            Section {profile.section || "—"} &middot; {profile.collegeName} (
+            {profile.branch})
           </p>
+          {profile.hasCr ? (
+            <p className="text-[11px] text-slate-500 mt-0.5 break-words">
+              CR: {profile.crName || "—"} &middot; Roll{" "}
+              {profile.crRollNumber || "—"}
+              {profile.crUsername ? ` · @${profile.crUsername}` : ""}
+            </p>
+          ) : (
+            <p className="text-[11px] text-amber-400/90 mt-0.5">
+              No CR account yet — your TG will create it.
+            </p>
+          )}
           <p className="text-[11px] text-slate-500 mt-0.5">
             TG: {profile.tgName || "Unassigned"}
             {profile.userId ? ` · ID ${profile.userId}` : ""}
@@ -89,16 +101,26 @@ export default function ClassCard({
           href={`/class/${uid}`}
           className={`${btn} bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500 hover:text-slate-950`}
         >
-          Open report
+          Open class
         </Link>
 
-        {onReset && (
+        {!profile.hasCr && onCreateCR && (
           <button
             type="button"
-            onClick={() => onReset(uid, profile)}
+            onClick={() => onCreateCR(profile)}
+            className={`${btn} bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500 hover:text-slate-950`}
+          >
+            Create CR
+          </button>
+        )}
+
+        {profile.hasCr && onReset && (
+          <button
+            type="button"
+            onClick={() => onReset(profile.crUid, profile)}
             className={`${btn} bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700`}
           >
-            Reset password
+            Reset CR password
           </button>
         )}
 
@@ -109,7 +131,7 @@ export default function ClassCard({
             disabled={deleting}
             className={`${btn} bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500 hover:text-white`}
           >
-            {deleting ? "Deleting..." : "Delete"}
+            {deleting ? "Deleting..." : "Delete class"}
           </button>
         )}
       </div>

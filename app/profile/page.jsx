@@ -27,34 +27,30 @@ export default function ProfilePage() {
   const { toast, showToast } = useToast();
 
   const [editingProfile, setEditingProfile] = useState(false);
-  const [profileTg, setProfileTg] = useState('');
   const [profileSem, setProfileSem] = useState(1);
   const [profileSaving, setProfileSaving] = useState(false);
 
   const startEditProfile = () => {
-    setProfileTg(crData?.tgName || '');
     setProfileSem(crData?.semester || semester);
     setEditingProfile(true);
   };
 
   const cancelEditProfile = () => {
     setEditingProfile(false);
-    setProfileTg('');
   };
 
   const saveProfile = async (e) => {
     e.preventDefault();
-    const tgName = profileTg.trim();
     const sem = Number(profileSem);
 
-    if (!tgName) {
-      showToast('TG name cannot be empty.', 'error');
+    if (!(sem >= 1 && sem <= semesterOptions.length)) {
+      showToast(`Semester must be between 1 and ${semesterOptions.length}.`, 'error');
       return;
     }
 
     setProfileSaving(true);
     try {
-      await updateProfile({ tgName, semester: sem });
+      await updateProfile({ semester: sem });
       selectSemester(sem);
       setEditingProfile(false);
       showToast(`Profile updated. Default semester is ${sem}.`);
@@ -77,19 +73,6 @@ export default function ProfilePage() {
           <h2 className="text-base sm:text-lg font-semibold text-amber-400 mb-4">Edit profile</h2>
           <form onSubmit={saveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="tg" className="text-xs text-slate-400 block mb-1.5">
-                TG name
-              </label>
-              <input
-                id="tg"
-                type="text"
-                value={profileTg}
-                onChange={(e) => setProfileTg(e.target.value)}
-                required
-                className={field}
-              />
-            </div>
-            <div>
               <label htmlFor="sem" className="text-xs text-slate-400 block mb-1.5">
                 Default semester
               </label>
@@ -106,6 +89,9 @@ export default function ProfilePage() {
                 ))}
               </select>
             </div>
+            <p className="text-[11px] text-slate-500 self-end">
+              Your TG and class section are managed by the HOD and TG.
+            </p>
             <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
               <button
                 type="button"

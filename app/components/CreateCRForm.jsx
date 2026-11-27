@@ -1,5 +1,5 @@
 // app/components/CreateCRForm.jsx
-// Shared "create a CR account" form for the HOD branch page and the TG team page.
+// TG: create the CR account for one class that is already assigned to them.
 "use client";
 import { useState } from "react";
 import { apiFetch } from "@/lib/apiClient";
@@ -11,61 +11,57 @@ const field =
 const EMPTY = {
   crName: "",
   crRollNumber: "",
-  section: "",
   username: "",
   password: "",
   semester: "1",
-  tgUid: "",
 };
 
 const semesters = Array.from({ length: MAX_SEMESTER }, (_, i) => i + 1);
 
 export default function CreateCRForm({
-  teachers = [],
-  allowTgPick = true,
-  dept = null,
+  classDoc = null,
   onCreated,
   showToast,
-  title = "Add a class",
+  title = "Create the CR for this class",
   note = "",
+  defaultOpen = false,
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
 
   const set = (key) => (e) =>
     setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
+  const classId = classDoc?.classId || classDoc?.uid || "";
+  const section = classDoc?.section || "";
+
   const submit = async (e) => {
     e.preventDefault();
+    if (!classId) {
+      showToast("Choose one of your classes first.", "error");
+      return;
+    }
     const crName = form.crName.trim();
     const crRollNumber = form.crRollNumber.trim();
-    const section = form.section.trim();
-    if (!crName || !crRollNumber || !section) {
-      showToast("CR name, roll number and section are required.", "error");
+    if (!crName || !crRollNumber) {
+      showToast("CR name and roll number are required.", "error");
       return;
     }
 
     setSaving(true);
     try {
-      const body = {
-        role: "cr",
-        name: crName,
-        crName,
-        crRollNumber,
-        section,
-        semester: Number(form.semester) || 1,
-        username: form.username.trim().toLowerCase(),
-        password: form.password,
-      };
-      if (allowTgPick && form.tgUid) body.tgUid = form.tgUid;
-      if (dept?.deptKey) {
-        body.deptKey = dept.deptKey;
-        body.collegeName = dept.collegeName || "";
-        body.branch = dept.branch || "";
-      }
-
-      const result = await apiFetch("/api/accounts", { body });
+      const result = await apiFetch("/api/accounts", {
+        body: {
+          role: "cr",
+          classId,
+          crName,
+          crRollNumber,
+          semester: Number(form.semester) || 1,
+          username: form.username.trim().toLowerCase(),
+          password: form.password,
+        },
+      });
       showToast(`CR account created: @${result.username}`);
       setForm(EMPTY);
       setOpen(false);
@@ -77,6 +73,8 @@ export default function CreateCRForm({
     }
   };
 
+  if (!classId) return null;
+
   return (
     <section className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -85,7 +83,9 @@ export default function CreateCRForm({
             {title}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            The CR signs in with the username you set here.
+            {classDoc?.name || `Section ${section}`} &middot; Section{" "}
+            {section || "—"}. The CR signs in with the username you set here and
+            can only mark attendance for this class.
             {note ? ` ${note}` : ""}
           </p>
         </div>
@@ -94,7 +94,7 @@ export default function CreateCRForm({
           onClick={() => setOpen((v) => !v)}
           className="shrink-0 bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 px-4 py-2 rounded-xl text-xs font-semibold hover:bg-cyan-500 hover:text-slate-950 transition-colors"
         >
-          {open ? "Close form" : "+ New CR"}
+          {open ? "Close form" : "+ Create CR"}
         </button>
       </div>
 
@@ -133,20 +133,6 @@ export default function CreateCRForm({
           </label>
           <label className="block">
             <span className="block text-[11px] font-semibold text-slate-400 mb-1">
-              Section
-            </span>
-            <input
-              type="text"
-              value={form.section}
-              onChange={set("section")}
-              placeholder="e.g. A"
-              maxLength={30}
-              required
-              className={field}
-            />
-          </label>
-          <label className="block">
-            <span className="block text-[11px] font-semibold text-slate-400 mb-1">
               Default semester
             </span>
             <select
@@ -161,26 +147,7 @@ export default function CreateCRForm({
               ))}
             </select>
           </label>
-
-          {allowTgPick && (
-            <label className="block sm:col-span-2">
-              <span className="block text-[11px] font-semibold text-slate-400 mb-1">
-                Teacher Guardian (optional)
-              </span>
-              <select
-                value={form.tgUid}
-                onChange={set("tgUid")}
-                className={field}
-              >
-                <option value="">Unassigned</option>
-                {teachers.map((t) => (
-                  <option key={t.uid} value={t.uid}>
-                    {t.name} (@{t.username})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <div className="hidden sm:block" />
 
           <label className="block">
             <span className="block text-[11px] font-semibold text-slate-400 mb-1">

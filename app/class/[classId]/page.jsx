@@ -1,4 +1,4 @@
-// app/class/[crUid]/page.jsx
+// app/class/[classId]/page.jsx
 // HOD / TG workspace for one class: report, attendance and student roster.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/config";
 import { byRoll } from "@/lib/sort";
 import { canManageClass, deptKeyFor, displayLogin } from "@/lib/roles";
+import { mergeClassProfile } from "@/lib/classProfile";
 import {
   organizeAttendance,
   semesterRows,
@@ -80,9 +81,9 @@ function Stat({ label, value, tone = "text-cyan-400" }) {
 
 export default function ClassPage() {
   const params = useParams();
-  const rawCrUid = params?.crUid;
-  const crUid = String(
-    Array.isArray(rawCrUid) ? rawCrUid[0] || "" : rawCrUid || "",
+  const rawClassId = params?.classId;
+  const classId = String(
+    Array.isArray(rawClassId) ? rawClassId[0] || "" : rawClassId || "",
   );
 
   const { user, loadingAuth, role, staff } = useCRDashboard();
@@ -117,21 +118,34 @@ export default function ClassPage() {
   const [clearingRoster, setClearingRoster] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!crUid) return;
+    if (!classId) return;
     setLoadingData(true);
     setLoadError("");
     try {
-      const [pSnap, sSnap, aSnap] = await Promise.all([
-        get(ref(db, `users/${crUid}`)),
-        get(ref(db, `students/${crUid}`)),
-        get(ref(db, `attendance/${crUid}`)),
+      const [cSnap, sSnap, aSnap] = await Promise.all([
+        get(ref(db, `classes/${classId}`)),
+        get(ref(db, `students/${classId}`)),
+        get(ref(db, `attendance/${classId}`)),
       ]);
-      if (!pSnap.exists()) {
+
+      // New classes have a classes/{classId} record. Legacy classes are still
+      // CR accounts, so fall back to users/{classId}. A partial class record
+      // also needs the user profile until it has a crUid.
+      let classDoc = cSnap.exists() ? cSnap.val() : null;
+      let userProfile = null;
+      if (!classDoc || !classDoc.crUid) {
+        const uSnap = await get(ref(db, `users/${classId}`)).catch(
+          () => null,
+        );
+        if (uSnap && uSnap.exists()) userProfile = uSnap.val();
+      }
+      if (!classDoc && !userProfile) {
         setProfile(null);
         setLoadError("This class no longer exists.");
         return;
       }
-      const p = pSnap.val();
+
+      const p = mergeClassProfile(classId, classDoc, userProfile);
       setProfile(p);
 
       const rawStudents = sSnap.exists() ? sSnap.val() : {};
@@ -139,21 +153,21 @@ export default function ClassPage() {
       setStudents(roster);
       // Normalise a legacy semester-nested roster once, so edits stay consistent.
       if (hasLegacyRoster(rawStudents)) {
-        set(ref(db, `students/${crUid}`), roster).catch((err) =>
+        set(ref(db, `students/${classId}`), roster).catch((err) =>
           console.error("Could not flatten the roster", err),
         );
       }
 
       const { hist } = organizeAttendance(
-        crUid,
+        classId,
         aSnap.exists() ? aSnap.val() : {},
       );
       setHistoryTree(hist);
 
-      if (semInit.current !== crUid) {
+      if (semInit.current !== classId) {
         const sem = Number(p.semester);
         setSemester(sem >= 1 && sem <= MAX_SEMESTER ? sem : 1);
-        semInit.current = crUid;
+        semInit.current = classId;
       }
     } catch (err) {
       console.error(err);
@@ -165,7 +179,7 @@ export default function ClassPage() {
     } finally {
       setLoadingData(false);
     }
-  }, [crUid]);
+  }, [classId]);
 
   useEffect(() => {
     if (!loadingAuth && user) {
@@ -178,11 +192,11 @@ export default function ClassPage() {
     if (!profile) return null;
     return {
       ...profile,
-      uid: crUid,
+      uid: classId,
       deptKey:
         profile.deptKey || deptKeyFor(profile.collegeName, profile.branch),
     };
-  }, [profile, crUid]);
+  }, [profile, classId]);
 
   const access = useMemo(
     () =>
@@ -268,6 +282,8 @@ export default function ClassPage() {
   // ---------- Report: profile edit ----------
   const startEditProfile = () => {
     setProfileForm({
+      name: profile?.name || "",
+      section: profile?.section || "",
       crName: profile?.crName || "",
       crRollNumber: profile?.crRollNumber || "",
       semester: Number(profile?.semester) || 1,
@@ -277,25 +293,83 @@ export default function ClassPage() {
 
   const saveProfile = async (e) => {
     e.preventDefault();
-    const crName = String(profileForm.crName || "").trim();
-    const crRollNumber = String(profileForm.crRollNumber || "").trim();
+    const section = String(profileForm.section || "").trim();
+    const name = String(profileForm.name || "").trim();
     const sem = Number(profileForm.semester);
-    if (!crName || !crRollNumber) {
-      showToast("CR name and roll number are required.", "error");
+    if (!section) {
+      showToast("Section is required.", "error");
       return;
     }
     if (!(sem >= 1 && sem <= MAX_SEMESTER)) {
       showToast(`Semester must be between 1 and ${MAX_SEMESTER}.`, "error");
       return;
     }
+
+    const hasCr = !!profile?.hasCr;
+    let crName = "";
+    let crRollNumber = "";
+    if (hasCr) {
+      crName = String(profileForm.crName || "").trim();
+      crRollNumber = String(profileForm.crRollNumber || "").trim();
+      if (!crName || !crRollNumber) {
+        showToast("CR name and roll number are required.", "error");
+        return;
+      }
+    }
+
+    const finalName = name || `Section ${section}`;
     setSavingProfile(true);
     try {
-      await update(ref(db, `users/${crUid}`), {
-        crName,
-        crRollNumber,
+      const updates = {};
+
+      if (profile.legacy) {
+        // Promote a legacy CR into a complete class record. Keeping every
+        // field here means the class still works if users/{classId} is
+        // detached or deleted later.
+        updates[`classes/${classId}`] = {
+          classId,
+          name: finalName,
+          section,
+          semester: sem,
+          deptKey: profile.deptKey || "",
+          collegeName: profile.collegeName || "",
+          branch: profile.branch || "",
+          tgUid: profile.tgUid || null,
+          tgName: profile.tgName || "Unassigned",
+          crUid: profile.crUid || null,
+          crName,
+          crRollNumber,
+          crUsername: profile.crUsername || "",
+          crLoginEmail: profile.crLoginEmail || "",
+          createdBy: profile.createdBy || null,
+          createdAt: profile.createdAt || Date.now(),
+          migratedFromUser: true,
+        };
+      } else {
+        updates[`classes/${classId}/name`] = finalName;
+        updates[`classes/${classId}/section`] = section;
+        updates[`classes/${classId}/semester`] = sem;
+        if (hasCr) {
+          updates[`classes/${classId}/crName`] = crName;
+          updates[`classes/${classId}/crRollNumber`] = crRollNumber;
+        }
+      }
+
+      if (hasCr) {
+        updates[`users/${profile.crUid}/crName`] = crName;
+        updates[`users/${profile.crUid}/crRollNumber`] = crRollNumber;
+        updates[`users/${profile.crUid}/section`] = section;
+        updates[`users/${profile.crUid}/semester`] = sem;
+      }
+      await update(ref(db), updates);
+      setProfile((prev) => ({
+        ...prev,
+        legacy: false,
+        name: finalName,
+        section,
         semester: sem,
-      });
-      setProfile((prev) => ({ ...prev, crName, crRollNumber, semester: sem }));
+        ...(hasCr ? { crName, crRollNumber } : {}),
+      }));
       setEditingProfile(false);
       showToast("Class details updated.");
     } catch (err) {
@@ -350,10 +424,10 @@ export default function ClassPage() {
     setSavingAttendance(true);
     try {
       const updates = {
-        [`attendance/${crUid}/sem${semester}/${markedDate}`]: record,
+        [`attendance/${classId}/sem${semester}/${markedDate}`]: record,
       };
       // Legacy flat records are treated as Semester 1; remove the duplicate.
-      if (semester === 1) updates[`attendance/${crUid}/${markedDate}`] = null;
+      if (semester === 1) updates[`attendance/${classId}/${markedDate}`] = null;
       await update(ref(db), updates);
       setHistoryTree((prev) => ({
         ...prev,
@@ -378,9 +452,9 @@ export default function ClassPage() {
       return;
     try {
       const updates = {
-        [`attendance/${crUid}/sem${semester}/${dateKey}`]: null,
+        [`attendance/${classId}/sem${semester}/${dateKey}`]: null,
       };
-      if (semester === 1) updates[`attendance/${crUid}/${dateKey}`] = null;
+      if (semester === 1) updates[`attendance/${classId}/${dateKey}`] = null;
       await update(ref(db), updates);
       setHistoryTree((prev) => {
         const nextSem = { ...(prev[semester] || {}) };
@@ -426,7 +500,7 @@ export default function ClassPage() {
     setSavingStudent(true);
     try {
       if (editingSid) {
-        await update(ref(db, `students/${crUid}/${editingSid}`), {
+        await update(ref(db, `students/${classId}/${editingSid}`), {
           name,
           rollNumber: roll,
         });
@@ -436,7 +510,7 @@ export default function ClassPage() {
         }));
         showToast("Student updated.");
       } else {
-        const newRef = push(ref(db, `students/${crUid}`));
+        const newRef = push(ref(db, `students/${classId}`));
         const student = { name, rollNumber: roll };
         await set(newRef, student);
         setStudents((prev) => ({ ...prev, [newRef.key]: student }));
@@ -458,7 +532,7 @@ export default function ClassPage() {
     )
       return;
     try {
-      await remove(ref(db, `students/${crUid}/${sid}`));
+      await remove(ref(db, `students/${classId}/${sid}`));
       setStudents((prev) => {
         const next = { ...prev };
         delete next[sid];
@@ -481,7 +555,7 @@ export default function ClassPage() {
       return;
     setClearingRoster(true);
     try {
-      await remove(ref(db, `students/${crUid}`));
+      await remove(ref(db, `students/${classId}`));
       setStudents({});
       resetStudentForm();
       showToast("Student roster cleared.");
@@ -551,7 +625,7 @@ export default function ClassPage() {
 
   return (
     <AppShell
-      title={profile.crName || "Class"}
+      title={profile.name || profile.crName || "Class"}
       subtitle={`${profile.collegeName || "—"} · ${profile.branch || "—"} · Sec ${
         profile.section || "—"
       }`}
@@ -562,12 +636,33 @@ export default function ClassPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs text-slate-400">
-              Roll <span className="text-slate-200">{profile.crRollNumber || "—"}</span>{" "}
+              Section{" "}
+              <span className="text-slate-200">{profile.section || "—"}</span>{" "}
               &middot; TG{" "}
               <span className="text-slate-200">{profile.tgName || "Unassigned"}</span>
+              {profile.hasCr ? (
+                <>
+                  {" "}
+                  &middot; CR{" "}
+                  <span className="text-slate-200">
+                    {profile.crName || "—"} ({profile.crRollNumber || "—"})
+                  </span>
+                </>
+              ) : (
+                <>
+                  {" "}
+                  &middot;{" "}
+                  <span className="text-amber-400">No CR account yet</span>
+                </>
+              )}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 break-all">
-              {displayLogin(profile) || "—"}
+              {profile.hasCr
+                ? displayLogin({
+                    username: profile.crUsername,
+                    email: profile.crLoginEmail,
+                  }) || "—"
+                : "Your TG creates the CR account for this class."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -679,31 +774,28 @@ export default function ClassPage() {
               >
                 <label className="block sm:col-span-2">
                   <span className="block text-[11px] font-semibold text-slate-400 mb-1">
-                    CR name
+                    Class name
                   </span>
                   <input
                     type="text"
-                    value={profileForm.crName || ""}
+                    value={profileForm.name || ""}
                     onChange={(e) =>
-                      setProfileForm((p) => ({ ...p, crName: e.target.value }))
+                      setProfileForm((p) => ({ ...p, name: e.target.value }))
                     }
+                    placeholder="Defaults to Section X"
                     maxLength={100}
-                    required
                     className={field}
                   />
                 </label>
                 <label className="block">
                   <span className="block text-[11px] font-semibold text-slate-400 mb-1">
-                    CR roll number
+                    Section
                   </span>
                   <input
                     type="text"
-                    value={profileForm.crRollNumber || ""}
+                    value={profileForm.section || ""}
                     onChange={(e) =>
-                      setProfileForm((p) => ({
-                        ...p,
-                        crRollNumber: e.target.value,
-                      }))
+                      setProfileForm((p) => ({ ...p, section: e.target.value }))
                     }
                     maxLength={30}
                     required
@@ -731,9 +823,53 @@ export default function ClassPage() {
                     ))}
                   </select>
                 </label>
+                {profile.hasCr ? (
+                  <>
+                    <label className="block sm:col-span-2">
+                      <span className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        CR name
+                      </span>
+                      <input
+                        type="text"
+                        value={profileForm.crName || ""}
+                        onChange={(e) =>
+                          setProfileForm((p) => ({
+                            ...p,
+                            crName: e.target.value,
+                          }))
+                        }
+                        maxLength={100}
+                        required
+                        className={field}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        CR roll number
+                      </span>
+                      <input
+                        type="text"
+                        value={profileForm.crRollNumber || ""}
+                        onChange={(e) =>
+                          setProfileForm((p) => ({
+                            ...p,
+                            crRollNumber: e.target.value,
+                          }))
+                        }
+                        maxLength={30}
+                        required
+                        className={field}
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-amber-400/90 sm:col-span-2 self-end">
+                    No CR account exists for this class yet. Your assigned TG
+                    creates it.
+                  </p>
+                )}
                 <p className="text-[11px] text-slate-500 sm:col-span-2 self-end">
-                  College, branch, section and Teacher Guardian are managed by
-                  the HOD.
+                  College, branch and Teacher Guardian are managed by the HOD.
                 </p>
                 <div className="sm:col-span-3 flex justify-end gap-2">
                   <button
@@ -1155,7 +1291,7 @@ export default function ClassPage() {
           </section>
 
           <BulkStudentImport
-            classUid={crUid}
+            classUid={classId}
             existingStudents={students}
             onImported={async (added) => {
               setStudents((prev) => ({ ...prev, ...added }));

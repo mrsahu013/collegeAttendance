@@ -15,7 +15,7 @@ import {
 import { useClassSummaries } from "@/lib/useClassSummaries";
 import AppShell from "../components/AppShell";
 import ClassCard from "../components/ClassCard";
-import CreateCRForm from "../components/CreateCRForm";
+import CreateClassForm from "../components/CreateClassForm";
 import PasswordResetDialog from "../components/PasswordResetDialog";
 import SectionRoster from "../components/SectionRoster";
 
@@ -322,11 +322,12 @@ export default function BranchPage() {
     if (!q) return rows;
     return rows.filter(({ profile, uid }) =>
       [
+        profile.name,
         profile.crName,
         profile.crRollNumber,
         profile.section,
         profile.tgName,
-        profile.username,
+        profile.crUsername,
         profile.collegeName,
         profile.branch,
         uid,
@@ -367,11 +368,11 @@ export default function BranchPage() {
     }
   };
 
-  const assignClass = async (crUid, tgUid) => {
-    setAssigningUid(crUid);
+  const assignClass = async (classId, tgUid) => {
+    setAssigningUid(classId);
     try {
       await apiFetch("/api/accounts/assign", {
-        body: { crUid, tgUid: tgUid || null },
+        body: { classId, tgUid: tgUid || null },
       });
       showToast(tgUid ? "Teacher Guardian assigned." : "Teacher Guardian removed.");
       await refreshAll();
@@ -382,16 +383,19 @@ export default function BranchPage() {
     }
   };
 
-  const deleteClass = async (uid, profile) => {
+  const deleteClass = async (classId, profile) => {
     if (
       !confirm(
-        `Delete the account and all data for ${profile.crName}?\n\nThis removes their students, attendance and login. This cannot be undone.`,
+        `Delete ${profile.name || `Section ${profile.section}`}?\n\nThis removes its students, attendance and CR login. This cannot be undone.`,
       )
     )
       return;
-    setDeletingUid(uid);
+    setDeletingUid(classId);
     try {
-      await apiFetch("/api/accounts", { method: "DELETE", body: { uid } });
+      await apiFetch("/api/classes", {
+        method: "DELETE",
+        body: { classId },
+      });
       showToast("Class deleted.");
       await refreshAll();
     } catch (err) {
@@ -469,12 +473,12 @@ export default function BranchPage() {
         </div>
       )}
 
-      <CreateCRForm
+      <CreateClassForm
         teachers={activeTeachers}
         onCreated={refreshAll}
         showToast={showToast}
         title="Add a class"
-        note="A class can be assigned to a TG below."
+        note="Students and the TG can be added below."
       />
 
       <CreateTGForm onCreated={refreshAll} showToast={showToast} />
@@ -503,9 +507,9 @@ export default function BranchPage() {
       {tab === "classes" && (
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <input
+              <input
               type="search"
-              placeholder="Search by CR, roll, section, TG or username"
+              placeholder="Search by class, section, CR, roll, TG or ID"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full sm:max-w-md bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
@@ -531,7 +535,7 @@ export default function BranchPage() {
               </p>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                 {rows.length === 0
-                  ? "Create a CR above. Legacy classes appear here after their CR signs in once, or after the admin rebuilds departments."
+                  ? "Create a class above, add its students, then assign a TG. The TG creates the CR."
                   : "Try a different search."}
               </p>
             </div>
@@ -542,7 +546,9 @@ export default function BranchPage() {
                 row={row}
                 teachers={activeTeachers}
                 onAssign={assignClass}
-                onReset={(uid, profile) => openReset(uid, profile.crName)}
+                onReset={(uid, profile) =>
+                  openReset(uid, profile.crName || profile.name)
+                }
                 onDelete={deleteClass}
                 assigning={assigningUid === row.uid}
                 deleting={deletingUid === row.uid}

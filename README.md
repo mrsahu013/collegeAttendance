@@ -16,8 +16,10 @@ Realtime Database), plus the Firebase Admin SDK for account management.
 
 - Username + password accounts (no email needed for HOD / TG / CR)
 - Administrator creates HODs for a college + branch (department)
-- HOD sees every class in their department and creates TGs
-- TG sees only their assigned classes and creates CRs
+- HOD sees every class in their department, creates classes and TGs
+- HOD creates a class (branch + section) before a CR exists, adds its students
+  and assigns one TG
+- TG sees only their assigned classes and creates the CR for each class
 - CR keeps the original attendance, progress and profile pages; the student list is read-only
 - HOD / TG class workspace: report, attendance editor, student roster
 - Section-wise student management for HODs, with bulk paste (`Name, Roll`)
@@ -97,22 +99,28 @@ The rules are the real authorization layer: HOD read/write is limited to their
 
 | Path | Content |
 | --- | --- |
-| `users/{uid}` | CR profile (name, roll, college, branch, section, semester, TG, `deptKey`, `classKey`, username, userId) |
-| `students/{uid}/{sid}` | `name`, `rollNumber` |
-| `attendance/{uid}/sem{1-8}/{YYYY-MM-DD}` | `date`, `semester`, `timestamp`, `present[]`, `absent[]` |
+| `classes/{classId}` | class record: name, section, semester, college, branch, `deptKey`, `tgUid`, `crUid`, created by |
+| `users/{uid}` | CR login profile (name, roll, `classId`, `deptKey`, `classKey`, username, userId) |
+| `students/{classId}/{sid}` | `name`, `rollNumber` |
+| `attendance/{classId}/sem{1-8}/{YYYY-MM-DD}` | `date`, `semester`, `timestamp`, `present[]`, `absent[]` |
 | `staff/{uid}` | HOD / TG account (role, name, username, `deptKey`, college, branch, active) |
 | `deptStaff/{deptKey}/{uid}` | staff-index used to list a department |
-| `deptClasses/{deptKey}/{crUid}` | class-index used by the HOD |
-| `tgClasses/{tgUid}/{crUid}` | class-index used by the TG |
+| `deptClasses/{deptKey}/{classId}` | class-index used by the HOD |
+| `tgClasses/{tgUid}/{classId}` | class-index used by the TG |
 | `usernames/{username}` | server-only map from username to uid and role |
 | `userIds/{10-digit}` | uid that owns the ID |
 | `announcements/global` | `message`, `timestamp` |
 | `messages/{ticket}` | `name`, `email`, `type`, `message`, `createdAt`, `status`, `reply` |
 
+A class exists before its CR account, so `classes/{classId}` is the source of
+truth for the roster and attendance. Legacy classes created before this model
+use `classId === crUid`; their `students/{uid}` and `attendance/{uid}` data is
+left in place and appears through the same paths. The admin **Hierarchy →
+Rebuild departments** action creates missing class records and re-indexes them.
+
 `deptKey` is `<college-slug>~<branch-slug>`, for example
-`abc-college~computer-science`. CR accounts carry it permanently so the
-department cannot drift when a display name changes. Use the admin **Hierarchy →
-Rebuild departments** action to index legacy CRs that predate the hierarchy.
+`abc-college~computer-science`. Class and CR accounts carry it permanently so
+the department cannot drift when a display name changes.
 
 ## Routes
 
@@ -121,7 +129,7 @@ Rebuild departments** action to index legacy CRs that predate the hierarchy.
 | `/` , `/students`, `/progress`, `/profile` | CR |
 | `/branch` | HOD (all classes in their department) |
 | `/team` | TG (only their assigned classes) |
-| `/class/[crUid]` | HOD / TG who manage that class |
+| `/class/[classId]` | HOD / TG who manage that class |
 | `/account` | HOD / TG (profile and own password) |
 | `/admin` | Administrator email only |
 | `/login`, `/register`, `/forgot-password`, `/privacy`, `/contact` | Public (`/register` is a closed-signup notice) |
@@ -131,15 +139,19 @@ Public routes are listed in `PUBLIC_PATHS` in `lib/useCRDashboard.js`.
 ## Account lifecycle
 
 - The administrator creates HODs. A HOD needs a college name and branch.
-- A HOD creates TGs in their own department.
-- A TG creates CRs; the CR is automatically assigned to that TG.
+- A HOD creates classes (branch + section) and can assign one TG per class. A TG
+  may own many classes.
+- A HOD adds students section-wise from **Branch → Students**, then assigns the
+  TG for that section. The TG creates the CR account for an assigned class.
+  Only a TG can create a CR; one class has at most one CR.
 - A HOD manages students section-wise from **Branch → Students**. A TG can add,
   edit, delete or bulk-import students in the classes assigned to them. A CR can
   view the roster but cannot change it.
-- HODs and TGs can open a class, edit its attendance and roster, set a new
-  password for the CR, or delete the CR account.
-- Usernames and department keys are immutable from the client. The API is the
-  only place that changes them.
+- HODs and TGs can open a class, edit its attendance and roster, or set a new
+  password for the CR. Deleting the CR login keeps the class, roster and
+  attendance; deleting the class removes all three.
+- Usernames, class ids and department keys are immutable from the client. The API
+  is the only place that changes them.
 
 ## Updating the policy date
 
@@ -154,5 +166,6 @@ Change `LAST_UPDATED` in `lib/config.js`. The privacy page and the footer both r
 - Contact messages can be sent by anyone. If you get spam, enable Firebase App Check.
 - Anyone who has a message code can read that message and its reply, so codes are long and random.
 - Attendance older than 180 days is removed when a class is opened in the dashboard.
-- The daily cron at `/api/cron/delete-accounts` cleans `staff`, `deptStaff`,
-  `deptClasses`, `tgClasses` and `usernames` as well as CR data.
+- The daily cron at `/api/cron/delete-accounts` detaches a CR from its class
+  instead of deleting the roster and attendance, and cleans `staff`, `deptStaff`,
+  `deptClasses`, `tgClasses` and `usernames`.

@@ -65,6 +65,10 @@ const rosterForCR = (studentsNode) => {
 
 const countStudentsForCR = (studentsNode) => rosterForCR(studentsNode).length;
 
+// A class owns its roster and attendance. Legacy CRs use their uid as the
+// class id, so fall back to it when the profile has no classId yet.
+const classIdForUser = (uid, cr) => cr?.classId || uid;
+
 // Flat [{dateKey, sem, path, ...record}] list (newest first). Handles legacy flat records.
 // `path` is the database path of the record so it can be edited or deleted.
 const recordsForCR = (uid, attNode) => {
@@ -306,6 +310,7 @@ export default function AdminDashboard() {
     return (
       cr.userId?.toLowerCase().includes(query) ||
       uid.toLowerCase() === query ||
+      classIdForUser(uid, cr).toLowerCase().includes(query) ||
       cr.crName?.toLowerCase().includes(query) ||
       cr.crRollNumber?.toLowerCase().includes(query) ||
       cr.collegeName?.toLowerCase().includes(query) ||
@@ -316,14 +321,18 @@ export default function AdminDashboard() {
 
   // CRs who marked attendance today (any semester)
   const markedTodayCount = Object.keys(users).filter((uid) =>
-    recordsForCR(uid, attendanceData[uid]).some((r) => r.dateKey === todayStr),
+    recordsForCR(
+      classIdForUser(uid, users[uid]),
+      attendanceData[classIdForUser(uid, users[uid])],
+    ).some((r) => r.dateKey === todayStr),
   ).length;
 
   const semOptions = Array.from({ length: MAX_SEMESTER }, (_, i) => i + 1);
 
   const attendanceRows = Object.entries(users)
     .map(([uid, cr]) => {
-      let records = recordsForCR(uid, attendanceData[uid]);
+      const classId = classIdForUser(uid, cr);
+      let records = recordsForCR(classId, attendanceData[classId]);
       if (attSemFilter !== "all") {
         records = records.filter((r) => r.sem === Number(attSemFilter));
       }
@@ -332,7 +341,7 @@ export default function AdminDashboard() {
           (r) => r.dateKey === attDateFilter || r.date === attDateFilter,
         );
       }
-      return { uid, cr, records };
+      return { uid, cr, classId, records };
     })
     .filter(({ cr, records }) => {
       const q = attSearch.toLowerCase();
@@ -473,10 +482,10 @@ export default function AdminDashboard() {
                 Platform Status
               </h2>
               <p className="text-sm text-slate-400">
-                All services operational. Student lists are shared per CR;
+                All services operational. Student lists are shared per class;
                 attendance is stored semester-wise (sem1&ndash;sem8) and kept
                 for {RETENTION_DAYS} days (6 months). Older records are cleaned
-                up when a CR opens their dashboard.
+                up when a class is opened in the dashboard.
               </p>
             </div>
           </div>
@@ -509,8 +518,11 @@ export default function AdminDashboard() {
                 <CRCard
                   key={uid}
                   uid={uid}
+                  classId={classIdForUser(uid, cr)}
                   cr={cr}
-                  studentList={rosterForCR(studentsData[uid])}
+                  studentList={rosterForCR(
+                    studentsData[classIdForUser(uid, cr)],
+                  )}
                   showToast={showToast}
                   onChanged={reloadAfterChange}
                 />
@@ -604,15 +616,15 @@ export default function AdminDashboard() {
                   No matching CRs or attendance logs found.
                 </p>
               ) : (
-                attendanceRows.map(({ uid, cr, records }) => {
+                attendanceRows.map(({ uid, cr, classId, records }) => {
                   const isOpen = !!expandedCRs[uid];
                   // "Marked today" is per-CR truth, independent of the semester filter
                   const markedToday = recordsForCR(
-                    uid,
-                    attendanceData[uid],
+                    classId,
+                    attendanceData[classId],
                   ).some((r) => r.dateKey === todayStr);
                   const totalStudentsOfCR = countStudentsForCR(
-                    studentsData[uid],
+                    studentsData[classId],
                   );
 
                   return (

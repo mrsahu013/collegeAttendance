@@ -36,6 +36,7 @@ export default function ProgressPage() {
     user,
     loadingAuth,
     role,
+    crData,
     students,
     historyTree,
     setHistoryTree,
@@ -126,7 +127,8 @@ export default function ProgressPage() {
     )
       return;
     try {
-      await remove(ref(db, `attendance/${user.uid}/sem${semester}/${dateKey}`));
+      const classId = crData?.classId || user.uid;
+      await remove(ref(db, `attendance/${classId}/sem${semester}/${dateKey}`));
       setHistoryTree((prev) => {
         const sem = { ...(prev[semester] || {}) };
         delete sem[dateKey];

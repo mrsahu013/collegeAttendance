@@ -191,9 +191,10 @@ export default function SectionRoster({
   if (sections.length === 0) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
-        <p className="text-sm font-semibold text-slate-300">No sections yet</p>
+        <p className="text-sm font-semibold text-slate-300">No classes yet</p>
         <p className="text-xs text-slate-500 mt-1">
-          Create a CR account first; each CR has one section.
+          Create a class first. You can add its students here before any CR
+          exists.
         </p>
       </div>
     );
@@ -214,8 +215,11 @@ export default function SectionRoster({
             >
               {sections.map((row) => (
                 <option key={row.uid} value={row.uid}>
-                  {sectionLabel(row.profile)} — {row.profile?.crName || "Class"} (
-                  {row.profile?.crRollNumber || "no roll"})
+                  {sectionLabel(row.profile)} —{" "}
+                  {row.profile?.crName
+                    ? `CR ${row.profile.crName}`
+                    : "No CR yet"}{" "}
+                  ({row.profile?.crRollNumber || "no roll"})
                 </option>
               ))}
             </select>

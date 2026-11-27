@@ -144,9 +144,9 @@ export default function PrivacyPolicy() {
               (department), including its students and attendance.
             </li>
             <li>
-              The app administrator can view and edit all profiles, student
-              lists and attendance records (for example to fix a mistake), and
-              can delete accounts and their data.
+              The app administrator can view and edit all profiles, class
+              records, student lists and attendance records (for example to fix
+              a mistake), and can delete accounts and classes.
             </li>
             <li>
               The administrator can read all contact messages and write replies.
@@ -172,14 +172,16 @@ export default function PrivacyPolicy() {
               delete any saved record.
             </li>
             <li>
-              Student lists, CR profiles and staff accounts are kept until they
-              are deleted by someone with access or by the administrator.
+              Student lists, class records, CR profiles and staff accounts are
+              kept until they are deleted by someone with access or by the
+              administrator.
             </li>
             <li>
-              When an account is deleted, its login is removed and its profile,
-              students, attendance and department / TG index entries are removed
-              too. A HOD with classes or TGs, or a TG with classes, must be
-              cleared or reassigned first.
+              When a CR account is deleted, its login and profile are removed but
+              the class, student list and attendance stay with the department.
+              Deleting a class removes its students and attendance too. A HOD
+              with classes or TGs, or a TG with classes, must be cleared or
+              reassigned first.
             </li>
             <li>
               Contact messages are kept until the administrator deletes them.

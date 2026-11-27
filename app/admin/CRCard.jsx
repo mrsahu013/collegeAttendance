@@ -26,7 +26,14 @@ const inputCls =
 const smallBtn =
   'px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all disabled:opacity-50';
 
-export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
+export default function CRCard({
+  uid,
+  classId = uid,
+  cr,
+  studentList,
+  showToast,
+  onChanged,
+}) {
   // ----- Profile editing -----
   const [editingProfile, setEditingProfile] = useState(false);
   const [form, setForm] = useState({});
@@ -73,7 +80,14 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
 
     setSavingProfile(true);
     try {
-      await update(ref(db, `users/${uid}`), fields);
+      // Keep the class record and the CR profile in sync.
+      const updates = {
+        [`users/${uid}`]: fields,
+      };
+      Object.entries(fields).forEach(([key, value]) => {
+        updates[`classes/${classId}/${key}`] = value;
+      });
+      await update(ref(db), updates);
       showToast('CR details updated.');
       setEditingProfile(false);
       await onChanged();
@@ -129,10 +143,10 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
     setSavingStudent(true);
     try {
       if (editingSid) {
-        await update(ref(db, `students/${uid}/${editingSid}`), { name, rollNumber: roll });
+        await update(ref(db, `students/${classId}/${editingSid}`), { name, rollNumber: roll });
         showToast('Student updated.');
       } else {
-        const newRef = push(ref(db, `students/${uid}`));
+        const newRef = push(ref(db, `students/${classId}`));
         await set(newRef, { name, rollNumber: roll });
         showToast('Student added.');
       }
@@ -149,7 +163,7 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
   const deleteStudent = async (sid, s) => {
     if (!confirm(`Remove ${s.name} (${s.rollNumber})? Saved attendance records are not changed.`)) return;
     try {
-      await remove(ref(db, `students/${uid}/${sid}`));
+      await remove(ref(db, `students/${classId}/${sid}`));
       if (editingSid === sid) resetStudentForm();
       showToast('Student removed.');
       await onChanged();
@@ -160,9 +174,9 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
 
   const clearStudents = async () => {
     if (studentList.length === 0) return;
-    if (!confirm(`Remove ALL ${studentList.length} students of this CR? This cannot be undone.`)) return;
+    if (!confirm(`Remove ALL ${studentList.length} students of this class? This cannot be undone.`)) return;
     try {
-      await remove(ref(db, `students/${uid}`));
+      await remove(ref(db, `students/${classId}`));
       resetStudentForm();
       showToast('All students removed.');
       await onChanged();
@@ -174,7 +188,7 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
   const deleteCR = async () => {
     if (
       !confirm(
-        `Delete the account and all data for ${cr.crName}?\n\nThis removes their login, students and attendance records. This cannot be undone.`,
+        `Remove the CR login for ${cr.crName}?\n\nThe class, student roster and attendance records stay in place.`,
       )
     )
       return;
@@ -183,7 +197,7 @@ export default function CRCard({ uid, cr, studentList, showToast, onChanged }) {
         method: 'DELETE',
         body: { uid },
       });
-      showToast('CR account and data deleted.');
+      showToast('CR login removed. The class stays.');
       await onChanged();
     } catch (err) {
       showToast('Error deleting CR: ' + err.message, 'error');

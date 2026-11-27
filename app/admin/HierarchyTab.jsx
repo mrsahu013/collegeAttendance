@@ -7,7 +7,6 @@ import { db } from "@/lib/firebase";
 import { apiFetch } from "@/lib/apiClient";
 import { displayLogin } from "@/lib/roles";
 import PasswordResetDialog from "../components/PasswordResetDialog";
-import CreateCRForm from "../components/CreateCRForm";
 
 const field =
   "w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500";
@@ -508,16 +507,10 @@ export default function HierarchyTab({ showToast }) {
               </div>
 
               {dept.deptKey !== "(no department)" && (
-                <div className="mt-4">
-                  <CreateCRForm
-                    title="Add a class to this department"
-                    note="The HOD can reassign it later."
-                    teachers={dept.tgs.filter((t) => t.active !== false)}
-                    dept={dept}
-                    onCreated={load}
-                    showToast={showToast}
-                  />
-                </div>
+                <p className="mt-3 text-[11px] text-slate-500">
+                  Classes are created by the HOD. The assigned TG creates the
+                  CR account for each class.
+                </p>
               )}
             </section>
           ))}

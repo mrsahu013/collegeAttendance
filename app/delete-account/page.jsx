@@ -148,11 +148,13 @@ export default function DeleteAccountPage() {
             </p>
             <ul className="list-disc pl-5 mt-3 space-y-1 text-sm text-slate-300">
               <li>Your login{crData?.crName ? ` (${crData.crName})` : ''} and profile details</li>
-              <li>Every student you added</li>
-              <li>All attendance records you saved, in every semester</li>
               <li>Your 10-digit user ID</li>
               <li>Contact messages you sent with this email address</li>
             </ul>
+            <p className="text-sm text-slate-300 mt-3">
+              The class, its student roster and the attendance you recorded stay
+              with your department; your login is detached from them.
+            </p>
             <p className="text-sm text-slate-300 mt-3">
               Reports you already shared yourself (WhatsApp text, JPG) are outside the app and stay
               with the people you sent them to.
@@ -167,8 +169,9 @@ export default function DeleteAccountPage() {
                 You have {DELETE_AFTER_DAYS} days. <strong>Logging in again cancels the deletion</strong>.
               </li>
               <li>
-                If you do not log in, everything is deleted automatically. The clean-up runs once a
-                day, so it can take up to a day after the {DELETE_AFTER_DAYS} days.
+                If you do not log in, your login and profile are deleted
+                automatically. The clean-up runs once a day, so it can take up
+                to a day after the {DELETE_AFTER_DAYS} days.
               </li>
             </ol>
 

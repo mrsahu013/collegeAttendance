@@ -166,7 +166,8 @@ export default function Home() {
 
     setSavingAttendance(true);
     try {
-      await set(ref(db, `attendance/${user.uid}/sem${semester}/${markedDate}`), attendanceRecord);
+      const classId = crData?.classId || user.uid;
+      await set(ref(db, `attendance/${classId}/sem${semester}/${markedDate}`), attendanceRecord);
       setHistoryTree((prev) => ({
         ...prev,
         [semester]: { ...(prev[semester] || {}), [markedDate]: attendanceRecord },

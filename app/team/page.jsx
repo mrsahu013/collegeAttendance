@@ -48,7 +48,7 @@ export default function TeamPage() {
   const [search, setSearch] = useState("");
   const [pwTarget, setPwTarget] = useState(null);
   const [pwBusy, setPwBusy] = useState(false);
-  const [deletingUid, setDeletingUid] = useState("");
+  const [crTarget, setCrTarget] = useState(null);
 
   const {
     rows,
@@ -85,10 +85,11 @@ export default function TeamPage() {
     if (!q) return rows;
     return rows.filter(({ profile, uid }) =>
       [
+        profile.name,
         profile.crName,
         profile.crRollNumber,
         profile.section,
-        profile.username,
+        profile.crUsername,
         uid,
       ].some((v) => String(v || "").toLowerCase().includes(q)),
     );
@@ -126,25 +127,6 @@ export default function TeamPage() {
     }
   };
 
-  const deleteClass = async (uid, profile) => {
-    if (
-      !confirm(
-        `Delete the account and all data for ${profile.crName}?\n\nThis removes their students, attendance and login. This cannot be undone.`,
-      )
-    )
-      return;
-    setDeletingUid(uid);
-    try {
-      await apiFetch("/api/accounts", { method: "DELETE", body: { uid } });
-      showToast("Class deleted.");
-      await refreshAll();
-    } catch (err) {
-      showToast(err?.message || "Could not delete the class.", "error");
-    } finally {
-      setDeletingUid("");
-    }
-  };
-
   if (loadingAuth) return authLoadingScreen;
   if (!user || role !== "tg" || !staff) return null;
 
@@ -177,13 +159,19 @@ export default function TeamPage() {
         </div>
       )}
 
-      <CreateCRForm
-        allowTgPick={false}
-        onCreated={refreshAll}
-        showToast={showToast}
-        title="Add a class"
-        note="It is linked to you automatically."
-      />
+      {crTarget && (
+        <CreateCRForm
+          key={crTarget.classId}
+          classDoc={crTarget}
+          defaultOpen
+          title={`Create the CR for ${crTarget.name}`}
+          onCreated={async () => {
+            setCrTarget(null);
+            await refreshAll();
+          }}
+          showToast={showToast}
+        />
+      )}
 
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -215,7 +203,7 @@ export default function TeamPage() {
             </p>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
               {rows.length === 0
-                ? "Create a CR above. A class created earlier appears here after the HOD assigns it to you."
+                ? "Your HOD creates classes and assigns them to you. A class appears here after it is assigned."
                 : "Try a different search."}
             </p>
           </div>
@@ -224,9 +212,10 @@ export default function TeamPage() {
             <ClassCard
               key={row.uid}
               row={row}
-              onReset={(uid, profile) => openReset(uid, profile.crName)}
-              onDelete={deleteClass}
-              deleting={deletingUid === row.uid}
+              onReset={(uid, profile) =>
+                openReset(uid, profile.crName || profile.name)
+              }
+              onCreateCR={setCrTarget}
             />
           ))
         )}

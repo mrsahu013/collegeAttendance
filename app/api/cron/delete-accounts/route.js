@@ -6,6 +6,7 @@ import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getDatabase } from "firebase-admin/database";
 import { DELETE_AFTER_DAYS, DAY_MS } from "@/lib/accountDeletion";
+import { deptKeyFor } from "@/lib/roles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,8 +74,6 @@ async function processOne(uid, req, requestedAt) {
 
   const updates = {
     [`users/${uid}`]: null,
-    [`students/${uid}`]: null,
-    [`attendance/${uid}`]: null,
     [`deletionRequests/${uid}`]: null,
     [`staff/${uid}`]: null,
   };
@@ -83,12 +82,61 @@ async function processOne(uid, req, requestedAt) {
   if (staff) {
     if (staff.deptKey) updates[`deptStaff/${staff.deptKey}/${uid}`] = null;
     if (staff.username) updates[`usernames/${staff.username}`] = null;
+
+    // A TG's classes stay in place, but must not point at a deleted account.
+    if (staff.role === "tg") {
+      const owned = await db
+        .ref("classes")
+        .orderByChild("tgUid")
+        .equalTo(uid)
+        .get();
+      owned.forEach((child) => {
+        updates[`classes/${child.key}/tgUid`] = null;
+        updates[`classes/${child.key}/tgName`] = "Unassigned";
+        updates[`tgClasses/${uid}/${child.key}`] = null;
+      });
+    }
   }
 
-  if (profile) {
+  // A CR login can be removed without deleting the class, its roster or its
+  // attendance. Legacy CRs (classId === uid) get a detached class record so
+  // their existing data stays reachable.
+  if (!staff && profile) {
+    const classId = profile.classId || uid;
+    const deptKey =
+      profile.deptKey ||
+      deptKeyFor(profile.collegeName || "", profile.branch || "");
+    const section = profile.section || "";
+
     if (profile.username) updates[`usernames/${profile.username}`] = null;
-    if (profile.deptKey) updates[`deptClasses/${profile.deptKey}/${uid}`] = null;
-    if (profile.tgUid) updates[`tgClasses/${profile.tgUid}/${uid}`] = null;
+    if (deptKey) updates[`deptClasses/${deptKey}/${classId}`] = true;
+    if (profile.tgUid) updates[`tgClasses/${profile.tgUid}/${classId}`] = true;
+
+    const classSnap = await db.ref(`classes/${classId}`).get();
+    if (classSnap.exists()) {
+      updates[`classes/${classId}/crUid`] = null;
+      updates[`classes/${classId}/crName`] = null;
+      updates[`classes/${classId}/crRollNumber`] = null;
+      updates[`classes/${classId}/crUsername`] = null;
+      updates[`classes/${classId}/crLoginEmail`] = null;
+    } else {
+      updates[`classes/${classId}`] = {
+        classId,
+        deptKey,
+        collegeName: profile.collegeName || "",
+        branch: profile.branch || "",
+        section,
+        name: section ? `Section ${section}` : "Class",
+        semester: Number(profile.semester) || 1,
+        tgUid: profile.tgUid || null,
+        tgName: profile.tgName || "Unassigned",
+        crUid: null,
+        createdBy: profile.createdBy || null,
+        createdAt: profile.createdAt || Date.now(),
+        migratedFromUser: true,
+      };
+      if (deptKey) updates[`deptClasses/${deptKey}/${classId}`] = true;
+    }
   }
 
   // Contact messages sent with this email address
