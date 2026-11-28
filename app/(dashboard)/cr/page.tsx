@@ -1,0 +1,336 @@
+"use client";
+
+import * as React from "react";
+import { useSearchParams } from "next/navigation";
+import { CalendarCheck, History, Users } from "lucide-react";
+import { toast } from "sonner";
+
+import { AttendanceBadge } from "@/components/dashboard/badges";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { apiFetch } from "@/lib/api-client";
+import { studentRows } from "@/lib/hooks/analytics";
+import { useCrData } from "@/lib/hooks/use-cr";
+import { useAuth } from "@/lib/auth-context";
+import type { AttendanceStatus } from "@/lib/types";
+import { todayISO } from "@/lib/utils";
+
+const statusLabel: Record<AttendanceStatus, string> = {
+  present: "Present",
+  absent: "Absent",
+  late: "Late",
+  unmarked: "Unmarked",
+};
+
+const statusClass: Record<AttendanceStatus, string> = {
+  present: "bg-emerald-500/10 text-emerald-600",
+  absent: "bg-rose-500/10 text-rose-600",
+  late: "bg-amber-500/10 text-amber-600",
+  unmarked: "bg-muted text-muted-foreground",
+};
+
+export default function CrPage() {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab") ?? "attendance";
+  const { user } = useAuth();
+  const [date, setDate] = React.useState(todayISO);
+  const { section, students, attendance, history, range, loading, error } = useCrData(user, date);
+
+  const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
+  const [saving, setSaving] = React.useState(false);
+
+  const statusFor = (studentId: string): AttendanceStatus => {
+    const recorded = attendance?.records[studentId];
+    const base: AttendanceStatus =
+      recorded === "present" || recorded === "absent" || recorded === "late" ? recorded : "unmarked";
+    return localMarks[studentId] ?? base;
+  };
+
+  const markedStudents = students.filter((student) => statusFor(student.id) !== "unmarked");
+
+  const sessionAttendance = React.useMemo(() => {
+    const docs = range.length ? range : attendance ? [attendance] : [];
+    const marked = docs.reduce(
+      (sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent,
+      0,
+    );
+    const present = docs.reduce(
+      (sum, doc) => sum + doc.summary.present + doc.summary.late,
+      0,
+    );
+    if (!marked) return 0;
+    return Math.round((present / marked) * 100);
+  }, [range, attendance]);
+
+  const rows = React.useMemo(() => studentRows(students, range), [students, range]);
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Loading workspace" description="Fetching live attendance…" />
+        <Skeleton className="h-40" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <EmptyState icon={CalendarCheck} title="Could not load attendance" description={error} />;
+  }
+
+  const save = async () => {
+    const changes: Record<string, AttendanceStatus> = {};
+    for (const student of students) {
+      const status = statusFor(student.id);
+      if (status !== "unmarked") changes[student.id] = status;
+    }
+    if (Object.keys(changes).length === 0) {
+      toast.info("Nothing to save — all students are unmarked.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await apiFetch<{ ok: boolean; changed: number }>("/api/attendance", {
+        method: "POST",
+        body: JSON.stringify({ sectionId: section?.id ?? user?.sectionId ?? "", date, changes }),
+      });
+      toast.success(`Saved ${result.changed} attendance updates`);
+      setLocalMarks({});
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save attendance.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const heading =
+    tab === "students"
+      ? "Students"
+      : tab === "history"
+        ? "Attendance history"
+        : tab === "reports"
+          ? "Reports & analytics"
+          : "Shared attendance";
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Class Representative"
+        title={heading}
+        description={
+          tab === "attendance"
+            ? "One live record for the whole section. Every assigned CR sees and edits the same marks."
+            : undefined
+        }
+        actions={
+          tab === "attendance" ? (
+            <>
+              <input
+                type="date"
+                value={date}
+                max={todayISO()}
+                onChange={(event) => setDate(event.target.value)}
+                className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs"
+              />
+              <Button onClick={save} disabled={saving || !attendance}>
+                {saving ? <CalendarCheck className="size-4 animate-spin" /> : <CalendarCheck className="size-4" />}
+                Save attendance
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+
+      {tab === "attendance" ? (
+        <>
+          {section ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard label="Section" value={section.name} icon={Users} hint={`${section.studentCount} enrolled`} />
+              <StatCard label="Marked" value={`${markedStudents.length}/${students.length}`} icon={Users} />
+              <StatCard label="Session attendance" value={sessionAttendance ? `${sessionAttendance}%` : "—"} icon={CalendarCheck} tone={sessionAttendance >= 85 ? "success" : sessionAttendance >= 75 ? "warning" : "danger"} />
+              <StatCard label="Version" value={attendance?.version ?? 1} icon={CalendarCheck} tone="sky" hint={attendance?.updatedAt ? new Date(attendance.updatedAt as Date).toLocaleTimeString() : "—"} />
+            </div>
+          ) : (
+            <EmptyState icon={CalendarCheck} title="No section assigned" description="Your account is not attached to a section yet." />
+          )}
+
+          {section && attendance ? (
+            <Card>
+              <CardHeader className="flex-row items-center justify-between">
+                <div>
+                  <CardTitle>{section.name} · {date}</CardTitle>
+                  <CardDescription>
+                    Live shared record · v{attendance.version} · last updated by {attendance.updatedByName}
+                  </CardDescription>
+                </div>
+                <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-emerald-600">
+                  <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                  Live
+                </span>
+              </CardHeader>
+              <CardContent>
+                {students.length === 0 ? (
+                  <EmptyState icon={Users} title="No students in section" description="Ask your HOD to create the section roster." />
+                ) : (
+                  <div className="space-y-2">
+                    {students.map((student) => {
+                      const status = statusFor(student.id);
+                      const isMarked = status !== "unmarked";
+                      return (
+                        <div key={student.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">{student.name}</p>
+                            <p className="text-[11px] text-muted-foreground">Roll {student.rollNumber}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {(["present", "absent", "late"] as AttendanceStatus[]).map((option) => (
+                              <button
+                                key={option}
+                                type="button"
+                                disabled={saving}
+                                onClick={() => setLocalMarks((current) => ({ ...current, [student.id]: status === option ? "unmarked" : option }))}
+                                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                                  isMarked && status === option
+                                    ? "border-emerald-300 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                                }`}
+                              >
+                                {status === option ? "✓ " : ""}
+                                {statusLabel[option]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <EmptyState icon={CalendarCheck} title="No attendance yet" description={`Mark ${section?.name ?? "this section"} attendance for ${date}.`} />
+          )}
+        </>
+      ) : null}
+
+      {tab === "students" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Section roster</CardTitle>
+            <CardDescription>{students.length} students in the shared section.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {students.length === 0 ? (
+              <EmptyState icon={Users} title="No students yet" />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Roll number</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {students.map((student) => (
+                    <TableRow key={student.id}>
+                      <TableCell className="font-medium">{student.rollNumber}</TableCell>
+                      <TableCell>{student.name}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass[statusFor(student.id)]}`}>
+                          {statusLabel[statusFor(student.id)]}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === "history" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Attendance history</CardTitle>
+            <CardDescription>Latest edits made to this section attendance.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {history.length === 0 ? (
+              <EmptyState icon={History} title="No history yet" description="Edits by CRs will be recorded here." />
+            ) : (
+              <ul className="space-y-3">
+                {history.slice(0, 12).map((entry) => (
+                  <li key={entry.id} className="rounded-lg border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{entry.action} · {entry.date}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {entry.actorName} · {entry.createdAt ? new Date(entry.createdAt as Date).toLocaleString() : "—"}
+                      </p>
+                    </div>
+                    {entry.changes.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {entry.changes.map((change, index) => (
+                          <span key={index} className="rounded-full border px-2.5 py-1 text-[11px]">
+                            {change.studentName}: {change.from} → {change.to}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === "reports" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Reports & analytics</CardTitle>
+            <CardDescription>Per student and class level attendance for the selected period.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {rows.length === 0 ? (
+              <EmptyState icon={CalendarCheck} title="No data yet" description="Records will appear here once attendance is marked." />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Roll number</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Present</TableHead>
+                    <TableHead>Late</TableHead>
+                    <TableHead>Absent</TableHead>
+                    <TableHead>Attendance</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.slice(0, 50).map((row) => (
+                    <TableRow key={row.student.id}>
+                      <TableCell className="font-medium">{row.student.rollNumber}</TableCell>
+                      <TableCell>{row.student.name}</TableCell>
+                      <TableCell>{row.present}</TableCell>
+                      <TableCell>{row.late}</TableCell>
+                      <TableCell>{row.absent}</TableCell>
+                      <TableCell>
+                        <AttendanceBadge value={row.percent} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

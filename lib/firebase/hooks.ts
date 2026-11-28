@@ -1,0 +1,94 @@
+"use client";
+
+import * as React from "react";
+import {
+  onSnapshot,
+  type DocumentData,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Query,
+  type QuerySnapshot,
+} from "firebase/firestore";
+
+export function useLiveQuery<T>(
+  queryRef: Query<DocumentData> | null,
+  map: (snapshot: QuerySnapshot<DocumentData>) => T,
+) {
+  const mapRef = React.useRef(map);
+
+  React.useEffect(() => {
+    mapRef.current = map;
+  }, [map]);
+
+  const [data, setData] = React.useState<T | null>(null);
+  const [loading, setLoading] = React.useState(Boolean(queryRef));
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!queryRef) {
+      // Resetting to an empty result when the query disappears is intentional.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setData(null);
+      return;
+    }
+
+    setLoading(true);
+    const unsubscribe = onSnapshot(
+      queryRef,
+      (snapshot) => {
+        setData(mapRef.current(snapshot));
+        setLoading(false);
+        setError(null);
+      },
+      (snapshotError) => {
+        setError(snapshotError.message);
+        setLoading(false);
+      },
+    );
+
+    return unsubscribe;
+  }, [queryRef]);
+
+  return { data, loading, error };
+}
+
+export function useLiveDoc<T>(
+  docRef: DocumentReference<DocumentData> | null,
+  map: (snapshot: DocumentSnapshot<DocumentData>) => T | null,
+) {
+  const mapRef = React.useRef(map);
+
+  React.useEffect(() => {
+    mapRef.current = map;
+  }, [map]);
+
+  const [data, setData] = React.useState<T | null>(null);
+  const [loading, setLoading] = React.useState(Boolean(docRef));
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!docRef) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setData(null);
+      return;
+    }
+
+    setLoading(true);
+    const unsubscribe = onSnapshot(
+      docRef,
+      (snapshot) => {
+        setData(mapRef.current(snapshot));
+        setLoading(false);
+        setError(null);
+      },
+      (snapshotError) => {
+        setError(snapshotError.message);
+        setLoading(false);
+      },
+    );
+
+    return unsubscribe;
+  }, [docRef]);
+
+  return { data, loading, error };
+}

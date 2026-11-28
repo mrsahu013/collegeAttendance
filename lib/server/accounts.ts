@@ -1,0 +1,466 @@
+import type { UserRecord } from "firebase-admin/auth";
+import { FieldValue } from "firebase-admin/firestore";
+
+import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import type { Role, UserProfile } from "@/lib/types";
+import {
+  ApiError,
+  assertPassword,
+  assertText,
+  isValidUsername,
+  loginEmailFor,
+  logActivity,
+  normalizeUsername,
+  requireRole,
+} from "./auth";
+import { getBranchContext, getSectionContext } from "./org";
+
+export function studentInitialPassword(username: string) {
+  return username.length >= 6 ? username : username.padStart(6, "0");
+}
+
+function assignmentId(sectionId: string, uid: string) {
+  return `${sectionId}__${uid}`;
+}
+
+function canManageTarget(caller: UserProfile, target: UserProfile) {
+  if (caller.role === "admin") return true;
+  if (caller.role === "hod") {
+    return (
+      ["tg", "cr", "student"].includes(target.role) &&
+      !!target.branchId &&
+      target.branchId === caller.branchId
+    );
+  }
+  if (caller.role === "tg") {
+    return ["cr", "student"].includes(target.role);
+  }
+  return false;
+}
+
+export async function createAccount(caller: UserProfile, body: Record<string, unknown>) {
+  const role = body.role as Role;
+  if (!["hod", "tg", "cr", "student"].includes(role)) {
+    throw new ApiError("Unknown account role.");
+  }
+
+  if (role === "hod") requireRole(caller, ["admin"]);
+  else if (role === "tg") requireRole(caller, ["hod"]);
+  else requireRole(caller, ["hod", "tg"]);
+
+  const name = assertText(body.name, "Name", 100);
+
+  let collegeId = "";
+  let collegeName = "";
+  let branchId = "";
+  let branchName = "";
+  let classId = "";
+  let sectionId = "";
+  let sectionName = "";
+  let rollNumber = "";
+  let sectionIds: string[] = [];
+
+  if (role === "hod") {
+    collegeId = assertText(body.collegeId, "College");
+    branchId = assertText(body.branchId, "Branch");
+    const context = await getBranchContext(branchId);
+    if (context.collegeId !== collegeId) {
+      throw new ApiError("That branch does not belong to the selected college.");
+    }
+    collegeName = context.collegeName;
+    branchName = context.branchName;
+  } else if (role === "tg") {
+    collegeId = caller.collegeId ?? "";
+    branchId = caller.branchId ?? "";
+    if (!branchId) throw new ApiError("Your HOD account has no branch.");
+    const context = await getBranchContext(branchId);
+    collegeName = context.collegeName;
+    branchName = context.branchName;
+
+    const requested = Array.isArray(body.sectionIds)
+      ? body.sectionIds.map((value) => String(value)).filter(Boolean)
+      : [];
+    for (const requestedSection of requested) {
+      const sectionContext = await getSectionContext(requestedSection);
+      if (sectionContext.branchId !== branchId) {
+        throw new ApiError("A selected section is outside your branch.");
+      }
+    }
+    sectionIds = requested;
+  } else {
+    sectionId = assertText(body.sectionId, "Section");
+    const context = await getSectionContext(sectionId);
+    if (caller.role === "hod" && context.branchId !== caller.branchId) {
+      throw new ApiError("That section is outside your branch.", 403);
+    }
+    if (
+      caller.role === "tg" &&
+      !(context.section.tgUids ?? []).includes(caller.uid)
+    ) {
+      throw new ApiError("That section is not assigned to you.", 403);
+    }
+    collegeId = context.collegeId;
+    collegeName = context.collegeName;
+    branchId = context.branchId;
+    branchName = context.branchName;
+    classId = context.classId;
+    sectionName = context.sectionName;
+  }
+
+  let username = "";
+  let password = "";
+  let initialPassword: string | undefined;
+
+  if (role === "student") {
+    rollNumber = assertText(body.rollNumber, "Roll number", 30);
+    username = normalizeUsername(rollNumber);
+    if (!isValidUsername(username)) {
+      throw new ApiError(
+        "Roll numbers can only use letters, numbers, dots, dashes and underscores.",
+      );
+    }
+    password = studentInitialPassword(username);
+    initialPassword = password;
+  } else {
+    username = normalizeUsername(body.username);
+    if (!isValidUsername(username)) {
+      throw new ApiError(
+        "Username must be 2–30 characters: letters, numbers, dots, dashes or underscores.",
+      );
+    }
+    password = String(body.password ?? "");
+    assertPassword(password);
+  }
+
+  const db = adminDb();
+  const email = loginEmailFor(username);
+  const usernameRef = db.doc(`usernames/${username}`);
+  const existing = await usernameRef.get();
+  if (existing.exists) throw new ApiError("That username is already taken.", 409);
+
+  if (role === "student") {
+    const studentRef = db.doc(`students/${sectionId}__${username}`);
+    const studentSnap = await studentRef.get();
+    if (studentSnap.exists) {
+      throw new ApiError("That roll number already exists in this section.", 409);
+    }
+  }
+
+  let userRecord: UserRecord;
+  try {
+    userRecord = await adminAuth().createUser({
+      email,
+      password,
+      displayName: name,
+      emailVerified: false,
+      disabled: false,
+    });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "auth/email-already-exists") {
+      throw new ApiError("That username is already taken.", 409);
+    }
+    throw error;
+  }
+
+  const uid = userRecord.uid;
+  const now = new Date();
+  const profile: Record<string, unknown> = {
+    uid,
+    name,
+    username,
+    role,
+    email,
+    status: "active",
+    mustChangePassword: role === "student",
+    createdAt: now,
+    updatedAt: now,
+  };
+  if (collegeId) profile.collegeId = collegeId;
+  if (collegeName) profile.collegeName = collegeName;
+  if (branchId) profile.branchId = branchId;
+  if (branchName) profile.branchName = branchName;
+  if (classId) profile.classId = classId;
+  if (sectionId) profile.sectionId = sectionId;
+  if (sectionName) profile.sectionName = sectionName;
+  if (rollNumber) profile.rollNumber = rollNumber;
+  if (body.rollNumber && role === "cr") profile.rollNumber = String(body.rollNumber);
+
+  try {
+    await db.runTransaction(async (transaction) => {
+      const claimed = await transaction.get(usernameRef);
+      if (claimed.exists) throw new ApiError("That username is already taken.", 409);
+
+      transaction.set(usernameRef, {
+        uid,
+        email,
+        role,
+        createdAt: now,
+      });
+      transaction.set(db.doc(`users/${uid}`), profile);
+
+      if (role === "hod") {
+        transaction.update(db.doc(`branches/${branchId}`), {
+          hodUid: uid,
+          hodName: name,
+          updatedAt: now,
+        });
+      }
+
+      if (role === "tg") {
+        for (const assignedSection of sectionIds) {
+          transaction.set(db.doc(`tg_assignments/${assignmentId(assignedSection, uid)}`), {
+            tgUid: uid,
+            sectionId: assignedSection,
+            collegeId,
+            branchId,
+            createdAt: now,
+          });
+          transaction.update(db.doc(`sections/${assignedSection}`), {
+            tgUids: FieldValue.arrayUnion(uid),
+            updatedAt: now,
+          });
+        }
+      }
+
+      if (role === "cr") {
+        transaction.set(db.doc(`cr_assignments/${assignmentId(sectionId, uid)}`), {
+          crUid: uid,
+          sectionId,
+          collegeId,
+          branchId,
+          createdAt: now,
+        });
+        transaction.update(db.doc(`sections/${sectionId}`), {
+          crUids: FieldValue.arrayUnion(uid),
+          updatedAt: now,
+        });
+      }
+
+      if (role === "student") {
+        const studentId = `${sectionId}__${username}`;
+        transaction.set(db.doc(`students/${studentId}`), {
+          name,
+          rollNumber,
+          username,
+          sectionId,
+          classId,
+          branchId,
+          collegeId,
+          userId: uid,
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        });
+        transaction.update(db.doc(`sections/${sectionId}`), {
+          studentUids: FieldValue.arrayUnion(uid),
+          studentCount: FieldValue.increment(1),
+          updatedAt: now,
+        });
+      }
+
+      transaction.set(db.collection("activity_logs").doc(), {
+        actorUid: caller.uid,
+        actorName: caller.name,
+        role: caller.role,
+        action: `created ${role.toUpperCase()} account`,
+        target: name,
+        collegeId: collegeId || caller.collegeId || "",
+        branchId: branchId || caller.branchId || "",
+        createdAt: now,
+      });
+    });
+  } catch (error) {
+    await Promise.allSettled([
+      adminAuth().deleteUser(uid),
+      usernameRef.delete(),
+    ]);
+    throw error;
+  }
+
+  return {
+    ok: true,
+    uid,
+    username,
+    role,
+    initialPassword,
+  };
+}
+
+export async function updateAccountStatus(
+  caller: UserProfile,
+  body: Record<string, unknown>,
+) {
+  const uid = assertText(body.uid, "Account");
+  const status = body.status === "inactive" ? "inactive" : "active";
+  if (uid === caller.uid) throw new ApiError("You cannot change your own status.");
+
+  const db = adminDb();
+  const snap = await db.doc(`users/${uid}`).get();
+  if (!snap.exists) throw new ApiError("Account not found.", 404);
+  const target = { uid, ...snap.data() } as UserProfile;
+
+  if (!canManageTarget(caller, target)) {
+    throw new ApiError("You do not have permission for this account.", 403);
+  }
+
+  if (caller.role === "tg") {
+    const section = target.sectionId
+      ? await db.doc(`sections/${target.sectionId}`).get()
+      : null;
+    if (!section?.exists || !(section.data()?.tgUids ?? []).includes(caller.uid)) {
+      throw new ApiError("You do not manage this account's section.", 403);
+    }
+  }
+
+  await adminAuth().updateUser(uid, { disabled: status === "inactive" });
+  await db.doc(`users/${uid}`).update({
+    status,
+    updatedAt: new Date(),
+  });
+
+  await logActivity({
+    actorUid: caller.uid,
+    actorName: caller.name,
+    role: caller.role,
+    action: `${status === "inactive" ? "deactivated" : "activated"} account`,
+    target: target.name,
+    collegeId: target.collegeId,
+    branchId: target.branchId,
+  });
+
+  return { ok: true, uid, status };
+}
+
+export async function resetAccountPassword(
+  caller: UserProfile,
+  body: Record<string, unknown>,
+) {
+  const uid = assertText(body.uid, "Account");
+  const password = String(body.password ?? "");
+  assertPassword(password);
+
+  const db = adminDb();
+  const snap = await db.doc(`users/${uid}`).get();
+  if (!snap.exists) throw new ApiError("Account not found.", 404);
+  const target = { uid, ...snap.data() } as UserProfile;
+
+  if (!canManageTarget(caller, target)) {
+    throw new ApiError("You do not have permission for this account.", 403);
+  }
+
+  if (caller.role === "tg") {
+    const section = target.sectionId
+      ? await db.doc(`sections/${target.sectionId}`).get()
+      : null;
+    if (!section?.exists || !(section.data()?.tgUids ?? []).includes(caller.uid)) {
+      throw new ApiError("You do not manage this account's section.", 403);
+    }
+  }
+
+  await adminAuth().updateUser(uid, { password });
+  await db.doc(`users/${uid}`).update({
+    mustChangePassword: target.role === "student",
+    updatedAt: new Date(),
+  });
+
+  await logActivity({
+    actorUid: caller.uid,
+    actorName: caller.name,
+    role: caller.role,
+    action: "reset password",
+    target: target.name,
+    collegeId: target.collegeId,
+    branchId: target.branchId,
+  });
+
+  return { ok: true };
+}
+
+export async function assignSection(caller: UserProfile, body: Record<string, unknown>) {
+  const type = body.type === "tg" ? "tg" : body.type === "cr" ? "cr" : null;
+  if (!type) throw new ApiError("Assignment type must be tg or cr.");
+  const sectionId = assertText(body.sectionId, "Section");
+  const uid = assertText(body.uid, "Account");
+  const action = body.action === "unassign" ? "unassign" : "assign";
+
+  const db = adminDb();
+  const [sectionSnap, targetSnap] = await Promise.all([
+    db.doc(`sections/${sectionId}`).get(),
+    db.doc(`users/${uid}`).get(),
+  ]);
+  if (!sectionSnap.exists) throw new ApiError("Section not found.", 404);
+  if (!targetSnap.exists) throw new ApiError("Account not found.", 404);
+
+  const section = sectionSnap.data() ?? {};
+  const target = { uid, ...targetSnap.data() } as UserProfile;
+
+  if (type === "tg") {
+    requireRole(caller, ["hod"]);
+    if (target.role !== "tg") throw new ApiError("Select a TG account.");
+    if (section.branchId !== caller.branchId) {
+      throw new ApiError("That section is outside your branch.", 403);
+    }
+    if (target.branchId !== section.branchId) {
+      throw new ApiError("That TG belongs to another branch.");
+    }
+  } else {
+    requireRole(caller, ["hod", "tg"]);
+    if (target.role !== "cr") throw new ApiError("Select a CR account.");
+    if (caller.role === "tg" && !(section.tgUids ?? []).includes(caller.uid)) {
+      throw new ApiError("That section is not assigned to you.", 403);
+    }
+    if (caller.role === "hod" && section.branchId !== caller.branchId) {
+      throw new ApiError("That section is outside your branch.", 403);
+    }
+  }
+
+  const id = assignmentId(sectionId, uid);
+  const assignmentRef = db.doc(
+    `${type === "tg" ? "tg_assignments" : "cr_assignments"}/${id}`,
+  );
+
+  if (action === "assign") {
+    await db.runTransaction(async (transaction) => {
+      transaction.set(assignmentRef, {
+        [type === "tg" ? "tgUid" : "crUid"]: uid,
+        sectionId,
+        collegeId: section.collegeId,
+        branchId: section.branchId,
+        createdAt: new Date(),
+      });
+      transaction.update(db.doc(`sections/${sectionId}`), {
+        [type === "tg" ? "tgUids" : "crUids"]: FieldValue.arrayUnion(uid),
+        updatedAt: new Date(),
+      });
+      if (type === "cr" && !target.sectionId) {
+        transaction.update(db.doc(`users/${uid}`), {
+          sectionId,
+          classId: section.classId,
+          collegeId: section.collegeId,
+          branchId: section.branchId,
+        });
+      }
+    });
+  } else {
+    await db.runTransaction(async (transaction) => {
+      transaction.delete(assignmentRef);
+      transaction.update(db.doc(`sections/${sectionId}`), {
+        [type === "tg" ? "tgUids" : "crUids"]: FieldValue.arrayRemove(uid),
+        updatedAt: new Date(),
+      });
+    });
+  }
+
+  await logActivity({
+    actorUid: caller.uid,
+    actorName: caller.name,
+    role: caller.role,
+    action: `${action === "assign" ? "assigned" : "unassigned"} ${type.toUpperCase()}`,
+    target: `${target.name} · ${sectionId}`,
+    collegeId: section.collegeId,
+    branchId: section.branchId,
+  });
+
+  return { ok: true };
+}

@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+
+import {
+  createAccount,
+  resetAccountPassword,
+  updateAccountStatus,
+} from "@/lib/server/accounts";
+import { handleApiError, requireUser } from "@/lib/server/auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    const body = (await request.json()) as Record<string, unknown>;
+    const result = await createAccount(caller.profile, body);
+    return NextResponse.json(result);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    const body = (await request.json()) as Record<string, unknown>;
+
+    if (body.password) {
+      const result = await resetAccountPassword(caller.profile, body);
+      return NextResponse.json(result);
+    }
+
+    const result = await updateAccountStatus(caller.profile, body);
+    return NextResponse.json(result);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

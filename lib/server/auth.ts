@@ -1,0 +1,106 @@
+import { NextResponse } from "next/server";
+import type { DocumentData } from "firebase-admin/firestore";
+
+import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import type { Role, UserProfile } from "@/lib/types";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function handleApiError(error: unknown) {
+  if (error instanceof ApiError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  console.error(error);
+  const message =
+    error instanceof Error ? error.message : "Something went wrong. Try again.";
+  return NextResponse.json({ error: message }, { status: 500 });
+}
+
+export function normalizeUsername(value: unknown) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "");
+}
+
+export function isValidUsername(username: string) {
+  return /^[a-z0-9][a-z0-9._-]{1,29}$/.test(username);
+}
+
+export function loginEmailFor(username: string) {
+  return `${username}@sahu.invalid`;
+}
+
+export function assertPassword(password: string) {
+  if (password.length < 6) {
+    throw new ApiError("Password must be at least 6 characters.");
+  }
+  if (password.length > 128) {
+    throw new ApiError("Password is too long.");
+  }
+}
+
+export function assertText(value: unknown, label: string, max = 120) {
+  const text = String(value ?? "").trim();
+  if (!text) throw new ApiError(`${label} is required.`);
+  if (text.length > max) throw new ApiError(`${label} is too long.`);
+  return text;
+}
+
+export async function requireUser(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  if (!header.startsWith("Bearer ")) {
+    throw new ApiError("Sign in required.", 401);
+  }
+  const token = header.slice("Bearer ".length).trim();
+  if (!token) throw new ApiError("Sign in required.", 401);
+
+  let uid: string;
+  try {
+    const decoded = await adminAuth().verifyIdToken(token);
+    uid = decoded.uid;
+  } catch {
+    throw new ApiError("Your session expired. Sign in again.", 401);
+  }
+
+  const snap = await adminDb().doc(`users/${uid}`).get();
+  if (!snap.exists) throw new ApiError("Account profile not found.", 403);
+
+  const data = snap.data() as DocumentData;
+  if (data.status === "inactive") {
+    throw new ApiError("This account is inactive. Contact your administrator.", 403);
+  }
+
+  const profile = { uid, ...data } as UserProfile;
+  return { uid, profile };
+}
+
+export function requireRole(profile: UserProfile, roles: Role[]) {
+  if (!roles.includes(profile.role)) {
+    throw new ApiError("You do not have permission for this action.", 403);
+  }
+}
+
+export async function logActivity(input: {
+  actorUid: string;
+  actorName: string;
+  role: Role;
+  action: string;
+  target: string;
+  collegeId?: string;
+  branchId?: string;
+}) {
+  const db = adminDb();
+  await db.collection("activity_logs").add({
+    ...input,
+    createdAt: new Date(),
+  });
+}

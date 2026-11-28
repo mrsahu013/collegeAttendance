@@ -1,0 +1,39 @@
+"use client";
+
+import { useMemo } from "react";
+import { collection, limit, query, where } from "firebase/firestore";
+
+import { db } from "@/lib/firebase/client";
+import { useLiveQuery } from "@/lib/firebase/hooks";
+import type { SessionUser } from "@/lib/types";
+import { timeAgo } from "@/lib/firebase/converters";
+
+export function useNotifications(user: SessionUser | null) {
+  const q = useMemo(
+    () =>
+      user
+        ? query(
+            collection(db, "notifications"),
+            where("userIds", "array-contains", user.uid),
+            limit(30),
+          )
+        : null,
+    [user],
+  );
+
+  return useLiveQuery(q, (snap) =>
+    snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          title: String(data.title ?? ""),
+          body: String(data.body ?? ""),
+          at: timeAgo(data.createdAt),
+          read: false,
+          tone: (data.tone as "default" | "success" | "warning" | "danger") ?? "default",
+        };
+      })
+      .sort((a, b) => (a.at < b.at ? 1 : -1)),
+  );
+}

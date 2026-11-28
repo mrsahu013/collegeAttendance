@@ -1,0 +1,74 @@
+import type { DocumentData } from "firebase-admin/firestore";
+
+import { adminDb } from "@/lib/firebase/admin";
+import { ApiError } from "./auth";
+
+export interface OrgContext {
+  collegeId: string;
+  collegeName: string;
+  branchId: string;
+  branchName: string;
+  classId: string;
+  className: string;
+  sectionId: string;
+  sectionName: string;
+  section: DocumentData;
+}
+
+export async function getCollege(collegeId: string) {
+  const snap = await adminDb().doc(`colleges/${collegeId}`).get();
+  if (!snap.exists) throw new ApiError("College not found.", 404);
+  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+}
+
+export async function getBranch(branchId: string) {
+  const snap = await adminDb().doc(`branches/${branchId}`).get();
+  if (!snap.exists) throw new ApiError("Branch not found.", 404);
+  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+}
+
+export async function getSection(sectionId: string) {
+  const snap = await adminDb().doc(`sections/${sectionId}`).get();
+  if (!snap.exists) throw new ApiError("Section not found.", 404);
+  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+}
+
+export async function getClass(classId: string) {
+  const snap = await adminDb().doc(`classes/${classId}`).get();
+  if (!snap.exists) throw new ApiError("Class not found.", 404);
+  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+}
+
+export async function getSectionContext(sectionId: string): Promise<OrgContext> {
+  const section = await getSection(sectionId);
+  const [classDoc, branch, college] = await Promise.all([
+    getClass(String(section.classId)),
+    getBranch(String(section.branchId)),
+    getCollege(String(section.collegeId)),
+  ]);
+
+  return {
+    collegeId: String(section.collegeId),
+    collegeName: String(college.name ?? ""),
+    branchId: String(section.branchId),
+    branchName: String(branch.name ?? ""),
+    classId: String(section.classId),
+    className: String(classDoc.name ?? ""),
+    sectionId,
+    sectionName: `${classDoc.name ?? "Class"} - ${section.name ?? ""}`,
+    section,
+  };
+}
+
+export async function getBranchContext(branchId: string) {
+  const branch = await getBranch(branchId);
+  const college = await getCollege(String(branch.collegeId));
+  return {
+    collegeId: String(branch.collegeId),
+    collegeName: String(college.name ?? ""),
+    branchId,
+    branchName: String(branch.name ?? ""),
+    branch,
+    college,
+  };
+}

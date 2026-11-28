@@ -1,0 +1,144 @@
+"use client";
+
+import * as React from "react";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+
+import { auth, db } from "@/lib/firebase/client";
+import { toSessionUser } from "@/lib/firebase/converters";
+import type { Role, SessionUser } from "@/lib/types";
+
+export const roleHome: Record<Role, string> = {
+  admin: "/admin",
+  hod: "/hod",
+  tg: "/tg",
+  cr: "/cr",
+  student: "/student",
+};
+
+export const roleLabel: Record<Role, string> = {
+  admin: "Super Admin",
+  hod: "HOD",
+  tg: "Teacher Guardian",
+  cr: "Class Representative",
+  student: "Student",
+};
+
+interface LoginResult {
+  ok: boolean;
+  error?: string;
+  role?: Role;
+  mustChangePassword?: boolean;
+}
+
+interface AuthContextValue {
+  user: SessionUser | null;
+  loading: boolean;
+  login: (username: string, password: string) => Promise<LoginResult>;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = React.createContext<AuthContextValue | null>(null);
+
+async function loadProfile(uid: string): Promise<SessionUser | null> {
+  const snap = await getDoc(doc(db, "users", uid));
+  if (!snap.exists()) return null;
+  return toSessionUser(uid, snap.data());
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = React.useState<SessionUser | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const profile = await loadProfile(firebaseUser.uid);
+        if (!profile || profile.status === "inactive") {
+          await signOut(auth);
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+        setUser(profile);
+      } catch (error) {
+        console.error("Could not load the signed-in profile.", error);
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  const login = React.useCallback(async (username: string, password: string) => {
+    const handle = username.trim().toLowerCase();
+    if (!handle || !password) {
+      return { ok: false, error: "Enter your username and password." };
+    }
+
+    let resolved: { email?: string; role?: Role; mustChangePassword?: boolean } = {};
+    try {
+      const response = await fetch("/api/auth/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: handle }),
+      });
+      if (!response.ok) {
+        return { ok: false, error: "Invalid username or password." };
+      }
+      resolved = await response.json();
+    } catch {
+      return { ok: false, error: "Could not reach the sign-in service." };
+    }
+
+    if (!resolved.email) {
+      return { ok: false, error: "Invalid username or password." };
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, resolved.email, password);
+    } catch {
+      return { ok: false, error: "Invalid username or password." };
+    }
+
+    return {
+      ok: true,
+      role: resolved.role,
+      mustChangePassword: resolved.mustChangePassword,
+    };
+  }, []);
+
+  const logout = React.useCallback(async () => {
+    await signOut(auth);
+    setUser(null);
+  }, []);
+
+  const refreshProfile = React.useCallback(async () => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) return;
+    const profile = await loadProfile(firebaseUser.uid);
+    setUser(profile);
+  }, []);
+
+  const value = React.useMemo(
+    () => ({ user, loading, login, logout, refreshProfile }),
+    [user, loading, login, logout, refreshProfile],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = React.useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used inside AuthProvider.");
+  return context;
+}

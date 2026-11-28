@@ -1,0 +1,109 @@
+"use client";
+
+import { useMemo } from "react";
+import {
+  collection,
+  doc,
+  limit,
+  orderBy,
+  query,
+  where,
+} from "firebase/firestore";
+
+import { db } from "@/lib/firebase/client";
+import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
+import type { SessionUser } from "@/lib/types";
+import {
+  mapAttendance,
+  mapHistory,
+  mapSection,
+  mapStudent,
+} from "./mappers";
+
+export function useCrData(user: SessionUser | null, date: string) {
+  const sectionId = user?.sectionId ?? null;
+
+  const sectionRef = useMemo(
+    () => (sectionId ? doc(db, "sections", sectionId) : null),
+    [sectionId],
+  );
+  const sectionLive = useLiveDoc(sectionRef, (snap) =>
+    snap.exists() ? mapSection(snap.id, snap.data()) : null,
+  );
+
+  const studentsQuery = useMemo(
+    () =>
+      sectionId
+        ? query(collection(db, "students"), where("sectionId", "==", sectionId))
+        : null,
+    [sectionId],
+  );
+  const studentsLive = useLiveQuery(studentsQuery, (snap) =>
+    snap.docs
+      .map((d) => mapStudent(d.id, d.data()))
+      .sort((a, b) =>
+        a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }),
+      ),
+  );
+
+  const attendanceRef = useMemo(
+    () =>
+      sectionId && date ? doc(db, "attendance", `${sectionId}_${date}`) : null,
+    [sectionId, date],
+  );
+  const attendanceLive = useLiveDoc(attendanceRef, (snap) =>
+    snap.exists() ? mapAttendance(snap.id, snap.data()) : null,
+  );
+
+  const historyQuery = useMemo(
+    () =>
+      sectionId
+        ? query(
+            collection(db, "attendance_history"),
+            where("sectionId", "==", sectionId),
+            orderBy("createdAt", "desc"),
+            limit(40),
+          )
+        : null,
+    [sectionId],
+  );
+  const historyLive = useLiveQuery(historyQuery, (snap) =>
+    snap.docs.map((d) => mapHistory(d.id, d.data())),
+  );
+
+  const rangeQuery = useMemo(
+    () =>
+      sectionId
+        ? query(
+            collection(db, "attendance"),
+            where("sectionId", "==", sectionId),
+            orderBy("date", "desc"),
+            limit(120),
+          )
+        : null,
+    [sectionId],
+  );
+  const rangeLive = useLiveQuery(rangeQuery, (snap) =>
+    snap.docs.map((d) => mapAttendance(d.id, d.data())),
+  );
+
+  return {
+    section: sectionLive.data,
+    students: studentsLive.data ?? [],
+    attendance: attendanceLive.data,
+    history: historyLive.data ?? [],
+    range: rangeLive.data ?? [],
+    loading:
+      sectionLive.loading ||
+      studentsLive.loading ||
+      attendanceLive.loading ||
+      historyLive.loading ||
+      rangeLive.loading,
+    error:
+      sectionLive.error ||
+      studentsLive.error ||
+      attendanceLive.error ||
+      historyLive.error ||
+      rangeLive.error,
+  };
+}

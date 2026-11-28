@@ -1,0 +1,215 @@
+"use client";
+
+import * as React from "react";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiFetch } from "@/lib/api-client";
+import type { Section } from "@/lib/types";
+
+export function CreateStudentDialog({
+  open,
+  onOpenChange,
+  sections,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  sections: Section[];
+}) {
+  const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const handleOpenChange = (next: boolean) => {
+    onOpenChange(next);
+    if (next) {
+      setForm((current) =>
+        current.sectionId ? current : { ...current, sectionId: sections[0]?.id ?? "" },
+      );
+    }
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      const result = await apiFetch<{
+        ok: boolean;
+        uid: string;
+        username: string;
+        initialPassword: string;
+      }>("/api/accounts", {
+        method: "POST",
+        body: JSON.stringify({
+          role: "student",
+          sectionId: form.sectionId,
+          name: form.name,
+          rollNumber: form.rollNumber,
+        }),
+      });
+      toast.success(`Student created with username ${result.username}`);
+      setForm({ sectionId: "", name: "", rollNumber: "" });
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create student.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add student</DialogTitle>
+          <DialogDescription>The initial password equals the roll number (padded to six characters).</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Section</Label>
+            <Select value={form.sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
+              <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
+              <SelectContent>
+                {sections.map((section) => (
+                  <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="student-name">Full name</Label>
+              <Input id="student-name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="student-roll">Roll number</Label>
+              <Input id="student-roll" required value={form.rollNumber} onChange={(event) => setForm({ ...form, rollNumber: event.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={submitting || !form.sectionId || !form.name || !form.rollNumber}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Create student
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function CreateCrDialog({
+  open,
+  onOpenChange,
+  sections,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  sections: Section[];
+}) {
+  const [form, setForm] = React.useState({ sectionId: "", name: "", username: "", password: "", rollNumber: "" });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const handleOpenChange = (next: boolean) => {
+    onOpenChange(next);
+    if (next) {
+      setForm((current) =>
+        current.sectionId ? current : { ...current, sectionId: sections[0]?.id ?? "" },
+      );
+    }
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      const result = await apiFetch<{ ok: boolean; uid: string; username: string }>("/api/accounts", {
+        method: "POST",
+        body: JSON.stringify({
+          role: "cr",
+          sectionId: form.sectionId,
+          name: form.name,
+          username: form.username,
+          password: form.password,
+          rollNumber: form.rollNumber,
+        }),
+      });
+      toast.success(`CR created with username ${result.username}`);
+      setForm({ sectionId: "", name: "", username: "", password: "", rollNumber: "" });
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create CR.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Create CR</DialogTitle>
+          <DialogDescription>CRs mark shared section attendance without separate approval.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Section</Label>
+            <Select value={form.sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
+              <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
+              <SelectContent>
+                {sections.map((section) => (
+                  <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="cr-name">Full name</Label>
+              <Input id="cr-name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cr-roll">Roll number</Label>
+              <Input id="cr-roll" required value={form.rollNumber} onChange={(event) => setForm({ ...form, rollNumber: event.target.value })} />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="cr-username">Username</Label>
+              <Input id="cr-username" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cr-password">Password</Label>
+              <Input id="cr-password" required type="text" minLength={6} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={submitting || !form.sectionId || !form.name || !form.rollNumber || !form.username || !form.password}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Create CR
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

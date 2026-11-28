@@ -1,0 +1,796 @@
+"use client";
+
+import * as React from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  Activity,
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  Loader2,
+  Plus,
+  School,
+  UserCog,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { useAuth } from "@/lib/auth-context";
+
+import { AttendanceDonut } from "@/components/charts/attendance-donut";
+import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
+import { BranchBars } from "@/components/charts/branch-bars";
+import { AttendanceBadge, RoleBadge, StatusBadge } from "@/components/dashboard/badges";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { apiFetch } from "@/lib/api-client";
+import {
+  averageAttendance,
+  branchPerformance,
+  donutFromTotals,
+  monthlyTrend,
+  totalsFromDocs,
+} from "@/lib/hooks/analytics";
+import {
+  useActivityLogs,
+  useAllAttendance,
+  useAllClasses,
+  useAllSections,
+  useAllUsers,
+  useBranches,
+  useColleges,
+} from "@/lib/hooks/use-admin";
+import { percentage } from "@/lib/hooks/mappers";
+import type { Branch, College } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+
+export default function AdminPage() {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab") ?? "overview";
+
+  const colleges = useColleges();
+  const branches = useBranches();
+  const classes = useAllClasses();
+  const sections = useAllSections();
+  const users = useAllUsers();
+  const activity = useActivityLogs();
+  const attendance = useAllAttendance();
+
+  const [collegeOpen, setCollegeOpen] = React.useState(false);
+  const [branchOpen, setBranchOpen] = React.useState(false);
+  const [hodOpen, setHodOpen] = React.useState(false);
+
+  const { user } = useAuth();
+
+  const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
+  const branchList = React.useMemo(() => branches.data ?? [], [branches.data]);
+  const classList = React.useMemo(() => classes.data ?? [], [classes.data]);
+  const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
+  const userList = React.useMemo(() => users.data ?? [], [users.data]);
+  const activityList = React.useMemo(() => activity.data ?? [], [activity.data]);
+  const attendanceList = React.useMemo(() => attendance.data ?? [], [attendance.data]);
+
+  const loading =
+    colleges.loading ||
+    branches.loading ||
+    classes.loading ||
+    sections.loading ||
+    users.loading ||
+    attendance.loading;
+
+  const error =
+    colleges.error ||
+    branches.error ||
+    classes.error ||
+    sections.error ||
+    users.error ||
+    attendance.error;
+
+  const stats = React.useMemo(() => {
+    const studentCount = userList.filter((user) => user.role === "student").length;
+    const staffCount = userList.filter((user) => user.role !== "student").length;
+    return {
+      colleges: collegeList.length,
+      branches: branchList.length,
+      students: studentCount,
+      staff: staffCount,
+      sections: sectionList.length,
+      attendance: averageAttendance(attendanceList),
+    };
+  }, [collegeList, branchList, userList, sectionList, attendanceList]);
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Loading workspace" description="Fetching live records…" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-28" />
+          ))}
+        </div>
+        <Skeleton className="h-80" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <EmptyState
+        icon={Activity}
+        title="Could not load admin data"
+        description={error}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Super Admin"
+        title={
+          tab === "colleges"
+            ? "Colleges & branches"
+            : tab === "hods"
+              ? "HOD accounts"
+              : tab === "analytics"
+                ? "Platform analytics"
+                : tab === "activity"
+                  ? "Activity log"
+                  : `Welcome, ${user?.name ?? "admin"}`
+        }
+        description={
+          tab === "colleges"
+            ? "Create colleges, add branches and keep the campus hierarchy in one place."
+            : tab === "hods"
+              ? "Create department heads and assign them to a branch."
+              : tab === "analytics"
+                ? "Live attendance across every college and branch."
+                : tab === "activity"
+                  ? "Every account and attendance action performed by your team."
+                  : "Manage colleges, branches, HOD accounts and monitor attendance across the platform."
+        }
+        actions={
+          <>
+            {tab === "colleges" ? (
+              <>
+                <Button variant="outline" onClick={() => setBranchOpen(true)} disabled={!collegeList.length}>
+                  <Plus className="size-4" />
+                  Add branch
+                </Button>
+                <Button onClick={() => setCollegeOpen(true)}>
+                  <Plus className="size-4" />
+                  Add college
+                </Button>
+              </>
+            ) : null}
+            {tab === "hods" ? (
+              <Button onClick={() => setHodOpen(true)} disabled={!branchList.length}>
+                <Plus className="size-4" />
+                Create HOD
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      {tab === "overview" ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Colleges" value={stats.colleges} icon={Building2} hint={`${stats.branches} branches`} />
+            <StatCard label="Students" value={stats.students} icon={Users} tone="sky" hint={`${stats.sections} sections`} />
+            <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint="HOD · TG · CR" />
+            <StatCard
+              label="Average attendance"
+              value={stats.attendance ? `${stats.attendance}%` : "—"}
+              icon={CalendarCheck}
+              tone={stats.attendance >= 85 ? "success" : stats.attendance >= 75 ? "warning" : "danger"}
+              hint={`${attendanceList.length} sessions recorded`}
+            />
+          </div>
+
+          {collegeList.length === 0 ? (
+            <EmptyState
+              icon={School}
+              title="No colleges yet"
+              description="Start by creating a college, then add its branches and HOD accounts."
+              action={
+                <Button onClick={() => setCollegeOpen(true)}>
+                  <Plus className="size-4" />
+                  Create your first college
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Attendance trend</CardTitle>
+                  <CardDescription>Monthly average across all recorded sessions.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <AttendanceTrendChart data={monthlyTrend(attendanceList)} />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Today at a glance</CardTitle>
+                  <CardDescription>Overall present, late and absent share.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const donut = donutFromTotals(totalsFromDocs(attendanceList));
+                    return (
+                      <>
+                        <AttendanceDonut data={donut.data} total={donut.total} />
+                        <div className="mt-4 space-y-2 text-xs text-muted-foreground">
+                          <p className="flex justify-between">
+                            <span>Colleges</span>
+                            <span className="font-medium text-foreground">{stats.colleges}</span>
+                          </p>
+                          <p className="flex justify-between">
+                            <span>Branches</span>
+                            <span className="font-medium text-foreground">{stats.branches}</span>
+                          </p>
+                          <p className="flex justify-between">
+                            <span>Classes</span>
+                            <span className="font-medium text-foreground">{classList.length}</span>
+                          </p>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent activity</CardTitle>
+              <CardDescription>Latest changes made by administrators and staff.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {activityList.length === 0 ? (
+                <EmptyState icon={Activity} title="No activity yet" description="Actions will appear here as your team sets up the platform." />
+              ) : (
+                <ul className="space-y-3">
+                  {activityList.slice(0, 6).map((item) => (
+                    <li key={item.id} className="flex items-start gap-3 rounded-lg border px-3 py-2.5">
+                      <span className="mt-1 size-2 rounded-full bg-primary" />
+                      <div className="min-w-0">
+                        <p className="text-sm">
+                          <span className="font-medium">{item.actor}</span> {item.action}{" "}
+                          <span className="text-muted-foreground">{item.target}</span>
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">{item.at}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
+
+      {tab === "colleges" ? (
+        <div className="space-y-4">
+          {collegeList.length === 0 ? (
+            <EmptyState
+              icon={Building2}
+              title="No colleges yet"
+              description="Create a college to begin building your campus hierarchy."
+              action={
+                <Button onClick={() => setCollegeOpen(true)}>
+                  <Plus className="size-4" />
+                  Add college
+                </Button>
+              }
+            />
+          ) : (
+            collegeList.map((college) => {
+              const collegeBranches = branchList.filter((branch) => branch.collegeId === college.id);
+              return (
+                <Card key={college.id}>
+                  <CardHeader className="flex-row items-start justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        {college.name}
+                        <StatusBadge status={college.status} />
+                      </CardTitle>
+                      <CardDescription>
+                        {college.code} · {college.city} · {collegeBranches.length} branch{collegeBranches.length === 1 ? "" : "es"}
+                      </CardDescription>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => setBranchOpen(true)}>
+                      <Plus className="size-3.5" />
+                      Branch
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    {collegeBranches.length === 0 ? (
+                      <p className="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
+                        No branches in this college yet.
+                      </p>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {collegeBranches.map((branch) => (
+                          <div key={branch.id} className="rounded-lg border p-3">
+                            <p className="text-sm font-medium">{branch.name}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {branch.code}
+                              {branch.hodName ? ` · HOD ${branch.hodName}` : " · HOD not assigned"}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </div>
+      ) : null}
+
+      {tab === "hods" ? (
+        <Card>
+          <CardHeader className="flex-row items-center justify-between">
+            <div>
+              <CardTitle>HOD accounts</CardTitle>
+              <CardDescription>Department heads can create TGs, CRs and students.</CardDescription>
+            </div>
+            <Button size="sm" onClick={() => setHodOpen(true)} disabled={!branchList.length}>
+              <Plus className="size-3.5" />
+              Create HOD
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {userList.filter((user) => user.role === "hod").length === 0 ? (
+              <EmptyState
+                icon={UserCog}
+                title="No HOD accounts"
+                description={
+                  branchList.length
+                    ? "Create a department head for one of your branches."
+                    : "Add a branch first, then create its HOD."
+                }
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Username</TableHead>
+                    <TableHead>Branch</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Created</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {userList
+                    .filter((user) => user.role === "hod")
+                    .map((user) => (
+                      <TableRow key={user.uid}>
+                        <TableCell className="font-medium">{user.name}</TableCell>
+                        <TableCell className="text-muted-foreground">{user.username}</TableCell>
+                        <TableCell>{user.branchName ?? "—"}</TableCell>
+                        <TableCell><StatusBadge status={user.status} /></TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {user.createdAt ? formatDate(user.createdAt as Date) : "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === "analytics" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Branch performance</CardTitle>
+                <CardDescription>Average attendance by branch.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {branchPerformance(attendanceList, branchList).length === 0 ? (
+                  <EmptyState icon={BarChart3} title="No attendance recorded" description="Branch comparison appears once CRs start marking attendance." />
+                ) : (
+                  <BranchBars data={branchPerformance(attendanceList, branchList)} />
+                )}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Attendance split</CardTitle>
+                <CardDescription>All recorded marks across the platform.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {(() => {
+                  const donut = donutFromTotals(totalsFromDocs(attendanceList));
+                  return <AttendanceDonut data={donut.data} total={donut.total} />;
+                })()}
+              </CardContent>
+            </Card>
+          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent sessions</CardTitle>
+              <CardDescription>Latest attendance documents across all sections.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {attendanceList.length === 0 ? (
+                <EmptyState icon={CalendarCheck} title="No sessions yet" description="Attendance marked by CRs will appear here." />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Section</TableHead>
+                      <TableHead>Present</TableHead>
+                      <TableHead>Late</TableHead>
+                      <TableHead>Absent</TableHead>
+                      <TableHead>Attendance</TableHead>
+                      <TableHead>Updated by</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {attendanceList.slice(0, 12).map((doc) => {
+                      const section = sectionList.find((entry) => entry.id === doc.sectionId);
+                      return (
+                        <TableRow key={doc.id}>
+                          <TableCell>{doc.date}</TableCell>
+                          <TableCell>{section ? `${section.name}` : doc.sectionId}</TableCell>
+                          <TableCell>{doc.summary.present}</TableCell>
+                          <TableCell>{doc.summary.late}</TableCell>
+                          <TableCell>{doc.summary.absent}</TableCell>
+                          <TableCell><AttendanceBadge value={percentage(doc.summary)} /></TableCell>
+                          <TableCell className="text-muted-foreground">{doc.updatedByName || "—"}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === "activity" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Activity log</CardTitle>
+            <CardDescription>Account and attendance changes, newest first.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {activityList.length === 0 ? (
+              <EmptyState icon={Activity} title="No activity yet" description="Actions performed in the platform will be listed here." />
+            ) : (
+              <ul className="divide-y">
+                {activityList.map((item) => (
+                  <li key={item.id} className="flex items-start gap-3 py-3">
+                    <RoleBadge role={item.role} />
+                    <div className="min-w-0">
+                      <p className="text-sm">
+                        <span className="font-medium">{item.actor}</span> {item.action}{" "}
+                        <span className="text-muted-foreground">{item.target}</span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">{item.at}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <CreateCollegeDialog
+        open={collegeOpen}
+        onOpenChange={setCollegeOpen}
+      />
+      <CreateBranchDialog
+        open={branchOpen}
+        onOpenChange={setBranchOpen}
+        colleges={collegeList}
+      />
+      <CreateHodDialog
+        open={hodOpen}
+        onOpenChange={setHodOpen}
+        colleges={collegeList}
+        branches={branchList}
+      />
+    </div>
+  );
+}
+
+function CreateCollegeDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [form, setForm] = React.useState({ name: "", code: "", city: "" });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/colleges", {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+      toast.success("College created");
+      setForm({ name: "", code: "", city: "" });
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create college.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add college</DialogTitle>
+          <DialogDescription>Create a college to hold branches, classes and accounts.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="college-name">College name</Label>
+            <Input id="college-name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="college-code">Code</Label>
+              <Input id="college-code" required placeholder="SIRT" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="college-city">City</Label>
+              <Input id="college-city" required value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Create college
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreateBranchDialog({
+  open,
+  onOpenChange,
+  colleges,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  colleges: College[];
+}) {
+  const [form, setForm] = React.useState({ collegeId: "", name: "", code: "" });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const handleOpenChange = (next: boolean) => {
+    onOpenChange(next);
+    if (next && !form.collegeId && colleges.length) {
+      setForm((current) => ({ ...current, collegeId: colleges[0].id }));
+    }
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/branches", {
+        method: "POST",
+        body: JSON.stringify(form),
+      });
+      toast.success("Branch created");
+      setForm({ collegeId: "", name: "", code: "" });
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create branch.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add branch</DialogTitle>
+          <DialogDescription>Branches belong to a college and are led by an HOD.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>College</Label>
+            <Select value={form.collegeId} onValueChange={(value) => setForm({ ...form, collegeId: value })}>
+              <SelectTrigger><SelectValue placeholder="Select college" /></SelectTrigger>
+              <SelectContent>
+                {colleges.map((college) => (
+                  <SelectItem key={college.id} value={college.id}>{college.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="branch-name">Branch name</Label>
+              <Input id="branch-name" required placeholder="Computer Science" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="branch-code">Code</Label>
+              <Input id="branch-code" required placeholder="CSE" value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={submitting || !form.collegeId}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Create branch
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreateHodDialog({
+  open,
+  onOpenChange,
+  colleges,
+  branches,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  colleges: College[];
+  branches: Branch[];
+}) {
+  const [form, setForm] = React.useState({
+    name: "",
+    username: "",
+    password: "",
+    collegeId: "",
+    branchId: "",
+  });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const handleOpenChange = (next: boolean) => {
+    onOpenChange(next);
+    if (next && !form.collegeId && colleges.length) {
+      setForm((current) => ({ ...current, collegeId: colleges[0].id }));
+    }
+  };
+
+  const filteredBranches = branches.filter((branch) => branch.collegeId === form.collegeId);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/accounts", {
+        method: "POST",
+        body: JSON.stringify({ ...form, role: "hod" }),
+      });
+      toast.success("HOD account created");
+      setForm({ name: "", username: "", password: "", collegeId: form.collegeId, branchId: "" });
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create HOD.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create HOD account</DialogTitle>
+          <DialogDescription>The HOD signs in with this username and password.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="hod-name">Full name</Label>
+            <Input id="hod-name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="hod-username">Username</Label>
+              <Input id="hod-username" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="hod-password">Password</Label>
+              <Input id="hod-password" required type="text" minLength={6} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} />
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>College</Label>
+              <Select
+                value={form.collegeId}
+                onValueChange={(value) => setForm({ ...form, collegeId: value, branchId: "" })}
+              >
+                <SelectTrigger><SelectValue placeholder="Select college" /></SelectTrigger>
+                <SelectContent>
+                  {colleges.map((college) => (
+                    <SelectItem key={college.id} value={college.id}>{college.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Branch</Label>
+              <Select value={form.branchId} onValueChange={(value) => setForm({ ...form, branchId: value })}>
+                <SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger>
+                <SelectContent>
+                  {filteredBranches.map((branch) => (
+                    <SelectItem key={branch.id} value={branch.id}>{branch.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={submitting || !form.branchId}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Create HOD
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

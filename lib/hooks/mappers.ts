@@ -1,0 +1,182 @@
+import type { DocumentData } from "firebase/firestore";
+
+import type {
+  ActivityItem,
+  AttendanceDoc,
+  AttendanceHistoryEntry,
+  AttendanceRecords,
+  AttendanceStatus,
+  AttendanceSummary,
+  Branch,
+  ClassRoom,
+  College,
+  Section,
+  Student,
+  UserProfile,
+} from "@/lib/types";
+import { timeAgo } from "@/lib/firebase/converters";
+
+export function summarize(records: AttendanceRecords): AttendanceSummary {
+  const summary: AttendanceSummary = {
+    present: 0,
+    absent: 0,
+    late: 0,
+    unmarked: 0,
+    total: 0,
+  };
+  Object.values(records).forEach((status) => {
+    summary.total += 1;
+    summary[status] += 1;
+  });
+  return summary;
+}
+
+export function mapCollege(id: string, data: DocumentData): College {
+  return {
+    id,
+    name: String(data.name ?? ""),
+    code: String(data.code ?? ""),
+    city: String(data.city ?? ""),
+    status: data.status === "inactive" ? "inactive" : "active",
+    createdAt: data.createdAt,
+  };
+}
+
+export function mapBranch(id: string, data: DocumentData): Branch {
+  return {
+    id,
+    collegeId: String(data.collegeId ?? ""),
+    collegeName: data.collegeName ? String(data.collegeName) : undefined,
+    name: String(data.name ?? ""),
+    code: String(data.code ?? ""),
+    hodUid: data.hodUid ? String(data.hodUid) : undefined,
+    hodName: data.hodName ? String(data.hodName) : undefined,
+    status: data.status === "inactive" ? "inactive" : "active",
+    createdAt: data.createdAt,
+  };
+}
+
+export function mapClass(id: string, data: DocumentData): ClassRoom {
+  return {
+    id,
+    collegeId: String(data.collegeId ?? ""),
+    branchId: String(data.branchId ?? ""),
+    name: String(data.name ?? ""),
+    year: String(data.year ?? data.name ?? ""),
+    semester: Number(data.semester ?? 1),
+    status: data.status === "inactive" ? "inactive" : "active",
+    createdAt: data.createdAt,
+  };
+}
+
+export function mapSection(id: string, data: DocumentData): Section {
+  return {
+    id,
+    collegeId: String(data.collegeId ?? ""),
+    branchId: String(data.branchId ?? ""),
+    classId: String(data.classId ?? ""),
+    name: String(data.name ?? ""),
+    tgUids: Array.isArray(data.tgUids) ? data.tgUids.map(String) : [],
+    crUids: Array.isArray(data.crUids) ? data.crUids.map(String) : [],
+    studentUids: Array.isArray(data.studentUids) ? data.studentUids.map(String) : [],
+    studentCount: Number(data.studentCount ?? 0),
+    status: data.status === "inactive" ? "inactive" : "active",
+    createdAt: data.createdAt,
+  };
+}
+
+export function mapStudent(id: string, data: DocumentData): Student {
+  return {
+    id,
+    name: String(data.name ?? ""),
+    rollNumber: String(data.rollNumber ?? ""),
+    username: String(data.username ?? data.rollNumber ?? ""),
+    sectionId: String(data.sectionId ?? ""),
+    classId: String(data.classId ?? ""),
+    branchId: String(data.branchId ?? ""),
+    collegeId: String(data.collegeId ?? ""),
+    userId: String(data.userId ?? ""),
+    status: data.status === "inactive" ? "inactive" : "active",
+    createdAt: data.createdAt,
+  };
+}
+
+export function mapUser(uid: string, data: DocumentData): UserProfile {
+  return {
+    uid,
+    name: String(data.name ?? ""),
+    username: String(data.username ?? ""),
+    role: data.role,
+    email: String(data.email ?? ""),
+    status: data.status === "inactive" ? "inactive" : "active",
+    mustChangePassword: Boolean(data.mustChangePassword),
+    collegeId: data.collegeId ? String(data.collegeId) : undefined,
+    collegeName: data.collegeName ? String(data.collegeName) : undefined,
+    branchId: data.branchId ? String(data.branchId) : undefined,
+    branchName: data.branchName ? String(data.branchName) : undefined,
+    classId: data.classId ? String(data.classId) : undefined,
+    sectionId: data.sectionId ? String(data.sectionId) : undefined,
+    sectionName: data.sectionName ? String(data.sectionName) : undefined,
+    rollNumber: data.rollNumber ? String(data.rollNumber) : undefined,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+}
+
+export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
+  const records = (data.records ?? {}) as AttendanceRecords;
+  return {
+    id,
+    sectionId: String(data.sectionId ?? ""),
+    collegeId: data.collegeId ? String(data.collegeId) : undefined,
+    branchId: data.branchId ? String(data.branchId) : undefined,
+    classId: data.classId ? String(data.classId) : undefined,
+    date: String(data.date ?? ""),
+    records,
+    summary: (data.summary as AttendanceSummary) ?? summarize(records),
+    updatedBy: String(data.updatedBy ?? ""),
+    updatedByName: String(data.updatedByName ?? ""),
+    updatedAt: data.updatedAt,
+    version: Number(data.version ?? 1),
+  };
+}
+
+export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEntry {
+  return {
+    id,
+    attendanceId: String(data.attendanceId ?? ""),
+    sectionId: String(data.sectionId ?? ""),
+    date: String(data.date ?? ""),
+    actorUid: String(data.actorUid ?? ""),
+    actorName: String(data.actorName ?? ""),
+    action: (data.action as AttendanceHistoryEntry["action"]) ?? "updated",
+    changes: Array.isArray(data.changes) ? data.changes : [],
+    createdAt: data.createdAt,
+  };
+}
+
+export function mapActivity(id: string, data: DocumentData): ActivityItem {
+  const tone = data.tone as ActivityItem["tone"];
+  return {
+    id,
+    actor: String(data.actorName ?? "System"),
+    role: data.role,
+    action: String(data.action ?? ""),
+    target: String(data.target ?? ""),
+    at: timeAgo(data.createdAt),
+    tone: tone ?? "default",
+  };
+}
+
+export function percentage(summary: AttendanceSummary) {
+  const marked = summary.present + summary.absent + summary.late;
+  if (!marked) return 0;
+  return Math.round(((summary.present + summary.late) / marked) * 100);
+}
+
+export function studentPercentage(records: AttendanceStatus[]) {
+  const marked = records.filter((status) => status !== "unmarked");
+  if (!marked.length) return 0;
+  const present = marked.filter((status) => status === "present" || status === "late").length;
+  return Math.round((present / marked.length) * 100);
+}

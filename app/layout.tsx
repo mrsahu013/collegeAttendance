@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+
+import { AuthProvider } from "@/lib/auth-context";
+import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
-import Footer from "./components/Footer";
-import { CRDashboardProvider } from "@/lib/useCRDashboard";
-import DeletionGuard from "./components/DeletionGuard";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,28 +17,41 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Mark Student",
-  description: "Manage your class attendance and records efficiently",
+  title: {
+    default: "SAHU ATTENDANCE",
+    template: "%s · SAHU ATTENDANCE",
+  },
+  description:
+    "A multi-college attendance management platform for administrators, HODs, teachers, CRs and students.",
 };
 
-// viewportFit "cover" lets the bottom nav respect the iPhone home-bar safe area
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#020617",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#111827" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
-      <body className="min-h-dvh flex flex-col bg-slate-950">
-        <CRDashboardProvider>{children}</CRDashboardProvider>
-        <Footer />
-        <DeletionGuard />
+      <body className="min-h-dvh">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <AuthProvider>{children}</AuthProvider>
+          <Toaster />
+        </ThemeProvider>
       </body>
     </html>
   );

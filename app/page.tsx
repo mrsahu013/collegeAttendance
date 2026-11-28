@@ -1,0 +1,28 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
+
+import { roleHome, useAuth } from "@/lib/auth-context";
+
+export default function HomePage() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+    router.replace(user ? roleHome[user.role] : "/login");
+  }, [loading, user, router]);
+
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-4 text-muted-foreground">
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
+          <ShieldCheck className="size-7" />
+        </div>
+        <p className="text-sm font-medium">Opening SAHU ATTENDANCE…</p>
+      </div>
+    </main>
+  );
+}
