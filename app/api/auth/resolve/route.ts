@@ -23,27 +23,18 @@ export async function POST(request: Request) {
     }
 
     const usernameData = usernameSnap.data() ?? {};
-    const userSnap = await adminDb().doc(`users/${usernameData.uid}`).get();
-    if (!userSnap.exists) {
+    const email = String(usernameData.email ?? "");
+    if (!email) {
       return NextResponse.json(
         { error: "Invalid username or password." },
         { status: 404 },
       );
     }
 
-    const profile = userSnap.data() ?? {};
-    if (profile.status === "inactive") {
-      return NextResponse.json(
-        { error: "This account is inactive. Contact your administrator." },
-        { status: 403 },
-      );
-    }
-
-    return NextResponse.json({
-      email: usernameData.email,
-      role: profile.role,
-      mustChangePassword: Boolean(profile.mustChangePassword),
-    });
+    // Only resolve email here. Profile (role, status, mustChangePassword)
+    // is read once by loadProfile() after Firebase Auth succeeds, and the
+    // inactive check is re-applied there — avoids a redundant users/ read.
+    return NextResponse.json({ email });
   } catch (error) {
     console.error(error);
     return NextResponse.json(

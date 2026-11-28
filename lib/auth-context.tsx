@@ -27,8 +27,6 @@ export const roleLabel: Record<Role, string> = {
 interface LoginResult {
   ok: boolean;
   error?: string;
-  role?: Role;
-  mustChangePassword?: boolean;
 }
 
 interface AuthContextValue {
@@ -79,13 +77,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, []);
 
-  const login = React.useCallback(async (username: string, password: string) => {
+  const login = React.useCallback(async (username: string, password: string): Promise<LoginResult> => {
     const handle = username.trim().toLowerCase();
     if (!handle || !password) {
       return { ok: false, error: "Enter your username and password." };
     }
 
-    let resolved: { email?: string; role?: Role; mustChangePassword?: boolean } = {};
+    let email = "";
     try {
       const response = await fetch("/api/auth/resolve", {
         method: "POST",
@@ -95,26 +93,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!response.ok) {
         return { ok: false, error: "Invalid username or password." };
       }
-      resolved = await response.json();
+      const resolved = (await response.json()) as { email?: string };
+      email = resolved.email ?? "";
     } catch {
       return { ok: false, error: "Could not reach the sign-in service." };
     }
 
-    if (!resolved.email) {
+    if (!email) {
       return { ok: false, error: "Invalid username or password." };
     }
 
     try {
-      await signInWithEmailAndPassword(auth, resolved.email, password);
+      await signInWithEmailAndPassword(auth, email, password);
     } catch {
       return { ok: false, error: "Invalid username or password." };
     }
 
-    return {
-      ok: true,
-      role: resolved.role,
-      mustChangePassword: resolved.mustChangePassword,
-    };
+    // Profile is loaded by onAuthStateChanged; navigation is handled by the caller
+    // watching `user`. Returning ok is enough — no extra reads here.
+    return { ok: true };
   }, []);
 
   const logout = React.useCallback(async () => {

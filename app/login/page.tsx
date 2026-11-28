@@ -70,11 +70,8 @@ export default function LoginPage() {
     }
 
     toast.success("Signed in successfully");
-    if (result.mustChangePassword) {
-      router.replace("/change-password");
-      return;
-    }
-    router.replace(result.role ? roleHome[result.role] : "/");
+    // Navigation is handled by the `user` effect once profile loads —
+    // avoids a double router.replace race that slowed login.
   };
 
   return (
