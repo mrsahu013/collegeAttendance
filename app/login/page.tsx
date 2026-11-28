@@ -64,7 +64,9 @@ export default function LoginPage() {
     try {
       const result = await login(username, password);
       if (!result.ok) {
-        setError(result.error || "Could not sign in.");
+        const msg = result.error || "Could not sign in.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       toast.success("Signed in successfully");
@@ -72,6 +74,7 @@ export default function LoginPage() {
       // avoids a double router.replace race that slowed login.
     } catch {
       setError("Could not sign in.");
+      toast.error("Could not sign in.");
     } finally {
       setSubmitting(false);
     }
