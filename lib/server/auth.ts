@@ -25,15 +25,14 @@ export function handleApiError(error: unknown) {
 }
 
 export function normalizeUsername(value: unknown) {
-  // Preserve case: username mirrors the roll number exactly ("same to same").
-  // Only trim whitespace and remove inner spaces. No forced lowercasing.
   return String(value ?? "")
     .trim()
+    .toLowerCase()
     .replace(/\s+/g, "");
 }
 
 export function isValidUsername(username: string) {
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{1,29}$/.test(username);
+  return /^[a-z0-9][a-z0-9._-]{1,29}$/.test(username);
 }
 
 export function loginEmailFor(username: string) {
