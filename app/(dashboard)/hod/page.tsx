@@ -60,6 +60,18 @@ export default function HodPage() {
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
 
+  const sortedSections = React.useMemo(() => {
+    const sem = (classId: string) => {
+      const cls = classes.find((c) => c.id === classId);
+      return cls ? cls.semester : 99;
+    };
+    return [...sections].sort((a, b) => {
+      const sd = sem(a.classId) - sem(b.classId);
+      if (sd !== 0) return sd;
+      return a.name.localeCompare(b.name);
+    });
+  }, [sections, classes]);
+
   const branchTgs = React.useMemo(
     () => users.filter((entry) => entry.role === "tg" && entry.branchId === user?.branchId),
     [users, user?.branchId],
@@ -249,25 +261,28 @@ export default function HodPage() {
             />
           ) : null}
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sections.map((section) => (
+            {sortedSections.map((section) => {
+              const cls = classes.find((c) => c.id === section.classId);
+              const semLabel = `SEM ${cls ? cls.semester : "?"}`;
+              return (
               <Card key={section.id}>
                 <CardHeader>
-                  <CardTitle>{sectionLabel(section, classes)}</CardTitle>
+                  <CardTitle>{semLabel} {section.name}</CardTitle>
                   <CardDescription>
-                    Section {section.name}
+                    {classLabel(cls)} · Section {section.name}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs text-muted-foreground">
                   <p>{section.studentCount} students enrolled</p>
                   <p>{section.tgUids.length} assigned teacher guardian{section.tgUids.length === 1 ? "" : "s"}</p>
                   <p>{section.crUids.length} assigned CR{section.crUids.length === 1 ? "" : "s"}</p>
-                  <p className="font-medium text-foreground">{sectionLabel(section, classes)}</p>
                   <Button variant="outline" size="sm" onClick={() => deleteSection(section.id)}>
                     Delete section
                   </Button>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
           <div className="mt-4 space-y-2">
             <h3 className="text-sm font-semibold">Classes</h3>
