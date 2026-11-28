@@ -95,7 +95,7 @@ function SidebarBody({
           <Fingerprint className="size-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold tracking-[0.18em] text-white">SAHU</p>
+          <p className="text-sm font-semibold tracking-[0.18em] text-white">COLLEGE</p>
           <p className="text-[9px] tracking-[0.28em] text-sidebar-foreground/45">
             ATTENDANCE
           </p>
@@ -161,7 +161,7 @@ function SidebarBody({
         <p className="px-1 text-[10px] leading-4 text-sidebar-foreground/35">
           Signed in as {user.username || user.name}
           <br />
-          SAHU ATTENDANCE · live records
+          COLLEGE ATTENDANCE · live records
         </p>
       </div>
     </div>

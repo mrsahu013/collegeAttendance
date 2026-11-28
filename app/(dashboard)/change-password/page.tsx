@@ -33,7 +33,7 @@ export default function ChangePasswordPage() {
       const body = await response.json();
       if (!response.ok) throw new Error(String(body.error ?? "Could not update password."));
       await refreshProfile();
-      toast.success("Password updated. Welcome to SAHU ATTENDANCE.");
+      toast.success("Password updated. Welcome to COLLEGE ATTENDANCE.");
       router.replace(user?.mustChangePassword ? roleHome[user.role] : "/login");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update password.");

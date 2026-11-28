@@ -97,7 +97,7 @@ export default function LoginPage() {
             </div>
             <div>
               <p className="text-sm font-semibold tracking-[0.22em] text-white">
-                SAHU
+                COLLEGE
               </p>
               <p className="text-[10px] tracking-[0.3em] text-slate-400">
                 ATTENDANCE
@@ -157,7 +157,7 @@ export default function LoginPage() {
               <Fingerprint className="size-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold tracking-[0.16em]">SAHU</p>
+              <p className="text-sm font-semibold tracking-[0.16em]">COLLEGE</p>
               <p className="text-[9px] tracking-[0.24em] text-muted-foreground">
                 ATTENDANCE
               </p>

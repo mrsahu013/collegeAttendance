@@ -99,7 +99,7 @@ export default function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Session</CardTitle>
-          <CardDescription>Sign out of this device on the SAHU ATTENDANCE workspace.</CardDescription>
+          <CardDescription>Sign out of this device on the COLLEGE ATTENDANCE workspace.</CardDescription>
         </CardHeader>
         <CardContent>
           <Button variant="destructive" onClick={signOut}>

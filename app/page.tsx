@@ -21,7 +21,7 @@ export default function HomePage() {
         <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
           <ShieldCheck className="size-7" />
         </div>
-        <p className="text-sm font-medium">Opening SAHU ATTENDANCE…</p>
+        <p className="text-sm font-medium">Opening COLLEGE ATTENDANCE…</p>
       </div>
     </main>
   );

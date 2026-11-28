@@ -18,8 +18,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "SAHU ATTENDANCE",
-    template: "%s · SAHU ATTENDANCE",
+    default: "COLLEGE ATTENDANCE",
+    template: "%s · COLLEGE ATTENDANCE",
   },
   description:
     "A multi-college attendance management platform for administrators, HODs, teachers, CRs and students.",

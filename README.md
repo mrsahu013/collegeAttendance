@@ -1,4 +1,4 @@
-# SAHU ATTENDANCE
+# COLLEGE ATTENDANCE
 
 Multi-college attendance management platform for administrators, HODs, Teacher
 Guardians (TG), Class Representatives (CR) and students.
