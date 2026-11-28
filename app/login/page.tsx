@@ -48,7 +48,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace(user.mustChangePassword ? "/change-password" : roleHome[user.role]);
+      router.replace(roleHome[user.role]);
     }
   }, [loading, user, router]);
 

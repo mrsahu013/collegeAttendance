@@ -35,9 +35,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.replace(roleHome[user.role]);
       return;
     }
-    if (user.mustChangePassword && pathname !== "/change-password") {
-      router.replace("/change-password");
-    }
+    // NOTE: forced password change disabled — users may change voluntarily at /change-password.
   }, [loading, user, required, router, pathname]);
 
   if (loading || !user || !allowed) {

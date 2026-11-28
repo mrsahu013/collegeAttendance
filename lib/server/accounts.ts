@@ -172,7 +172,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     role,
     email,
     status: "active",
-    mustChangePassword: role === "student",
+    mustChangePassword: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -360,7 +360,7 @@ export async function resetAccountPassword(
 
   await adminAuth().updateUser(uid, { password });
   await db.doc(`users/${uid}`).update({
-    mustChangePassword: target.role === "student",
+    mustChangePassword: false,
     updatedAt: new Date(),
   });
 
