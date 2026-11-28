@@ -22,9 +22,13 @@ export function initials(name: string) {
     .join("");
 }
 
-export function formatDate(value: string | Date) {
+export function formatDate(value: string | Date | { toDate?: () => Date }) {
   const date = typeof value === "string" ? new Date(value) : value;
-  return date.toLocaleDateString("en-IN", {
+  const d: Date =
+    date && typeof (date as { toDate?: () => Date }).toDate === "function"
+      ? (date as { toDate: () => Date }).toDate()
+      : (date as Date);
+  return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
