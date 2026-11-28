@@ -34,6 +34,8 @@ const statusClass: Record<AttendanceStatus, string> = {
   unmarked: "bg-muted text-muted-foreground",
 };
 
+const DEFAULT_ATTENDANCE: AttendanceStatus = "present";
+
 export default function CrPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "attendance";
@@ -46,8 +48,11 @@ export default function CrPage() {
 
   const statusFor = (studentId: string): AttendanceStatus => {
     const recorded = attendance?.records[studentId];
+    // Default: show every student as PRESENT until explicitly changed.
     const base: AttendanceStatus =
-      recorded === "present" || recorded === "absent" || recorded === "late" ? recorded : "unmarked";
+      recorded === "present" || recorded === "absent" || recorded === "late" || recorded === "unmarked"
+        ? recorded
+        : DEFAULT_ATTENDANCE;
     return localMarks[studentId] ?? base;
   };
 
@@ -137,7 +142,7 @@ export default function CrPage() {
                 onChange={(event) => setDate(event.target.value)}
                 className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs"
               />
-              <Button onClick={save} disabled={saving || !attendance}>
+              <Button onClick={save} disabled={saving || !section}>
                 {saving ? <CalendarCheck className="size-4 animate-spin" /> : <CalendarCheck className="size-4" />}
                 Save attendance
               </Button>
@@ -159,13 +164,13 @@ export default function CrPage() {
             <EmptyState icon={CalendarCheck} title="No section assigned" description="Your account is not attached to a section yet." />
           )}
 
-          {section && attendance ? (
+          {section ? (
             <Card>
               <CardHeader className="flex-row items-center justify-between">
                 <div>
                   <CardTitle>{section.name} · {date}</CardTitle>
                   <CardDescription>
-                    Live shared record · v{attendance.version} · last updated by {attendance.updatedByName}
+                    Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
                   </CardDescription>
                 </div>
                 <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-emerald-600">
@@ -193,7 +198,13 @@ export default function CrPage() {
                                 key={option}
                                 type="button"
                                 disabled={saving}
-                                onClick={() => setLocalMarks((current) => ({ ...current, [student.id]: status === option ? "unmarked" : option }))}
+                                onClick={() =>
+                        setLocalMarks((current) => ({
+                          ...current,
+                          // Toggle off resets to UNMARKED; clicking a non-active option selects it.
+                          [student.id]: status === option ? "unmarked" : option,
+                        }))
+                      }
                                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
                                   isMarked && status === option
                                     ? "border-emerald-300 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -213,7 +224,7 @@ export default function CrPage() {
               </CardContent>
             </Card>
           ) : (
-            <EmptyState icon={CalendarCheck} title="No attendance yet" description={`Mark ${section?.name ?? "this section"} attendance for ${date}.`} />
+            <EmptyState icon={CalendarCheck} title="No section assigned" description="Your account is not attached to a section yet." />
           )}
         </>
       ) : null}

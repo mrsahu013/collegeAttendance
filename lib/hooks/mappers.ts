@@ -14,7 +14,7 @@ import type {
   Student,
   UserProfile,
 } from "@/lib/types";
-import { timeAgo } from "@/lib/firebase/converters";
+import { timeAgo, toDate } from "@/lib/firebase/converters";
 
 export function summarize(records: AttendanceRecords): AttendanceSummary {
   const summary: AttendanceSummary = {
@@ -38,7 +38,7 @@ export function mapCollege(id: string, data: DocumentData): College {
     code: String(data.code ?? ""),
     city: String(data.city ?? ""),
     status: data.status === "inactive" ? "inactive" : "active",
-    createdAt: data.createdAt,
+    createdAt: toDate(data.createdAt),
   };
 }
 
@@ -52,7 +52,7 @@ export function mapBranch(id: string, data: DocumentData): Branch {
     hodUid: data.hodUid ? String(data.hodUid) : undefined,
     hodName: data.hodName ? String(data.hodName) : undefined,
     status: data.status === "inactive" ? "inactive" : "active",
-    createdAt: data.createdAt,
+    createdAt: toDate(data.createdAt),
   };
 }
 
@@ -65,7 +65,7 @@ export function mapClass(id: string, data: DocumentData): ClassRoom {
     year: String(data.year ?? data.name ?? ""),
     semester: Number(data.semester ?? 1),
     status: data.status === "inactive" ? "inactive" : "active",
-    createdAt: data.createdAt,
+    createdAt: toDate(data.createdAt),
   };
 }
 
@@ -81,7 +81,7 @@ export function mapSection(id: string, data: DocumentData): Section {
     studentUids: Array.isArray(data.studentUids) ? data.studentUids.map(String) : [],
     studentCount: Number(data.studentCount ?? 0),
     status: data.status === "inactive" ? "inactive" : "active",
-    createdAt: data.createdAt,
+    createdAt: toDate(data.createdAt),
   };
 }
 
@@ -97,7 +97,7 @@ export function mapStudent(id: string, data: DocumentData): Student {
     collegeId: String(data.collegeId ?? ""),
     userId: String(data.userId ?? ""),
     status: data.status === "inactive" ? "inactive" : "active",
-    createdAt: data.createdAt,
+    createdAt: toDate(data.createdAt),
   };
 }
 
@@ -136,7 +136,7 @@ export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
     summary: (data.summary as AttendanceSummary) ?? summarize(records),
     updatedBy: String(data.updatedBy ?? ""),
     updatedByName: String(data.updatedByName ?? ""),
-    updatedAt: data.updatedAt,
+    updatedAt: toDate(data.updatedAt),
     version: Number(data.version ?? 1),
   };
 }
@@ -151,7 +151,7 @@ export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEnt
     actorName: String(data.actorName ?? ""),
     action: (data.action as AttendanceHistoryEntry["action"]) ?? "updated",
     changes: Array.isArray(data.changes) ? data.changes : [],
-    createdAt: data.createdAt,
+    createdAt: toDate(data.createdAt),
   };
 }
 
