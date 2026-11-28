@@ -78,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = React.useCallback(async (username: string, password: string): Promise<LoginResult> => {
-    const handle = username.trim().toLowerCase();
+    const handle = username.trim();
     if (!handle || !password) {
       return { ok: false, error: "Enter your username and password." };
     }
