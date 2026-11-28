@@ -106,7 +106,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch {
-      return { ok: false, error: "Invalid username or password." };
+      // Retry with lowercased password: student initial passwords are lowercase
+      // roll numbers, and Firebase passwords are case-sensitive. This lets a
+      // student type the roll in any case while still allowing custom passwords
+      // (first attempt above runs first).
+      try {
+        await signInWithEmailAndPassword(auth, email, password.toLowerCase());
+      } catch {
+        return { ok: false, error: "Invalid username or password." };
+      }
     }
 
     // Profile is loaded by onAuthStateChanged; navigation is handled by the caller
