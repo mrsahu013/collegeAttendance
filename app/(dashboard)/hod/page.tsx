@@ -258,9 +258,26 @@ export default function HodPage() {
                   <p>{section.studentCount} students enrolled</p>
                   <p>{section.tgUids.length} assigned teacher guardian{section.tgUids.length === 1 ? "" : "s"}</p>
                   <p>{section.crUids.length} assigned CR{section.crUids.length === 1 ? "" : "s"}</p>
+                  <Button variant="outline" size="sm" onClick={() => deleteSection(section.id)}>
+                    Delete section
+                  </Button>
                 </CardContent>
               </Card>
             ))}
+          </div>
+          <div className="mt-4 space-y-2">
+            <h3 className="text-sm font-semibold">Classes</h3>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {classes.map((classDoc) => (
+                <Card key={classDoc.id} className="p-3">
+                  <CardTitle className="text-sm">{classDoc.name}</CardTitle>
+                  <CardDescription>{classDoc.semester} semester · {sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => deleteClass(classDoc.id)}>
+                    Delete class
+                  </Button>
+                </Card>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}
@@ -368,6 +385,18 @@ export default function HodPage() {
       />
     </div>
   );
+}
+
+function deleteSection(sectionId: string) {
+  apiFetch(`/api/sections/${sectionId}`, { method: "DELETE" })
+    .then(() => toast.success("Section deleted"))
+    .catch(() => toast.error("Failed to delete section"));
+}
+
+function deleteClass(classId: string) {
+  apiFetch(`/api/classes/${classId}`, { method: "DELETE" })
+    .then(() => toast.success("Class deleted"))
+    .catch(() => toast.error("Failed to delete class"));
 }
 
 function CreateClassDialog({

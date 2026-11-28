@@ -64,3 +64,40 @@ export async function POST(request: Request) {
     return handleApiError(error);
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    requireRole(caller.profile, ["admin", "hod"]);
+
+    const { classId } = await request.json();
+    if (!classId) throw new ApiError("Class ID is required.", 400);
+
+    const db = adminDb();
+    const classRef = db.collection("classes").doc(classId);
+    const classDoc = await classRef.get();
+    if (!classDoc.exists) throw new ApiError("Class not found.", 404);
+
+    const cls = classDoc.data() as { name?: string; collegeId?: string; branchId?: string; };
+    // Verify HOD owns this class's branch
+    if (caller.profile.role === "hod" && cls.branchId !== caller.profile.branchId) {
+      throw new ApiError("That class is outside your department.", 403);
+    }
+
+    await classRef.delete();
+
+    await logActivity({
+      actorUid: caller.uid,
+      actorName: caller.profile.name,
+      role: caller.profile.role,
+      action: "deleted class",
+      target: cls.name ?? "unknown",
+      collegeId: String(cls.collegeId),
+      branchId: String(cls.branchId),
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

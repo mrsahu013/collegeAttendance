@@ -58,3 +58,40 @@ export async function POST(request: Request) {
     return handleApiError(error);
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    requireRole(caller.profile, ["admin", "hod"]);
+
+    const { sectionId } = await request.json();
+    if (!sectionId) throw new ApiError("Section ID is required.", 400);
+
+    const db = adminDb();
+    const sectionRef = db.collection("sections").doc(sectionId);
+    const sectionDoc = await sectionRef.get();
+    if (!sectionDoc.exists) throw new ApiError("Section not found.", 404);
+
+    const section = sectionDoc.data() as { name?: string; collegeId?: string; branchId?: string; };
+    // Verify HOD owns this section's branch
+    if (caller.profile.role === "hod" && section.branchId !== caller.profile.branchId) {
+      throw new ApiError("That section is outside your department.", 403);
+    }
+
+    await sectionRef.delete();
+
+    await logActivity({
+      actorUid: caller.uid,
+      actorName: caller.profile.name,
+      role: caller.profile.role,
+      action: "deleted section",
+      target: section.name ?? "unknown",
+      collegeId: String(section.collegeId),
+      branchId: String(section.branchId),
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
