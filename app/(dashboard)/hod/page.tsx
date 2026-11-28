@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Loader2,
   Plus,
+  Upload,
   UserCog,
   Users,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import { useHodData } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
 import { useAuth } from "@/lib/auth-context";
 import type { ClassRoom, Section, Student } from "@/lib/types";
+import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
 
 export default function HodPage() {
   const searchParams = useSearchParams();
@@ -56,6 +58,7 @@ export default function HodPage() {
   const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
   const [tgOpen, setTgOpen] = React.useState(false);
+  const [bulkOpen, setBulkOpen] = React.useState(false);
 
   const branchTgs = React.useMemo(
     () => users.filter((entry) => entry.role === "tg" && entry.branchId === user?.branchId),
@@ -249,15 +252,16 @@ export default function HodPage() {
             {sections.map((section) => (
               <Card key={section.id}>
                 <CardHeader>
-                  <CardTitle>{section.name}</CardTitle>
+                  <CardTitle>{sectionLabel(section, classes)}</CardTitle>
                   <CardDescription>
-                    {classes.find((entry) => entry.id === section.classId)?.name ?? "Section"}
+                    Section {section.name}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs text-muted-foreground">
                   <p>{section.studentCount} students enrolled</p>
                   <p>{section.tgUids.length} assigned teacher guardian{section.tgUids.length === 1 ? "" : "s"}</p>
                   <p>{section.crUids.length} assigned CR{section.crUids.length === 1 ? "" : "s"}</p>
+                  <p className="font-medium text-foreground">{sectionLabel(section, classes)}</p>
                   <Button variant="outline" size="sm" onClick={() => deleteSection(section.id)}>
                     Delete section
                   </Button>
@@ -270,8 +274,8 @@ export default function HodPage() {
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {classes.map((classDoc) => (
                 <Card key={classDoc.id} className="p-3">
-                  <CardTitle className="text-sm">{classDoc.name}</CardTitle>
-                  <CardDescription>{classDoc.semester} semester · {sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
+                  <CardTitle className="text-sm">{classLabel(classDoc)}</CardTitle>
+                  <CardDescription>{sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
                   <Button variant="outline" size="sm" className="mt-2" onClick={() => deleteClass(classDoc.id)}>
                     Delete class
                   </Button>
@@ -289,10 +293,16 @@ export default function HodPage() {
               <CardTitle>Students</CardTitle>
               <CardDescription>Students added from your branch.</CardDescription>
             </div>
-            <Button size="sm" onClick={() => setStudentOpen(true)}>
-              <Plus className="size-3.5" />
-              Add student
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+                <Upload className="size-3.5" />
+                Bulk add
+              </Button>
+              <Button size="sm" onClick={() => setStudentOpen(true)}>
+                <Plus className="size-3.5" />
+                Add student
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {students.length === 0 ? (
@@ -377,6 +387,13 @@ export default function HodPage() {
         open={studentOpen}
         onOpenChange={setStudentOpen}
         sections={sections}
+        classes={classes}
+      />
+      <BulkAddStudentsDialog
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        sections={sections}
+        classes={classes}
       />
       <CreateTgDialog
         open={tgOpen}
@@ -520,7 +537,7 @@ function CreateSectionDialog({
               <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
               <SelectContent>
                 {classes.map((entry) => (
-                  <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>
+                  <SelectItem key={entry.id} value={entry.id}>{classLabel(entry)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -546,10 +563,12 @@ function CreateStudentDialog({
   open,
   onOpenChange,
   sections,
+  classes,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: Section[];
+  classes: ClassRoom[];
 }) {
   const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
   const [submitting, setSubmitting] = React.useState(false);
@@ -605,7 +624,7 @@ function CreateStudentDialog({
               <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
               <SelectContent>
                 {sections.map((section) => (
-                  <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>
+                  <SelectItem key={section.id} value={section.id}>{sectionLabel(section, classes)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
