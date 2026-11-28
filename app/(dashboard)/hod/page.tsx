@@ -349,6 +349,7 @@ export default function HodPage() {
         open={classOpen}
         onOpenChange={setClassOpen}
         branchId={user?.branchId ?? ""}
+        branchName={branch?.name ?? "your department"}
       />
       <CreateSectionDialog
         open={sectionOpen}
@@ -373,10 +374,12 @@ function CreateClassDialog({
   open,
   onOpenChange,
   branchId,
+  branchName,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   branchId: string;
+  branchName: string;
 }) {
   const [form, setForm] = React.useState({ name: "", semester: 1 });
   const [submitting, setSubmitting] = React.useState(false);
@@ -393,7 +396,7 @@ function CreateClassDialog({
         method: "POST",
         body: JSON.stringify({ classId: classDoc.classId, name: `${form.name} A` }),
       });
-      toast.success("Class and section created");
+      toast.success("Class created");
       setForm({ name: "", semester: 1 });
       onOpenChange(false);
     } catch (error) {
@@ -408,20 +411,25 @@ function CreateClassDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add class</DialogTitle>
-          <DialogDescription>Classes belong to a branch and can have sections.</DialogDescription>
+          <DialogDescription>
+            Class is created under your department ({branchName}) automatically. Only the class name and semester are needed.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="class-name">Class name</Label>
-            <Input id="class-name" required placeholder="Class A" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            <Input id="class-name" required placeholder="e.g. CSE" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="class-semester">Semester (1–8)</Label>
             <Input id="class-semester" type="number" min={1} max={8} required value={String(form.semester)} onChange={(event) => setForm({ ...form, semester: Number(event.target.value) || 1 })} />
           </div>
+          <p className="text-[11px] text-muted-foreground">
+            A default section &ldquo;{form.name || 'Class'} A&rdquo; is created automatically. Add more sections from the section list.
+          </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !branchId}>
+            <Button type="submit" disabled={submitting || !branchId || !form.name}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create class
             </Button>
