@@ -36,15 +36,7 @@ export function CreateStudentDialog({
 }) {
   const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
   const [submitting, setSubmitting] = React.useState(false);
-
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next) {
-      setForm((current) =>
-        current.sectionId ? current : { ...current, sectionId: sections[0]?.id ?? "" },
-      );
-    }
-  };
+  const sectionId = form.sectionId || sections[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -59,7 +51,7 @@ export function CreateStudentDialog({
         method: "POST",
         body: JSON.stringify({
           role: "student",
-          sectionId: form.sectionId,
+          sectionId,
           name: form.name,
           rollNumber: form.rollNumber,
         }),
@@ -75,7 +67,7 @@ export function CreateStudentDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add student</DialogTitle>
@@ -84,7 +76,7 @@ export function CreateStudentDialog({
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label>Section</Label>
-            <Select value={form.sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
+            <Select value={sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
               <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
               <SelectContent>
                 {sections.map((section) => (
@@ -105,7 +97,7 @@ export function CreateStudentDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.sectionId || !form.name || !form.rollNumber}>
+            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create student
             </Button>
@@ -127,15 +119,7 @@ export function CreateCrDialog({
 }) {
   const [form, setForm] = React.useState({ sectionId: "", name: "", username: "", password: "", rollNumber: "" });
   const [submitting, setSubmitting] = React.useState(false);
-
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next) {
-      setForm((current) =>
-        current.sectionId ? current : { ...current, sectionId: sections[0]?.id ?? "" },
-      );
-    }
-  };
+  const sectionId = form.sectionId || sections[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -145,7 +129,7 @@ export function CreateCrDialog({
         method: "POST",
         body: JSON.stringify({
           role: "cr",
-          sectionId: form.sectionId,
+          sectionId,
           name: form.name,
           username: form.username,
           password: form.password,
@@ -163,7 +147,7 @@ export function CreateCrDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create CR</DialogTitle>
@@ -172,7 +156,7 @@ export function CreateCrDialog({
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label>Section</Label>
-            <Select value={form.sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
+            <Select value={sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
               <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
               <SelectContent>
                 {sections.map((section) => (
@@ -203,7 +187,7 @@ export function CreateCrDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.sectionId || !form.name || !form.rollNumber || !form.username || !form.password}>
+            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber || !form.username || !form.password}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create CR
             </Button>

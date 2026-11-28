@@ -60,10 +60,7 @@ export function BulkAddStudentsDialog({
   const [mode, setMode] = React.useState<"manual" | "file">("manual");
   const fileRef = React.useRef<HTMLInputElement>(null);
 
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next && !sectionId && sections.length) setSectionId(sections[0].id);
-  };
+  const effectiveSectionId = sectionId || sections[0]?.id || "";
 
   const updateRow = (index: number, field: keyof StudentRow, value: string) => {
     setRows((current) => current.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
@@ -107,7 +104,7 @@ export function BulkAddStudentsDialog({
   const validRows = rows.filter((r) => r.name.trim() && r.rollNumber.trim());
 
   const submit = async () => {
-    if (!sectionId) { toast.error("Select a section."); return; }
+    if (!effectiveSectionId) { toast.error("Select a section."); return; }
     if (!validRows.length) { toast.error("Add at least one student with name and roll number."); return; }
 
     setSubmitting(true);
@@ -120,7 +117,7 @@ export function BulkAddStudentsDialog({
           method: "POST",
           body: JSON.stringify({
             role: "student",
-            sectionId,
+            sectionId: effectiveSectionId,
             name: row.name.trim(),
             rollNumber: row.rollNumber.trim(),
           }),
@@ -138,7 +135,7 @@ export function BulkAddStudentsDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Add students in bulk</DialogTitle>
@@ -149,7 +146,7 @@ export function BulkAddStudentsDialog({
 
         <div className="space-y-2">
           <Label>Target section</Label>
-          <Select value={sectionId} onValueChange={setSectionId}>
+          <Select value={effectiveSectionId} onValueChange={setSectionId}>
             <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
             <SelectContent>
               {sections.map((section) => (
@@ -221,7 +218,7 @@ export function BulkAddStudentsDialog({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="button" disabled={submitting || !validRows.length || !sectionId} onClick={submit}>
+          <Button type="button" disabled={submitting || !validRows.length || !effectiveSectionId} onClick={submit}>
             {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
             Add {validRows.length || ""} student{validRows.length === 1 ? "" : "s"}
           </Button>

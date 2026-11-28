@@ -74,7 +74,7 @@ export default function CrPage() {
 
   const rows = React.useMemo(() => studentRows(students, range), [students, range]);
 
-  if (loading) {
+  if (loading && !section) {
     return (
       <div className="space-y-6">
         <PageHeader title="Loading workspace" description="Fetching live attendance…" />
@@ -139,7 +139,11 @@ export default function CrPage() {
                 type="date"
                 value={date}
                 max={todayISO()}
-                onChange={(event) => setDate(event.target.value)}
+                onChange={(event) => {
+                  if (!event.target.value) return;
+                  setDate(event.target.value);
+                  setLocalMarks({});
+                }}
                 className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs"
               />
               <Button onClick={save} disabled={saving || !section}>

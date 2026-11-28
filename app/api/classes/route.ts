@@ -84,6 +84,9 @@ export async function DELETE(request: Request) {
       throw new ApiError("That class is outside your department.", 403);
     }
 
+    const used = await db.collection("sections").where("classId", "==", classId).limit(1).get();
+    if (!used.empty) throw new ApiError("Delete this class's sections first.", 409);
+
     await classRef.delete();
 
     await logActivity({

@@ -420,15 +420,17 @@ export default function HodPage() {
 }
 
 function deleteSection(sectionId: string) {
+  if (!confirm("Delete this section?")) return;
   apiFetch(`/api/sections`, { method: "DELETE", body: JSON.stringify({ sectionId }) })
     .then(() => toast.success("Section deleted"))
-    .catch(() => toast.error("Failed to delete section"));
+    .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete section"));
 }
 
 function deleteClass(classId: string) {
+  if (!confirm("Delete this class?")) return;
   apiFetch(`/api/classes`, { method: "DELETE", body: JSON.stringify({ classId }) })
     .then(() => toast.success("Class deleted"))
-    .catch(() => toast.error("Failed to delete class"));
+    .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete class"));
 }
 
 function CreateClassDialog({
@@ -513,12 +515,7 @@ function CreateSectionDialog({
   const [form, setForm] = React.useState({ classId: "", name: "" });
   const [submitting, setSubmitting] = React.useState(false);
 
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next && !form.classId && classes.length) {
-      setForm((current) => ({ ...current, classId: classes[0].id }));
-    }
-  };
+  const classId = form.classId || classes[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -526,7 +523,7 @@ function CreateSectionDialog({
     try {
       await apiFetch("/api/sections", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, classId }),
       });
       toast.success("Section created");
       setForm({ classId: "", name: "" });
@@ -539,7 +536,7 @@ function CreateSectionDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add section</DialogTitle>
@@ -548,7 +545,7 @@ function CreateSectionDialog({
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label>Class</Label>
-            <Select value={form.classId} onValueChange={(value) => setForm({ ...form, classId: value })}>
+            <Select value={classId} onValueChange={(value) => setForm({ ...form, classId: value })}>
               <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
               <SelectContent>
                 {classes.map((entry) => (
@@ -563,7 +560,7 @@ function CreateSectionDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.classId || !form.name}>
+            <Button type="submit" disabled={submitting || !classId || !form.name}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create section
             </Button>
@@ -588,14 +585,7 @@ function CreateStudentDialog({
   const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
   const [submitting, setSubmitting] = React.useState(false);
 
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next) {
-      setForm((current) =>
-        current.sectionId ? current : { ...current, sectionId: sections[0]?.id ?? "" },
-      );
-    }
-  };
+  const sectionId = form.sectionId || sections[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -610,7 +600,7 @@ function CreateStudentDialog({
         method: "POST",
         body: JSON.stringify({
           role: "student",
-          sectionId: form.sectionId,
+          sectionId,
           name: form.name,
           rollNumber: form.rollNumber,
         }),
@@ -626,7 +616,7 @@ function CreateStudentDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add student</DialogTitle>
@@ -635,7 +625,7 @@ function CreateStudentDialog({
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label>Section</Label>
-            <Select value={form.sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
+            <Select value={sectionId} onValueChange={(value) => setForm({ ...form, sectionId: value })}>
               <SelectTrigger><SelectValue placeholder="Select section" /></SelectTrigger>
               <SelectContent>
                 {sections.map((section) => (
@@ -656,7 +646,7 @@ function CreateStudentDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.sectionId || !form.name || !form.rollNumber}>
+            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create student
             </Button>

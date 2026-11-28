@@ -29,6 +29,7 @@ export function useLiveQuery<T>(
       // Resetting to an empty result when the query disappears is intentional.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setData(null);
+      setLoading(false);
       return;
     }
 
@@ -70,6 +71,7 @@ export function useLiveDoc<T>(
     if (!docRef) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setData(null);
+      setLoading(false);
       return;
     }
 

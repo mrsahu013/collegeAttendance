@@ -38,7 +38,7 @@ export function BranchBars({
           dy={8}
         />
         <YAxis
-          domain={[60, 100]}
+          domain={[0, 100]}
           tickLine={false}
           axisLine={false}
           width={44}

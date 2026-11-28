@@ -6,7 +6,7 @@ import { collection, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
-import { timeAgo } from "@/lib/firebase/converters";
+import { timeAgo, toDate } from "@/lib/firebase/converters";
 
 export function useNotifications(user: SessionUser | null) {
   const q = useMemo(
@@ -23,6 +23,7 @@ export function useNotifications(user: SessionUser | null) {
 
   return useLiveQuery(q, (snap) =>
     snap.docs
+      .sort((a, b) => (toDate(b.data().createdAt)?.getTime() ?? 0) - (toDate(a.data().createdAt)?.getTime() ?? 0))
       .map((d) => {
         const data = d.data();
         return {
@@ -33,7 +34,6 @@ export function useNotifications(user: SessionUser | null) {
           read: false,
           tone: (data.tone as "default" | "success" | "warning" | "danger") ?? "default",
         };
-      })
-      .sort((a, b) => (a.at < b.at ? 1 : -1)),
+      }),
   );
 }

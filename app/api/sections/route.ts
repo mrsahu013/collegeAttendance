@@ -72,11 +72,14 @@ export async function DELETE(request: Request) {
     const sectionDoc = await sectionRef.get();
     if (!sectionDoc.exists) throw new ApiError("Section not found.", 404);
 
-    const section = sectionDoc.data() as { name?: string; collegeId?: string; branchId?: string; };
+    const section = sectionDoc.data() as { name?: string; collegeId?: string; branchId?: string; studentCount?: number; };
     // Verify HOD owns this section's branch
     if (caller.profile.role === "hod" && section.branchId !== caller.profile.branchId) {
       throw new ApiError("That section is outside your department.", 403);
     }
+
+    if (Number(section.studentCount ?? 0) > 0)
+      throw new ApiError("Remove this section's students first.", 409);
 
     await sectionRef.delete();
 

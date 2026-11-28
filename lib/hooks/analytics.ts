@@ -5,6 +5,7 @@ import type {
   Student,
   TrendPoint,
 } from "@/lib/types";
+import { toISODate } from "@/lib/utils";
 import { percentage } from "@/lib/hooks/mappers";
 
 export function averageAttendance(docs: AttendanceDoc[]) {
@@ -107,7 +108,7 @@ export function lastNDates(count: number) {
   const today = new Date();
   for (let offset = count - 1; offset >= 0; offset -= 1) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
-    dates.push(date.toISOString().slice(0, 10));
+    dates.push(toISODate(date));
   }
   return dates;
 }

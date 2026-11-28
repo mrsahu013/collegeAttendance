@@ -14,18 +14,15 @@ export async function POST(request: Request) {
   try {
     const caller = await requireUser(request);
     const body = (await request.json()) as { password?: string };
-    const updates: Record<string, unknown> = {
+    const password = String(body.password ?? "");
+    assertPassword(password); // mandatory
+
+    await adminAuth().updateUser(caller.uid, { password });
+    await adminDb().doc(`users/${caller.uid}`).update({
       mustChangePassword: false,
+      passwordChangedAt: new Date(),
       updatedAt: new Date(),
-    };
-
-    if (body.password) {
-      assertPassword(body.password);
-      await adminAuth().updateUser(caller.uid, { password: body.password });
-      updates.passwordChangedAt = new Date();
-    }
-
-    await adminDb().doc(`users/${caller.uid}`).update(updates);
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

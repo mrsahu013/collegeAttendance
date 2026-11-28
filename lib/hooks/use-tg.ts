@@ -54,7 +54,7 @@ export function useTgData(user: SessionUser | null) {
     [hasSections, sectionIds],
   );
   const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
-    snap.docs.map((d) => mapAttendance(d.id, d.data())),
+    snap.docs.map((d) => mapAttendance(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date)),
   );
 
   return {

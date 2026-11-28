@@ -34,7 +34,7 @@ export default function ChangePasswordPage() {
       if (!response.ok) throw new Error(String(body.error ?? "Could not update password."));
       await refreshProfile();
       toast.success("Password updated. Welcome to COLLEGE ATTENDANCE.");
-      router.replace(user?.mustChangePassword ? roleHome[user.role] : "/login");
+      router.replace(user ? roleHome[user.role] : "/login");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update password.");
     } finally {

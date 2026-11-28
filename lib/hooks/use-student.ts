@@ -32,9 +32,10 @@ export function useStudentData(user: SessionUser | null) {
   );
   const student = studentLive.data?.[0] ?? null;
 
+  const sectionId = student?.sectionId ?? null;
   const sectionRef = useMemo(
-    () => (student ? doc(db, "sections", student.sectionId) : null),
-    [student],
+    () => (sectionId ? doc(db, "sections", sectionId) : null),
+    [sectionId],
   );
   const sectionLive = useLiveDoc(sectionRef, (snap) =>
     snap.exists() ? mapSection(snap.id, snap.data()) : null,
@@ -42,15 +43,10 @@ export function useStudentData(user: SessionUser | null) {
 
   const attendanceQuery = useMemo(
     () =>
-      student
-        ? query(
-            collection(db, "attendance"),
-            where("sectionId", "==", student.sectionId),
-            orderBy("date", "desc"),
-            limit(180),
-          )
+      sectionId
+        ? query(collection(db, "attendance"), where("sectionId", "==", sectionId), orderBy("date", "desc"), limit(180))
         : null,
-    [student],
+    [sectionId],
   );
   const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
     snap.docs.map((d) => mapAttendance(d.id, d.data())),

@@ -619,12 +619,7 @@ function CreateBranchDialog({
   const [form, setForm] = React.useState({ collegeId: "", name: "", code: "" });
   const [submitting, setSubmitting] = React.useState(false);
 
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next && !form.collegeId && colleges.length) {
-      setForm((current) => ({ ...current, collegeId: colleges[0].id }));
-    }
-  };
+  const collegeId = form.collegeId || colleges[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -632,7 +627,7 @@ function CreateBranchDialog({
     try {
       await apiFetch("/api/branches", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, collegeId }),
       });
       toast.success("Branch created");
       setForm({ collegeId: "", name: "", code: "" });
@@ -645,7 +640,7 @@ function CreateBranchDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add branch</DialogTitle>
@@ -654,7 +649,7 @@ function CreateBranchDialog({
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label>College</Label>
-            <Select value={form.collegeId} onValueChange={(value) => setForm({ ...form, collegeId: value })}>
+            <Select value={collegeId} onValueChange={(value) => setForm({ ...form, collegeId: value })}>
               <SelectTrigger><SelectValue placeholder="Select college" /></SelectTrigger>
               <SelectContent>
                 {colleges.map((college) => (
@@ -675,7 +670,7 @@ function CreateBranchDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.collegeId}>
+            <Button type="submit" disabled={submitting || !collegeId}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create branch
             </Button>
@@ -706,14 +701,9 @@ function CreateHodDialog({
   });
   const [submitting, setSubmitting] = React.useState(false);
 
-  const handleOpenChange = (next: boolean) => {
-    onOpenChange(next);
-    if (next && !form.collegeId && colleges.length) {
-      setForm((current) => ({ ...current, collegeId: colleges[0].id }));
-    }
-  };
+  const collegeId = form.collegeId || colleges[0]?.id || "";
 
-  const filteredBranches = branches.filter((branch) => branch.collegeId === form.collegeId);
+  const filteredBranches = branches.filter((branch) => branch.collegeId === collegeId);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -721,10 +711,10 @@ function CreateHodDialog({
     try {
       await apiFetch("/api/accounts", {
         method: "POST",
-        body: JSON.stringify({ ...form, role: "hod" }),
+        body: JSON.stringify({ ...form, collegeId, role: "hod" }),
       });
       toast.success("HOD account created");
-      setForm({ name: "", username: "", password: "", collegeId: form.collegeId, branchId: "" });
+      setForm({ name: "", username: "", password: "", collegeId, branchId: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create HOD.");
@@ -734,7 +724,7 @@ function CreateHodDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create HOD account</DialogTitle>
@@ -759,7 +749,7 @@ function CreateHodDialog({
             <div className="space-y-2">
               <Label>College</Label>
               <Select
-                value={form.collegeId}
+                value={collegeId}
                 onValueChange={(value) => setForm({ ...form, collegeId: value, branchId: "" })}
               >
                 <SelectTrigger><SelectValue placeholder="Select college" /></SelectTrigger>
