@@ -388,13 +388,13 @@ export default function HodPage() {
 }
 
 function deleteSection(sectionId: string) {
-  apiFetch(`/api/sections/${sectionId}`, { method: "DELETE" })
+  apiFetch(`/api/sections`, { method: "DELETE", body: JSON.stringify({ sectionId }) })
     .then(() => toast.success("Section deleted"))
     .catch(() => toast.error("Failed to delete section"));
 }
 
 function deleteClass(classId: string) {
-  apiFetch(`/api/classes/${classId}`, { method: "DELETE" })
+  apiFetch(`/api/classes`, { method: "DELETE", body: JSON.stringify({ classId }) })
     .then(() => toast.success("Class deleted"))
     .catch(() => toast.error("Failed to delete class"));
 }
