@@ -61,17 +61,20 @@ export default function LoginPage() {
 
     setError("");
     setSubmitting(true);
-    const result = await login(username, password);
-    setSubmitting(false);
-
-    if (!result.ok) {
-      setError(result.error || "Could not sign in.");
-      return;
+    try {
+      const result = await login(username, password);
+      if (!result.ok) {
+        setError(result.error || "Could not sign in.");
+        return;
+      }
+      toast.success("Signed in successfully");
+      // Navigation is handled by the `user` effect once profile loads —
+      // avoids a double router.replace race that slowed login.
+    } catch {
+      setError("Could not sign in.");
+    } finally {
+      setSubmitting(false);
     }
-
-    toast.success("Signed in successfully");
-    // Navigation is handled by the `user` effect once profile loads —
-    // avoids a double router.replace race that slowed login.
   };
 
   return (
