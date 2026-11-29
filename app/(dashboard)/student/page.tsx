@@ -118,7 +118,7 @@ export default function StudentPage() {
                     <EmptyState icon={CalendarCheck} title="No session yet" description="Your CR will mark attendance for this section on the first class day." />
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
-                      <AttendanceBadge value={percentageValue} />
+                      <AttendanceBadge value={percentageValue} showLabel />
                       <span className="text-xs text-muted-foreground">based on {myStatuses.size} marked days</span>
                     </div>
                   )}

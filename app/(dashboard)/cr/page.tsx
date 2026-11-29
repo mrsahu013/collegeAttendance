@@ -37,7 +37,7 @@ const statusClass: Record<AttendanceStatus, string> = {
   unmarked: "bg-muted text-muted-foreground",
 };
 
-const DEFAULT_ATTENDANCE: AttendanceStatus = "present";
+const DEFAULT_ATTENDANCE: AttendanceStatus = "unmarked";
 
 export default function CrPage() {
   const searchParams = useSearchParams();
