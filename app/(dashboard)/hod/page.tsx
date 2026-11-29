@@ -35,6 +35,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch } from "@/lib/api-client";
 import { useHodData } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
+import { lastNDates, monthLabel } from "@/lib/hooks/analytics";
 import { useAuth } from "@/lib/auth-context";
 import type { ClassRoom, Section, Student } from "@/lib/types";
 import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
@@ -128,22 +129,13 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
   }, [totals]);
 
   const trend = React.useMemo(() => {
+    // DAY-WISE (not monthly): one bucket per day, last 14 days
     const buckets: Array<{ month: string; attendance: number; target: number }> = [];
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const now = new Date();
-    for (let offset = 5; offset >= 0; offset -= 1) {
-      const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      const inMonth = attendance.filter((doc) => doc.date.startsWith(key));
-      const marked = inMonth.reduce(
-        (sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent,
-        0,
-      );
-      const present = inMonth.reduce(
-        (sum, doc) => sum + doc.summary.present + doc.summary.late,
-        0,
-      );
-      buckets.push({ month: months[date.getMonth()], attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
+    for (const key of lastNDates(14)) {
+      const inDay = attendance.filter((doc) => doc.date === key);
+      const marked = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent, 0);
+      const present = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late, 0);
+      buckets.push({ month: monthLabel(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
     }
     return buckets;
   }, [attendance]);
