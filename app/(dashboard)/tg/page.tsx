@@ -106,14 +106,12 @@ export default function TgPage() {
       toast.success("CR password reset");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
   };
-  const editStudent = async (studentId: string, currentName: string, currentRoll: string) => {
+  const editStudent = async (studentId: string, currentName: string) => {
     const name = prompt("Student name:", currentName);
-    if (name === null) return;
-    const rollNumber = prompt("Roll number:", currentRoll);
-    if (rollNumber === null) return;
+    if (name === null || !name.trim()) return;
     try {
-      await apiFetch("/api/students", { method: "PATCH", body: JSON.stringify({ studentId, name, rollNumber }) });
-      toast.success("Student updated");
+      await apiFetch("/api/students", { method: "PATCH", body: JSON.stringify({ studentId, name }) });
+      toast.success("Student name updated");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update student."); }
   };
 const deleteCr = async (uid: string) => {
@@ -264,7 +262,7 @@ const deleteCr = async (uid: string) => {
                       <TableCell className="font-medium">{student.rollNumber}</TableCell>
                       <TableCell>{student.name}</TableCell>
                       <TableCell>{sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId}</TableCell>
-                      <TableCell><Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name, student.rollNumber)}>Edit</Button></TableCell>
+                      <TableCell><Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name)}>Edit</Button></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
