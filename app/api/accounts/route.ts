@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   createAccount,
+  deleteAccount,
   resetAccountPassword,
   updateAccountStatus,
 } from "@/lib/server/accounts";
@@ -32,6 +33,17 @@ export async function PATCH(request: Request) {
     }
 
     const result = await updateAccountStatus(caller.profile, body);
+    return NextResponse.json(result);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    const body = (await request.json()) as Record<string, unknown>;
+    const result = await deleteAccount(caller.profile, body);
     return NextResponse.json(result);
   } catch (error) {
     return handleApiError(error);

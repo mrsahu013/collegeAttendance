@@ -464,3 +464,57 @@ export async function assignSection(caller: UserProfile, body: Record<string, un
 
   return { ok: true };
 }
+
+export async function deleteAccount(caller: UserProfile, body: Record<string, unknown>) {
+  const uid = assertText(body.uid, "Account");
+  if (uid === caller.uid) throw new ApiError("You cannot delete your own account.");
+  // Hard lines: never remove safety/oversight — target a CR/HOD/TG/student you manage.
+  const db = adminDb();
+  const snap = await db.doc(`users/${uid}`).get();
+  if (!snap.exists) throw new ApiError("Account not found.", 404);
+  const target = { uid, ...snap.data() } as UserProfile;
+
+  if (!canManageTarget(caller, target)) {
+    throw new ApiError("You do not have permission for this account.", 403);
+  }
+
+  // CR scoping for TG
+  if (caller.role === "tg" && target.role === "cr") {
+    const sectionId = target.sectionId;
+    if (sectionId) {
+      const section = await db.doc(`sections/${sectionId}`).get();
+      if (!section.exists || !(section.data()?.tgUids ?? []).includes(caller.uid)) {
+        throw new ApiError("You do not manage this account's section.", 403);
+      }
+    }
+  }
+
+  // Remove from section assignments
+  const sectionId = target.sectionId;
+  if (sectionId) {
+    if (target.role === "cr") {
+      await db.doc(`sections/${sectionId}`).update({ crUids: FieldValue.arrayRemove(uid), updatedAt: new Date() });
+    }
+  }
+  // Delete assignment docs
+  if (target.role === "cr" && sectionId) {
+    await db.doc(`cr_assignments/${sectionId}__${uid}`).delete().catch(() => {});
+  }
+
+  // Delete username + profile + auth user
+  if (target.username) await db.doc(`usernames/${String(target.username).toLowerCase()}`).delete().catch(() => {});
+  await db.doc(`users/${uid}`).delete();
+  await adminAuth().deleteUser(uid).catch(() => {});
+
+  await logActivity({
+    actorUid: caller.uid,
+    actorName: caller.name,
+    role: caller.role,
+    action: `deleted ${target.role.toUpperCase()} account`,
+    target: target.name,
+    collegeId: target.collegeId,
+    branchId: target.branchId,
+  });
+
+  return { ok: true, uid };
+}

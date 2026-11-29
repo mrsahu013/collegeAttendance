@@ -15,7 +15,10 @@ import { AttendanceBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -88,6 +91,28 @@ export default function TgPage() {
           : tab === "attendance"
             ? "Attendance"
             : "Overview";
+
+  const updateCrStatus = async (uid: string, status: "active" | "inactive") => {
+    try {
+      await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, status }) });
+      toast.success(status === "inactive" ? "CR deactivated" : "CR activated");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update CR."); }
+  };
+  const resetCrPassword = async (uid: string) => {
+    const password = prompt("New password for this CR (min 6 chars):");
+    if (!password) return;
+    try {
+      await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, password }) });
+      toast.success("CR password reset");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
+  };
+  const deleteCr = async (uid: string) => {
+    if (!confirm("Delete this CR account? This cannot be undone.")) return;
+    try {
+      await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) });
+      toast.success("CR deleted");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete CR."); }
+  };
 
   return (
     <div className="space-y-6">
@@ -184,6 +209,13 @@ export default function TgPage() {
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{cr.username}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">{cr.sectionName ?? cr.branchName ?? "Assigned section"}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" onClick={() => updateCrStatus(cr.uid, cr.status === "inactive" ? "active" : "inactive")}>
+                        {cr.status === "inactive" ? "Activate" : "Deactivate"}
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => resetCrPassword(cr.uid)}>Reset password</Button>
+                      <Button variant="outline" size="sm" onClick={() => deleteCr(cr.uid)}>Delete</Button>
+                    </div>
                   </div>
                 ))}
               </div>
