@@ -287,6 +287,39 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   };
 }
 
+// CRs in sections assigned to a TG (for cascade actions when TG removed/deactivated).
+async function crsInSectionsOfTg(uid: string): Promise<string[]> {
+  const db = adminDb();
+  const sectionsSnap = await db.collection("sections").where("tgUids", "array-contains", uid).get();
+  const crUids = new Set<string>();
+  sectionsSnap.docs.forEach((doc) => {
+    (doc.data().crUids ?? []).forEach((crUid: string) => crUids.add(crUid));
+  });
+  return [...crUids];
+}
+
+async function setAccountStatus(uid: string, status: "active" | "inactive") {
+  const db = adminDb();
+  await adminAuth().updateUser(uid, { disabled: status === "inactive" }).catch(() => {});
+  await db.doc(`users/${uid}`).update({ status, updatedAt: new Date() }).catch(() => {});
+}
+
+async function deleteCrUser(crUid: string) {
+  const db = adminDb();
+  const snap = await db.doc(`users/${crUid}`).get();
+  if (!snap.exists) return;
+  const cr = snap.data() ?? {};
+  const sectionId = String(cr.sectionId ?? "");
+  const username = String(cr.username ?? "").toLowerCase();
+  if (sectionId) {
+    await db.doc(`sections/${sectionId}`).update({ crUids: FieldValue.arrayRemove(crUid), updatedAt: new Date() }).catch(() => {});
+    await db.doc(`cr_assignments/${sectionId}__${crUid}`).delete().catch(() => {});
+  }
+  if (username) await db.doc(`usernames/${username}`).delete().catch(() => {});
+  await db.doc(`users/${crUid}`).delete().catch(() => {});
+  await adminAuth().deleteUser(crUid).catch(() => {});
+}
+
 export async function updateAccountStatus(
   caller: UserProfile,
   body: Record<string, unknown>,
@@ -318,6 +351,14 @@ export async function updateAccountStatus(
     status,
     updatedAt: new Date(),
   });
+
+    // Cascade: TG removed/deactivated/reactivated -> its CRs in assigned sections follow.
+  if (target.role === "tg") {
+    const crUids = await crsInSectionsOfTg(uid);
+    for (const crUid of crUids) {
+      await setAccountStatus(crUid, status);
+    }
+  }
 
   await logActivity({
     actorUid: caller.uid,
@@ -501,10 +542,31 @@ export async function deleteAccount(caller: UserProfile, body: Record<string, un
     await db.doc(`cr_assignments/${sectionId}__${uid}`).delete().catch(() => {});
   }
 
+  // Cascade: TG removed -> its CRs in assigned sections are deleted too.
+  let crUidsToDelete: string[] = [];
+  if (target.role === "tg") {
+    crUidsToDelete = await crsInSectionsOfTg(uid);
+  }
+
   // Delete username + profile + auth user
   if (target.username) await db.doc(`usernames/${String(target.username).toLowerCase()}`).delete().catch(() => {});
   await db.doc(`users/${uid}`).delete();
   await adminAuth().deleteUser(uid).catch(() => {});
+
+  // Remove TG from sections' tgUids
+  if (target.role === "tg") {
+    const sectionsSnap = await db.collection("sections").where("tgUids", "array-contains", uid).get();
+    for (const secDoc of sectionsSnap.docs) {
+      await secDoc.ref.update({ tgUids: FieldValue.arrayRemove(uid), updatedAt: new Date() }).catch(() => {});
+    }
+    // delete `tg_assignments` for this TG
+    const tgAssign = await db.collection("tg_assignments").where("tgUid", "==", uid).get();
+    for (const a of tgAssign.docs) await a.ref.delete().catch(() => {});
+    // delete its CRs
+    for (const crUid of crUidsToDelete) {
+      await deleteCrUser(crUid);
+    }
+  }
 
   await logActivity({
     actorUid: caller.uid,
