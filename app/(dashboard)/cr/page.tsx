@@ -30,13 +30,6 @@ const statusLabel: Record<AttendanceStatus, string> = {
   unmarked: "Unmarked",
 };
 
-const statusClass: Record<AttendanceStatus, string> = {
-  present: "bg-emerald-500/10 text-emerald-600",
-  absent: "bg-rose-500/10 text-rose-600",
-  late: "bg-amber-500/10 text-amber-600",
-  unmarked: "bg-muted text-muted-foreground",
-};
-
 const DEFAULT_ATTENDANCE: AttendanceStatus = "unmarked";
 
 export default function CrPage() {
@@ -292,14 +285,15 @@ export default function CrPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {students.map((student) => (
-                    <TableRow key={student.id}>
-                      <TableCell className="font-medium">{student.rollNumber}</TableCell>
-                      <TableCell>{student.name}</TableCell>
+                  {rows.map((row) => (
+                    <TableRow key={row.student.id}>
+                      <TableCell className="font-medium">{row.student.rollNumber}</TableCell>
+                      <TableCell>{row.student.name}</TableCell>
                       <TableCell>
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass[statusFor(student.id)]}`}>
-                          {statusLabel[statusFor(student.id)]}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <AttendanceBadge value={row.percent} showLabel />
+                          <span className="text-[11px] text-muted-foreground">{row.present + row.late}/{row.marked} marked</span>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
