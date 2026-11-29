@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { collection, doc, query, where } from "firebase/firestore";
-import { ArrowLeft, CalendarCheck, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CheckCircle2, Download, XCircle } from "lucide-react";
+import * as XLSX from "xlsx";
 
 import { AttendanceBadge } from "@/components/dashboard/badges";
 import { Button } from "@/components/ui/button";
@@ -70,11 +71,46 @@ export default function TgAttendanceDetailPage() {
     );
   }
 
+  const downloadExcel = () => {
+    const rows = students.map((student) => {
+      const status = statusOf(student.id);
+      return {
+        "Roll number": student.rollNumber,
+        Name: student.name,
+        Date: date || "—",
+        Section: sectionName,
+        Status: status === "unmarked" ? "unmarked" : status,
+        Present: status === "present" || status === "late" ? 1 : 0,
+        Absent: status === "absent" ? 1 : 0,
+        Late: status === "late" ? 1 : 0,
+      };
+    });
+    const totalMarked = present.length + absent.length;
+    const summary = [
+      { Metric: "Section", Value: sectionName },
+      { Metric: "Date", Value: date || "—" },
+      { Metric: "Present", Value: present.length },
+      { Metric: "Absent", Value: absent.length },
+      { Metric: "Total students", Value: students.length },
+      { Metric: "Present %", Value: students.length ? Math.round((present.length / students.length) * 100) : 0 },
+      { Metric: "Marked %", Value: students.length ? Math.round((totalMarked / students.length) * 100) : 0 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Students");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), "Summary");
+    XLSX.writeFile(wb, `attendance_${sectionName.replace(/[^\w-]+/g, "_")}_${date || "session"}.xlsx`);
+  };
+
   return (
     <div className="space-y-6">
-      <Button variant="outline" size="sm" onClick={() => router.push("/tg?tab=attendance")}>
-        <ArrowLeft className="size-4" /> Back to attendance
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => router.push("/tg?tab=attendance")}>
+          <ArrowLeft className="size-4" /> Back to attendance
+        </Button>
+        <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!students.length}>
+          <Download className="size-4" /> Download Excel
+        </Button>
+      </div>
 
       <Card>
         <CardHeader className="flex-row items-center justify-between">
