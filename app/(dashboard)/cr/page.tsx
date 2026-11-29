@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { CalendarCheck, History, Users } from "lucide-react";
 import { toast } from "sonner";
 
+import { AttendanceExport } from "@/components/cr/attendance-export";
+
 import { AttendanceBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -57,6 +59,15 @@ export default function CrPage() {
   };
 
   const markedStudents = students.filter((student) => statusFor(student.id) !== "unmarked");
+
+  const presentStudents = students.filter((student) => statusFor(student.id) === "present");
+  const absentStudents = students.filter((student) => statusFor(student.id) === "absent");
+  const attendanceExportData = {
+    title: `${section?.name ?? "Section"} · ${date}`,
+    subtitle: `${presentStudents.length} present · ${absentStudents.length} absent · ${students.length} total`,
+    present: presentStudents.map((s) => `${s.name} (Roll ${s.rollNumber})`),
+    absent: absentStudents.map((s) => `${s.name} (Roll ${s.rollNumber})`),
+  };
 
   const sessionAttendance = React.useMemo(() => {
     const docs = range.length ? range : attendance ? [attendance] : [];
@@ -197,7 +208,7 @@ export default function CrPage() {
                             <p className="text-[11px] text-muted-foreground">Roll {student.rollNumber}</p>
                           </div>
                           <div className="flex items-center gap-2">
-                            {(["present", "absent", "late"] as AttendanceStatus[]).map((option) => (
+                            {(["present", "absent"] as AttendanceStatus[]).map((option) => (
                               <button
                                 key={option}
                                 type="button"
@@ -230,6 +241,15 @@ export default function CrPage() {
           ) : (
             <EmptyState icon={CalendarCheck} title="No section assigned" description="Your account is not attached to a section yet." />
           )}
+          {section ? (
+            <div className="rounded-xl border bg-card p-4">
+              <div className="mb-3">
+                <p className="text-sm font-semibold">Share attendance</p>
+                <p className="text-xs text-muted-foreground">Download JPG, copy, or send present + absent list to WhatsApp.</p>
+              </div>
+              <AttendanceExport data={attendanceExportData} />
+            </div>
+          ) : null}
         </>
       ) : null}
 
