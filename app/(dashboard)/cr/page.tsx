@@ -6,6 +6,7 @@ import { CalendarCheck, History, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { AttendanceExport } from "@/components/cr/attendance-export";
+import { last3Digits } from "@/lib/cr/attendance-image";
 
 import { AttendanceBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
@@ -43,7 +44,7 @@ export default function CrPage() {
   const tab = searchParams.get("tab") ?? "attendance";
   const { user } = useAuth();
   const [date, setDate] = React.useState(todayISO);
-  const { section, students, attendance, history, range, loading, error } = useCrData(user, date);
+  const { section, students, attendance, history, range, users, classes, loading, error } = useCrData(user, date);
 
   const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
   const [saving, setSaving] = React.useState(false);
@@ -62,11 +63,22 @@ export default function CrPage() {
 
   const presentStudents = students.filter((student) => statusFor(student.id) === "present");
   const absentStudents = students.filter((student) => statusFor(student.id) === "absent");
+  const className = section ? (classes.find((c) => c.id === section.classId)?.name ?? "Class") : "Class";
+  const classWithSection = `${className} · ${section?.name ?? "Section"}`;
+  const tgName =
+    (section?.tgUids ?? [])
+      .map((uid) => users.find((u) => u.uid === uid)?.name)
+      .filter(Boolean)
+      .join(", ") || "—";
   const attendanceExportData = {
-    title: `${section?.name ?? "Section"} · ${date}`,
-    subtitle: `${presentStudents.length} present · ${absentStudents.length} absent · ${students.length} total`,
-    present: presentStudents.map((s) => `${s.name} (Roll ${s.rollNumber})`),
-    absent: absentStudents.map((s) => `${s.name} (Roll ${s.rollNumber})`),
+    classWithSection,
+    date,
+    presentCount: presentStudents.length,
+    absentCount: absentStudents.length,
+    total: students.length,
+    tgName,
+    present: presentStudents.map((s) => `${s.name} · …${last3Digits(s.rollNumber)}`),
+    absent: absentStudents.map((s) => `${s.name} · …${last3Digits(s.rollNumber)}`),
   };
 
   const sessionAttendance = React.useMemo(() => {

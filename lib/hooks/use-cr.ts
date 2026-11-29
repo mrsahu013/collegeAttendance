@@ -15,9 +15,11 @@ import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
 import {
   mapAttendance,
+  mapClass,
   mapHistory,
   mapSection,
   mapStudent,
+  mapUser,
 } from "./mappers";
 
 export function useCrData(user: SessionUser | null, date: string) {
@@ -87,12 +89,24 @@ export function useCrData(user: SessionUser | null, date: string) {
     snap.docs.map((d) => mapAttendance(d.id, d.data())),
   );
 
+  const usersLive = useLiveQuery(
+    useMemo(() => query(collection(db, "users")), []),
+    (snap) => snap.docs.map((d) => mapUser(d.id, d.data())),
+  );
+
+  const classesLive = useLiveQuery(
+    useMemo(() => query(collection(db, "classes")), []),
+    (snap) => snap.docs.map((d) => mapClass(d.id, d.data())),
+  );
+
   return {
     section: sectionLive.data,
     students: studentsLive.data ?? [],
     attendance: attendanceLive.data,
     history: historyLive.data ?? [],
     range: rangeLive.data ?? [],
+    users: usersLive.data ?? [],
+    classes: classesLive.data ?? [],
     loading:
       sectionLive.loading ||
       studentsLive.loading ||

@@ -15,7 +15,7 @@ import {
 export function AttendanceExport({ data }: { data: AttendanceImageData }) {
   const [busy, setBusy] = React.useState<null | "download" | "copy" | "whatsapp">(null);
 
-  const filename = `attendance_${data.title.replace(/[^\w-]+/g, "_")}.jpg`;
+  const filename = `attendance_${data.classWithSection.replace(/[^\w-]+/g, "_")}_${data.date}.jpg`;
 
   const makeBlob = async () => buildAttendanceImageJpeg(data);
 
@@ -82,7 +82,7 @@ export function AttendanceExport({ data }: { data: AttendanceImageData }) {
       // Web Share API → can send the JPG image directly to WhatsApp
       if (navigator.canShare?.({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], title: data.title, text });
+          await navigator.share({ files: [file], title: data.classWithSection, text });
           toast.success("Share opened");
           return;
         } catch (err) {
