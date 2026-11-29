@@ -29,6 +29,12 @@ export default function ProfilePage() {
     { label: "Roll number", value: user.rollNumber ?? "—" },
   ];
 
+  // TG (Teacher Guardian): hide class/section + roll number
+  const visibleDetails =
+    user.role === "tg"
+      ? details.filter((d) => d.label !== "Class / section" && d.label !== "Roll number")
+      : details;
+
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Account" title="Your profile" description="Your live identity in the attendance platform." />
@@ -42,7 +48,7 @@ export default function ProfilePage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            {details.map((detail) => (
+            {visibleDetails.map((detail) => (
               <div key={detail.label} className="rounded-lg border p-3">
                 <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{detail.label}</p>
                 <p className="mt-1 text-sm font-medium">{detail.value}</p>
