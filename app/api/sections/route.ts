@@ -20,15 +20,38 @@ export async function POST(request: Request) {
     requireRole(caller.profile, ["admin", "hod"]);
     const body = (await request.json()) as Record<string, unknown>;
 
-    const classId = assertText(body.classId, "Class");
-    const classDoc = await getClass(classId);
-    if (caller.profile.role === "hod" && classDoc.branchId !== caller.profile.branchId) {
-      throw new ApiError("That class is outside your department.", 403);
+    const name = assertText(body.name, "Section name", 30);
+    const db = adminDb();
+
+    let classId = String(body.classId ?? "").trim();
+    let classDoc;
+    if (classId) {
+      classDoc = await getClass(classId);
+      if (caller.profile.role === "hod" && classDoc.branchId !== caller.profile.branchId) {
+        throw new ApiError("That class is outside your department.", 403);
+      }
+    } else {
+      // No class creation needed: auto-create a class on HOD's branch for this section.
+      const branchId = caller.profile.role === "hod" ? (caller.profile.branchId ?? "") : String(body.branchId ?? caller.profile.branchId ?? "");
+      if (!branchId) throw new ApiError("Your account has no branch.");
+      const branchSnap = await db.doc(`branches/${branchId}`).get();
+      if (!branchSnap.exists) throw new ApiError("Branch not found.", 404);
+      const branch = branchSnap.data() ?? {};
+      if (caller.profile.role === "hod" && branchId !== caller.profile.branchId) throw new ApiError("That branch is outside your department.", 403);
+      const newClass = await db.collection("classes").add({
+        collegeId: String(branch.collegeId ?? ""),
+        branchId,
+        name,
+        year: name,
+        semester: 1,
+        status: "active",
+        createdAt: new Date(),
+        createdBy: caller.uid,
+      });
+      classId = newClass.id;
+      classDoc = { id: newClass.id, collegeId: String(branch.collegeId ?? ""), branchId, name, semester: 1 };
     }
 
-    const name = assertText(body.name, "Section name", 30);
-
-    const db = adminDb();
     const ref = await db.collection("sections").add({
       collegeId: classDoc.collegeId,
       branchId: classDoc.branchId,

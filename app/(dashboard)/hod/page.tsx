@@ -55,8 +55,7 @@ export default function HodPage() {
     error,
   } = useHodData(user);
 
-  const [classOpen, setClassOpen] = React.useState(false);
-  const [sectionOpen, setSectionOpen] = React.useState(false);
+    const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
@@ -180,9 +179,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                 <Button variant="outline" onClick={() => setSectionOpen(true)}>
                   <Plus className="size-4" /> Add section
                 </Button>
-                <Button onClick={() => setClassOpen(true)}>
-                  <Plus className="size-4" /> Add class
-                </Button>
+                
               </>
             ) : null}
             {tab === "students" ? (
@@ -297,13 +294,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
             <EmptyState
               icon={GraduationCap}
               title="No classes yet"
-              description="Create a class and section for your branch."
-              action={
-                <Button onClick={() => setClassOpen(true)}>
-                  <Plus className="size-4" />
-                  Add class
-                </Button>
-              }
+              description="Create a section for your branch."
             />
           ) : null}
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -437,12 +428,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
         </Card>
       ) : null}
 
-      <CreateClassDialog
-        open={classOpen}
-        onOpenChange={setClassOpen}
-        branchId={user?.branchId ?? ""}
-        branchName={branch?.name ?? "your department"}
-      />
+      
       <CreateSectionDialog
         open={sectionOpen}
         onOpenChange={setSectionOpen}
@@ -503,72 +489,6 @@ function deleteClass(classId: string) {
   apiFetch(`/api/classes`, { method: "DELETE", body: JSON.stringify({ classId }) })
     .then(() => toast.success("Class deleted"))
     .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete class"));
-}
-
-function CreateClassDialog({
-  open,
-  onOpenChange,
-  branchId,
-  branchName,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  branchId: string;
-  branchName: string;
-}) {
-  const [form, setForm] = React.useState({ name: "", semester: 1 });
-  const [submitting, setSubmitting] = React.useState(false);
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
-    try {
-      await apiFetch<{ classId: string }>("/api/classes", {
-        method: "POST",
-        body: JSON.stringify({ ...form, branchId }),
-      });
-      toast.success("Class created");
-      setForm({ name: "", semester: 1 });
-      onOpenChange(false);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create class.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add class</DialogTitle>
-          <DialogDescription>
-            Class is created under your department ({branchName}) automatically. Only the class name and semester are needed.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="class-name">Class name</Label>
-            <Input id="class-name" required placeholder="e.g. CSE" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="class-semester">Semester (1–8)</Label>
-            <Input id="class-semester" type="number" min={1} max={8} required value={String(form.semester)} onChange={(event) => setForm({ ...form, semester: Number(event.target.value) || 1 })} />
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            No section is created automatically. Add sections from the section list after creating the class.
-          </p>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !branchId || !form.name}>
-              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Create class
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 function CreateSectionDialog({
