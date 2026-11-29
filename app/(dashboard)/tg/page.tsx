@@ -80,7 +80,7 @@ export default function TgPage() {
         "Updated by": doc.updatedByName,
       };
     });
-    // Sheet 2: Per-student
+    // Sheet 2: Per-student totals
     const studentRowsData = studentRows(students, attendance).map((r) => ({
       "Roll number": r.student.rollNumber,
       Name: r.student.name,
@@ -91,9 +91,32 @@ export default function TgPage() {
       "Percent (%)": r.percent,
     }));
 
+    // Sheet 3: STUDENT DATE-WISE — one row per student per date (present/absent + percentage)
+    const perStudentPercent = new Map(studentRows(students, attendance).map((r) => [r.student.id, r.percent]));
+    const sectionNameOf = (id: string) => sections.find((sec) => sec.id === id)?.name ?? id;
+    const studentDateWise: Array<Record<string, string | number>> = [];
+    const sortedAttendance = [...attendance].sort((a, b) => a.date.localeCompare(b.date));
+    for (const student of students) {
+      for (const doc of sortedAttendance.filter((d) => d.sectionId === student.sectionId)) {
+        const status = doc.records[student.id] ?? "unmarked";
+        if (status !== "present" && status !== "absent" && status !== "late") continue; // only saved marks
+        studentDateWise.push({
+          "Roll number": student.rollNumber,
+          Name: student.name,
+          Date: doc.date,
+          Section: sectionNameOf(student.sectionId),
+          Status: status === "late" ? "late" : status,
+          Present: status === "present" || status === "late" ? 1 : 0,
+          Absent: status === "absent" ? 1 : 0,
+          "Percent (%)": perStudentPercent.get(student.id) ?? 0,
+        });
+      }
+    }
+
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(attendanceRows), "Attendance");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(studentRowsData), "Per-student");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(studentDateWise), "Student date-wise");
     XLSX.writeFile(wb, `tg-attendance-report-${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
@@ -168,10 +191,12 @@ const deleteCr = async (uid: string) => {
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={downloadExcel}>
-              <Download className="size-4" />
-              Download Excel
-            </Button>
+            {tab === "attendance" ? (
+              <Button variant="outline" size="sm" onClick={downloadExcel}>
+                <Download className="size-4" />
+                Download Excel
+              </Button>
+            ) : null}
             {tab === "students" ? (
               <Button onClick={() => setStudentOpen(true)}>
                 <Plus className="size-4" />
