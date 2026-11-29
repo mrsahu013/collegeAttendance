@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
   GraduationCap,
@@ -33,6 +33,7 @@ import { StatusBadge } from "@/components/dashboard/badges";
 export default function TgPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
+  const router = useRouter();
   const { user } = useAuth();
   const { sections, students, users, attendance, loading, error } = useTgData(user);
 
@@ -314,7 +315,7 @@ const deleteCr = async (uid: string) => {
                 </TableHeader>
                 <TableBody>
                   {attendance.slice(0, 20).map((doc) => (
-                    <TableRow key={doc.id}>
+                    <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/tg/attendance/${encodeURIComponent(doc.id)}`)}>
                       <TableCell>{doc.date}</TableCell>
                       <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}</TableCell>
                       <TableCell>{doc.summary.present}</TableCell>
