@@ -65,6 +65,8 @@ export default function TgPage() {
     return buckets;
   }, [attendance]);
 
+  const perStudentRows = studentRows(students, attendance);
+
   const downloadExcel = () => {
     // Sheet 1: Attendance sessions
     const attendanceRows = attendance.map((doc) => {
@@ -81,18 +83,17 @@ export default function TgPage() {
       };
     });
     // Sheet 2: Per-student totals
-    const studentRowsData = studentRows(students, attendance).map((r) => ({
+    const studentRowsData = perStudentRows.map((r) => ({
       "Roll number": r.student.rollNumber,
       Name: r.student.name,
-      Present: r.present,
-      Late: r.late,
+      Present: r.present + r.late,
       Absent: r.absent,
-      Marked: r.marked,
-      "Percent (%)": r.percent,
+      "Total marked days": r.marked,
+      "Present percentage (%)": r.percent,
     }));
 
     // Sheet 3: STUDENT DATE-WISE — one row per student per date (present/absent + percentage)
-    const perStudentPercent = new Map(studentRows(students, attendance).map((r) => [r.student.id, r.percent]));
+    const perStudentPercent = new Map(perStudentRows.map((r) => [r.student.id, r.percent]));
     const sectionNameOf = (id: string) => sections.find((sec) => sec.id === id)?.name ?? id;
     const studentDateWise: Array<Record<string, string | number>> = [];
     const sortedAttendance = [...attendance].sort((a, b) => a.date.localeCompare(b.date));
@@ -317,17 +318,32 @@ const deleteCr = async (uid: string) => {
                     <TableHead>Roll number</TableHead>
                     <TableHead>Name</TableHead>
                     <TableHead>Section</TableHead>
+                    <TableHead>Present %</TableHead>
+                    <TableHead>Present</TableHead>
+                    <TableHead>Absent</TableHead>
+                    <TableHead>Total marked days</TableHead>
+                    <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {students.map((student) => (
+                  {students.map((student) => {
+                    return (
                     <TableRow key={student.id}>
                       <TableCell className="font-medium">{student.rollNumber}</TableCell>
                       <TableCell>{student.name}</TableCell>
                       <TableCell>{sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId}</TableCell>
+                      {(() => { const stat = perStudentRows.find((r) => r.student.id === student.id); return (
+                        <>
+                          <TableCell><AttendanceBadge value={stat?.percent ?? 0} showLabel /></TableCell>
+                          <TableCell>{(stat?.present ?? 0) + (stat?.late ?? 0)}</TableCell>
+                          <TableCell>{stat?.absent ?? 0}</TableCell>
+                          <TableCell>{stat?.marked ?? 0}</TableCell>
+                        </>
+                      ); })()}
                       <TableCell><Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name)}>Edit</Button></TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
