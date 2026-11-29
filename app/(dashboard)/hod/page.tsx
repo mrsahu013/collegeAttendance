@@ -415,7 +415,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                     <TableRow key={student.id}>
                       <TableCell className="font-medium">{student.rollNumber}</TableCell>
                       <TableCell>{student.name}</TableCell>
-                      <TableCell>{sections.find((entry) => entry.id === student.sectionId)?.name ?? student.sectionId}</TableCell>
+                      <TableCell>{(() => { const sec = sections.find((entry) => entry.id === student.sectionId); const cls = classes.find((c) => c.id === (sec?.classId ?? student.classId)); return `${cls?.name ?? "Class"} · ${sec?.name ?? student.sectionId} · Sem ${cls?.semester ?? "?"}`; })()}</TableCell>
                       <TableCell><StatusBadge status={student.status} /></TableCell>
                       <TableCell className="flex gap-2">
                         <Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name, student.rollNumber)}>Edit</Button>
@@ -607,7 +607,7 @@ function CreateStudentDialog({
   sections: Section[];
   classes: ClassRoom[];
 }) {
-  const [form, setForm] = React.useState<{ sectionId: string; name: string; rollNumber: string; semester: number }>({ sectionId: "", name: "", rollNumber: "", semester: 1 });
+  const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
   const [submitting, setSubmitting] = React.useState(false);
 
   const sectionId = form.sectionId || sections[0]?.id || "";
@@ -628,11 +628,10 @@ function CreateStudentDialog({
           sectionId,
           name: form.name,
           rollNumber: form.rollNumber,
-          semester: form.semester,
         }),
       });
       toast.success(`Student created with username ${result.username}`);
-      setForm({ sectionId: "", name: "", rollNumber: "", semester: 1 });
+      setForm({ sectionId: "", name: "", rollNumber: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create student.");
@@ -668,10 +667,6 @@ function CreateStudentDialog({
             <div className="space-y-2">
               <Label htmlFor="student-roll">Roll number</Label>
               <Input id="student-roll" required value={form.rollNumber} onChange={(event) => setForm({ ...form, rollNumber: event.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="student-sem">Semester (1–8)</Label>
-              <Input id="student-sem" type="number" min={1} max={8} value={String(form.semester)} onChange={(event) => setForm({ ...form, semester: Number(event.target.value) || 1 })} />
             </div>
           </div>
           <DialogFooter>
