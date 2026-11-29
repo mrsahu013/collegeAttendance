@@ -11,7 +11,7 @@ export function AttendanceBadge({
   showLabel?: boolean;
 }) {
   const variant = value >= 85 ? "success" : value >= 75 ? "warning" : "destructive";
-  const label = value >= 85 ? "Healthy" : value >= 75 ? "Watch" : "Shortage";
+  const label = value >= 85 ? "excellent" : value >= 75 ? "good" : "bed";
 
   return (
     <Badge variant={variant} className={cn("tabular-nums", className)}>
