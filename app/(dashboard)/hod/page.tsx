@@ -77,7 +77,15 @@ export default function HodPage() {
     [users, user?.branchId],
   );
 
-  const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
+  const assignTg = async (sectionId: string, uid: string) => {
+    try { await apiFetch("/api/assignments", { method: "POST", body: JSON.stringify({ type: "tg", sectionId, uid, action: "assign" }) }); toast.success("Section assigned"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not assign section."); }
+  };
+  const unassignTg = async (sectionId: string, uid: string) => {
+    try { await apiFetch("/api/assignments", { method: "POST", body: JSON.stringify({ type: "tg", sectionId, uid, action: "unassign" }) }); toast.success("Section unassigned"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not unassign section."); }
+  };
+const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
     try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, status }) }); toast.success(status === "inactive" ? "Teacher deactivated" : "Teacher activated"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not update teacher."); }
   };
@@ -254,6 +262,31 @@ export default function HodPage() {
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.username}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.branchName}</p>
+                    <div className="mt-2 rounded-lg border border-dashed p-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Assigned sections</p>
+                      {sections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).length === 0 ? (
+                        <p className="mt-1 text-[11px] text-muted-foreground">No sections assigned.</p>
+                      ) : (
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {sections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
+                            <span key={sec.id} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]">
+                              {sec.name}
+                              <button type="button" title="Unassign" onClick={() => unassignTg(sec.id, teacher.uid)} className="text-rose-600 hover:text-rose-700">×</button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="mt-2">
+                        <Select onValueChange={(sectionId) => assignTg(sectionId, teacher.uid)}>
+                          <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Add section…" /></SelectTrigger>
+                          <SelectContent>
+                            {sections.filter((sec) => !(sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
+                              <SelectItem key={sec.id} value={sec.id}>{sec.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => updateTgStatus(teacher.uid, teacher.status === "inactive" ? "active" : "inactive")}>
                         {teacher.status === "inactive" ? "Activate" : "Deactivate"}
