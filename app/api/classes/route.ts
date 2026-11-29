@@ -104,3 +104,44 @@ export async function DELETE(request: Request) {
     return handleApiError(error);
   }
 }
+
+export async function PATCH(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    requireRole(caller.profile, ["admin", "hod"]);
+    const body = (await request.json()) as Record<string, unknown>;
+
+    const classId = assertText(body.classId, "Class ID", 200);
+    const db = adminDb();
+    const classRef = db.collection("classes").doc(classId);
+    const classDoc = await classRef.get();
+    if (!classDoc.exists) throw new ApiError("Class not found.", 404);
+
+    const cls = classDoc.data() as { name?: string; branchId?: string; collegeId?: string; semester?: number; };
+    if (caller.profile.role === "hod" && cls.branchId !== caller.profile.branchId) {
+      throw new ApiError("That class is outside your department.", 403);
+    }
+
+    const name = assertText(body.name, "Class name", 80);
+    const semester = Number(body.semester);
+    if (!Number.isInteger(semester) || semester < 1 || semester > 8) {
+      throw new ApiError("Semester must be between 1 and 8.");
+    }
+
+    await classRef.update({ name, semester, year: name, updatedAt: new Date() });
+
+    await logActivity({
+      actorUid: caller.uid,
+      actorName: caller.profile.name,
+      role: caller.profile.role,
+      action: "updated class",
+      target: name,
+      collegeId: String(cls.collegeId ?? ""),
+      branchId: String(cls.branchId ?? ""),
+    });
+
+    return NextResponse.json({ ok: true, classId });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

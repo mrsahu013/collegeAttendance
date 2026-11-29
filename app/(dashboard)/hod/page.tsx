@@ -315,9 +315,12 @@ export default function HodPage() {
                 <Card key={classDoc.id} className="p-3">
                   <CardTitle className="text-sm">{classLabel(classDoc)}</CardTitle>
                   <CardDescription>{sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
-                  <Button variant="outline" size="sm" className="mt-2" onClick={() => deleteClass(classDoc.id)}>
-                    Delete class
-                  </Button>
+                  <div className="mt-2 flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => editClass(classDoc.id, classDoc.name, classDoc.semester)}>Edit class</Button>
+                    <Button variant="outline" size="sm" onClick={() => deleteClass(classDoc.id)}>
+                      Delete class
+                    </Button>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -450,6 +453,14 @@ function deleteSection(sectionId: string) {
     .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete section"));
 }
 
+const editClass = async (classId: string, currentName: string, currentSemester: number) => {
+    const name = prompt("Class name:", currentName);
+    if (name === null || !name.trim()) return;
+    const semester = prompt("Semester (1–8):", String(currentSemester));
+    if (semester === null) return;
+    try { await apiFetch("/api/classes", { method: "PATCH", body: JSON.stringify({ classId, name, semester: Number(semester) || 1 }) }); toast.success("Class updated"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update class."); }
+  };
 function deleteClass(classId: string) {
   if (!confirm("Delete this class?")) return;
   apiFetch(`/api/classes`, { method: "DELETE", body: JSON.stringify({ classId }) })
