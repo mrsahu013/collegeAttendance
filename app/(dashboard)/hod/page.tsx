@@ -310,7 +310,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
             {sections.map((section) => (
               <Card key={section.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/sections/${section.id}`)}>
                 <CardHeader>
-                  <CardTitle>{section.name}</CardTitle>
+                  <CardTitle>{branch?.name ? `${branch.name} · ` : ""}{section.name}</CardTitle>
                   <CardDescription>
                     {classLabel(classes.find((c) => c.id === section.classId))} · Section {section.name}
                   </CardDescription>
@@ -523,13 +523,9 @@ function CreateClassDialog({
     event.preventDefault();
     setSubmitting(true);
     try {
-      const classDoc = await apiFetch<{ classId: string }>("/api/classes", {
+      await apiFetch<{ classId: string }>("/api/classes", {
         method: "POST",
         body: JSON.stringify({ ...form, branchId }),
-      });
-      await apiFetch("/api/sections", {
-        method: "POST",
-        body: JSON.stringify({ classId: classDoc.classId, name: `${form.name} A` }),
       });
       toast.success("Class created");
       setForm({ name: "", semester: 1 });
@@ -560,7 +556,7 @@ function CreateClassDialog({
             <Input id="class-semester" type="number" min={1} max={8} required value={String(form.semester)} onChange={(event) => setForm({ ...form, semester: Number(event.target.value) || 1 })} />
           </div>
           <p className="text-[11px] text-muted-foreground">
-            A default section &ldquo;{form.name || 'Class'} A&rdquo; is created automatically. Add more sections from the section list.
+            No section is created automatically. Add sections from the section list after creating the class.
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
