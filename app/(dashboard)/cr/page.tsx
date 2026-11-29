@@ -11,7 +11,7 @@ import { AttendanceExport } from "@/components/cr/attendance-export";
 import { AttendanceBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { StatCard } from "@/components/dashboard/stat-card";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -87,20 +87,6 @@ export default function CrPage() {
     present: presentStudents.map((s) => ({ name: s.name, rollNumber: s.rollNumber })),
     absent: absentStudents.map((s) => ({ name: s.name, rollNumber: s.rollNumber })),
   };
-
-  const sessionAttendance = React.useMemo(() => {
-    const docs = range.length ? range : attendance ? [attendance] : [];
-    const marked = docs.reduce(
-      (sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent,
-      0,
-    );
-    const present = docs.reduce(
-      (sum, doc) => sum + doc.summary.present + doc.summary.late,
-      0,
-    );
-    if (!marked) return 0;
-    return Math.round((present / marked) * 100);
-  }, [range, attendance]);
 
   const rows = React.useMemo(() => studentRows(students, range), [students, range]);
 
@@ -187,14 +173,7 @@ export default function CrPage() {
 
       {tab === "attendance" ? (
         <>
-          {section ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard label="Section" value={section.name} icon={Users} hint={`${section.studentCount} enrolled`} />
-              <StatCard label="Marked" value={`${markedStudents.length}/${students.length}`} icon={Users} />
-              <StatCard label="Session attendance" value={sessionAttendance ? `${sessionAttendance}%` : "—"} icon={CalendarCheck} tone={sessionAttendance >= 85 ? "success" : sessionAttendance >= 75 ? "warning" : "danger"} />
-              <StatCard label="Version" value={attendance?.version ?? 1} icon={CalendarCheck} tone="sky" hint={attendance?.updatedAt ? new Date(attendance.updatedAt as Date).toLocaleTimeString() : "—"} />
-            </div>
-          ) : (
+          {section ? null : (
             <EmptyState icon={CalendarCheck} title="No section assigned" description="Your account is not attached to a section yet." />
           )}
 
@@ -207,10 +186,13 @@ export default function CrPage() {
                     Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
                   </CardDescription>
                 </div>
-                <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-emerald-600">
-                  <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-                  Live
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full border px-3 py-1 text-xs font-semibold">Marked {markedStudents.length}/{students.length}</span>
+                  <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-emerald-600">
+                    <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                    Live
+                  </span>
+                </div>
               </CardHeader>
               <CardContent>
                 {students.length === 0 ? (
@@ -236,7 +218,9 @@ export default function CrPage() {
                       const status = statusFor(student.id);
                       const isMarked = status !== "unmarked";
                       return (
-                        <div key={student.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                        <div key={student.id} className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                          status === "absent" ? "border-rose-300 bg-rose-500/5" : status === "present" ? "border-emerald-300 bg-emerald-500/5" : ""
+                        }`}>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">{student.name}</p>
                             <p className="text-[11px] text-muted-foreground">Roll {student.rollNumber}</p>
@@ -256,7 +240,9 @@ export default function CrPage() {
                       }
                                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
                                   isMarked && status === option
-                                    ? "border-emerald-300 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    ? option === "present"
+                                      ? "border-emerald-400 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                      : "border-rose-400 bg-rose-500/15 text-rose-700 dark:text-rose-300"
                                     : "border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                                 }`}
                               >
