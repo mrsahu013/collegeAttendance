@@ -38,18 +38,19 @@ export async function POST(request: Request) {
       if (!branchSnap.exists) throw new ApiError("Branch not found.", 404);
       const branch = branchSnap.data() ?? {};
       if (caller.profile.role === "hod" && branchId !== caller.profile.branchId) throw new ApiError("That branch is outside your department.", 403);
+      const semester = Number.isInteger(Number(body.semester)) ? Number(body.semester) : 1;
       const newClass = await db.collection("classes").add({
         collegeId: String(branch.collegeId ?? ""),
         branchId,
         name,
         year: name,
-        semester: 1,
+        semester,
         status: "active",
         createdAt: new Date(),
         createdBy: caller.uid,
       });
       classId = newClass.id;
-      classDoc = { id: newClass.id, collegeId: String(branch.collegeId ?? ""), branchId, name, semester: 1 };
+      classDoc = { id: newClass.id, collegeId: String(branch.collegeId ?? ""), branchId, name, semester };
     }
 
     const ref = await db.collection("sections").add({

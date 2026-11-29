@@ -432,7 +432,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
       <CreateSectionDialog
         open={sectionOpen}
         onOpenChange={setSectionOpen}
-        classes={classes.filter((entry) => !user?.branchId || entry.branchId === user.branchId)}
+        branchId={user?.branchId ?? ""}
       />
       <CreateStudentDialog
         open={studentOpen}
@@ -494,16 +494,14 @@ function deleteClass(classId: string) {
 function CreateSectionDialog({
   open,
   onOpenChange,
-  classes,
+  branchId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  classes: ClassRoom[];
+  branchId: string;
 }) {
-  const [form, setForm] = React.useState({ classId: "", name: "" });
+  const [form, setForm] = React.useState({ name: "", semester: 1 });
   const [submitting, setSubmitting] = React.useState(false);
-
-  const classId = form.classId || classes[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -511,10 +509,10 @@ function CreateSectionDialog({
     try {
       await apiFetch("/api/sections", {
         method: "POST",
-        body: JSON.stringify({ ...form, classId }),
+        body: JSON.stringify({ name: form.name, semester: form.semester, branchId }),
       });
       toast.success("Section created");
-      setForm({ classId: "", name: "" });
+      setForm({ name: "", semester: 1 });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create section.");
@@ -528,23 +526,16 @@ function CreateSectionDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add section</DialogTitle>
-          <DialogDescription>Sections hold the shared CR attendance record.</DialogDescription>
+          <DialogDescription>Only section name + semester. A class is created automatically on your branch. Sections hold the shared CR attendance record.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Class</Label>
-            <Select value={classId} onValueChange={(value) => setForm({ ...form, classId: value })}>
-              <SelectTrigger><SelectValue placeholder="Auto-create class (optional)" /></SelectTrigger>
-              <SelectContent>
-                {classes.map((entry) => (
-                  <SelectItem key={entry.id} value={entry.id}>{classLabel(entry)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="section-name">Section name</Label>
+            <Input id="section-name" required placeholder="e.g. A" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="section-name">Section name</Label>
-            <Input id="section-name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            <Label htmlFor="section-semester">Semester (1–8)</Label>
+            <Input id="section-semester" type="number" min={1} max={8} required value={String(form.semester)} onChange={(event) => setForm({ ...form, semester: Number(event.target.value) || 1 })} />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
