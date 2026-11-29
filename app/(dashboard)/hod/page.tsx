@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
+  Download,
   GraduationCap,
   Loader2,
   Plus,
@@ -35,7 +36,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch } from "@/lib/api-client";
 import { useHodData } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
-import { lastNDates, monthLabel } from "@/lib/hooks/analytics";
+import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
+import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
 import type { ClassRoom, Section, Student } from "@/lib/types";
 import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
@@ -127,6 +129,36 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
     if (!marked) return 0;
     return Math.round(((totals.present + totals.late) / marked) * 100);
   }, [totals]);
+
+  const downloadExcel = () => {
+    const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
+    const attendanceRows = [...attendance].sort((a, b) => b.date.localeCompare(a.date)).map((doc) => {
+      const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
+      return {
+        Date: doc.date,
+        Section: sectionName(doc.sectionId),
+        Present: doc.summary.present,
+        Late: doc.summary.late,
+        Absent: doc.summary.absent,
+        Total: marked,
+        "Percent (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
+        "Updated by": doc.updatedByName,
+      };
+    });
+    const perStudent = studentRows(students, attendance).map((r) => ({
+      "Roll number": r.student.rollNumber,
+      Name: r.student.name,
+      Section: sectionName(r.student.sectionId),
+      Present: r.present + r.late,
+      Absent: r.absent,
+      "Total marked days": r.marked,
+      "Present percentage (%)": r.percent,
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(attendanceRows), "Attendance");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perStudent), "Per-student");
+    XLSX.writeFile(wb, `hod-attendance-${branch?.name ?? "branch"}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"));
+  };
 
   const trend = React.useMemo(() => {
     // DAY-WISE (not monthly): one bucket per day, last 14 days
@@ -400,9 +432,14 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
 
       {tab === "reports" ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Branch attendance</CardTitle>
-            <CardDescription>Live records from {branch?.name ?? "your branch"}.</CardDescription>
+          <CardHeader className="flex-row items-center justify-between">
+            <div>
+              <CardTitle>Branch attendance</CardTitle>
+              <CardDescription>Live records from {branch?.name ?? "your branch"}.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!attendance.length}>
+              <Download className="size-4" /> Download Excel
+            </Button>
           </CardHeader>
           <CardContent>
             {attendance.length === 0 ? (
