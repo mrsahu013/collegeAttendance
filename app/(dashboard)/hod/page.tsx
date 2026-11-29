@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
   GraduationCap,
@@ -42,6 +42,7 @@ import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/ho
 export default function HodPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
+  const router = useRouter();
   const { user } = useAuth();
   const {
     branch,
@@ -59,18 +60,6 @@ export default function HodPage() {
   const [studentOpen, setStudentOpen] = React.useState(false);
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
-
-  const sortedSections = React.useMemo(() => {
-    const sem = (classId: string) => {
-      const cls = classes.find((c) => c.id === classId);
-      return cls ? cls.semester : 99;
-    };
-    return [...sections].sort((a, b) => {
-      const sd = sem(a.classId) - sem(b.classId);
-      if (sd !== 0) return sd;
-      return a.name.localeCompare(b.name);
-    });
-  }, [sections, classes]);
 
   const branchTgs = React.useMemo(
     () => users.filter((entry) => entry.role === "tg" && entry.branchId === user?.branchId),
@@ -318,28 +307,24 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
             />
           ) : null}
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sortedSections.map((section) => {
-              const cls = classes.find((c) => c.id === section.classId);
-              const semLabel = `SEM ${cls ? cls.semester : "?"}`;
-              return (
-              <Card key={section.id}>
+            {sections.map((section) => (
+              <Card key={section.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/sections/${section.id}`)}>
                 <CardHeader>
-                  <CardTitle>{semLabel} {section.name}</CardTitle>
+                  <CardTitle>{section.name}</CardTitle>
                   <CardDescription>
-                    {classLabel(cls)} · Section {section.name}
+                    {classLabel(classes.find((c) => c.id === section.classId))} · Section {section.name}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs text-muted-foreground">
                   <p>{section.studentCount} students enrolled</p>
                   <p>{section.tgUids.length} assigned teacher guardian{section.tgUids.length === 1 ? "" : "s"}</p>
                   <p>{section.crUids.length} assigned CR{section.crUids.length === 1 ? "" : "s"}</p>
-                  <Button variant="outline" size="sm" onClick={() => deleteSection(section.id)}>
+                  <Button variant="outline" size="sm" onClick={(event) => { event.stopPropagation(); deleteSection(section.id); }}>
                     Delete section
                   </Button>
                 </CardContent>
               </Card>
-              );
-            })}
+            ))}
           </div>
           <div className="mt-4 space-y-2">
             <h3 className="text-sm font-semibold">Classes</h3>
