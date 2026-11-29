@@ -375,6 +375,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                     <TableHead>Name</TableHead>
                     <TableHead>Section</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -384,6 +385,10 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                       <TableCell>{student.name}</TableCell>
                       <TableCell>{sections.find((entry) => entry.id === student.sectionId)?.name ?? student.sectionId}</TableCell>
                       <TableCell><StatusBadge status={student.status} /></TableCell>
+                      <TableCell className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name, student.rollNumber)}>Edit</Button>
+                        <Button variant="outline" size="sm" onClick={() => deleteStudent(student.id)}>Delete</Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -471,6 +476,20 @@ function deleteSection(sectionId: string) {
     .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete section"));
 }
 
+const editStudent = async (studentId: string, currentName: string, currentRoll: string) => {
+    const name = prompt("Student name:", currentName);
+    if (name === null) return;
+    const rollNumber = prompt("Roll number:", currentRoll);
+    if (rollNumber === null) return;
+    if (!name.trim() || !rollNumber.trim()) return;
+    try { await apiFetch("/api/students", { method: "PATCH", body: JSON.stringify({ studentId, name, rollNumber }) }); toast.success("Student updated"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update student."); }
+  };
+  const deleteStudent = async (studentId: string) => {
+    if (!confirm("Delete this student? This cannot be undone.")) return;
+    try { await apiFetch("/api/students", { method: "DELETE", body: JSON.stringify({ studentId }) }); toast.success("Student deleted"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete student."); }
+  };
 const editClass = async (classId: string, currentName: string, currentSemester: number) => {
     const name = prompt("Class name:", currentName);
     if (name === null || !name.trim()) return;

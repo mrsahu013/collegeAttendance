@@ -7,7 +7,9 @@ import {
   ApiError,
   assertText,
   handleApiError,
+  isValidUsername,
   logActivity,
+  normalizeUsername,
   requireUser,
 } from "@/lib/server/auth";
 import type { UserProfile } from "@/lib/types";
@@ -48,17 +50,41 @@ export async function PATCH(request: Request) {
     const now = new Date();
     const db = adminDb();
 
-    await db.doc(`students/${studentId}`).update({ name, status, updatedAt: now });
+    // Edit name; optional roll number (== username). Keep student.id STABLE (attendance preserved).
+    const oldUsername = String(student.username ?? "").toLowerCase();
+    let rollNumber = String(student.rollNumber ?? oldUsername);
+    let username = String(student.username ?? oldUsername);
+    let newEmail: string | null = null;
+
+    if (body.rollNumber !== undefined) {
+      rollNumber = assertText(body.rollNumber, "Roll number", 30);
+      username = normalizeUsername(rollNumber);
+      if (!isValidUsername(username)) throw new ApiError("Roll number can only use letters, numbers, dots, dashes and underscores.");
+      const newLower = username.toLowerCase();
+      if (newLower !== oldUsername) {
+        const clash = await db.doc(`usernames/${newLower}`).get();
+        if (clash.exists) throw new ApiError("That roll number (username) is already taken.", 409);
+        newEmail = `${username}@sahu.invalid`;
+      }
+    }
+
+    await db.doc(`students/${studentId}`).update({ name, status, rollNumber, username, updatedAt: now });
     if (student.userId) {
-      await db.doc(`users/${student.userId}`).update({
-        name,
-        status,
-        updatedAt: now,
-      });
-      await adminAuth().updateUser(String(student.userId), {
-        displayName: name,
-        disabled: status === "inactive",
-      });
+      const userUpdate: Record<string, unknown> = { name, status, rollNumber, username, updatedAt: now };
+      if (newEmail) userUpdate.email = newEmail;
+      await db.doc(`users/${student.userId}`).update(userUpdate);
+      const authUpdate: Record<string, unknown> = { displayName: name, disabled: status === "inactive" };
+      if (newEmail) authUpdate.email = newEmail;
+      await adminAuth().updateUser(String(student.userId), authUpdate);
+      const newLower = username.toLowerCase();
+      if (newLower !== oldUsername) {
+        const unameSnap = await db.doc(`usernames/${oldUsername}`).get();
+        if (unameSnap.exists) {
+          const data = unameSnap.data() ?? {};
+          await db.doc(`usernames/${oldUsername}`).delete().catch(() => {});
+          await db.doc(`usernames/${newLower}`).set({ ...data, username, email: newEmail ?? data.email, usernameLower: newLower }, { merge: true });
+        }
+      }
     }
 
     await logActivity({
