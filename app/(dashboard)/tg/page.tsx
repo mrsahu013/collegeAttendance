@@ -106,7 +106,17 @@ export default function TgPage() {
       toast.success("CR password reset");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
   };
-  const deleteCr = async (uid: string) => {
+  const editStudent = async (studentId: string, currentName: string, currentRoll: string) => {
+    const name = prompt("Student name:", currentName);
+    if (name === null) return;
+    const rollNumber = prompt("Roll number:", currentRoll);
+    if (rollNumber === null) return;
+    try {
+      await apiFetch("/api/students", { method: "PATCH", body: JSON.stringify({ studentId, name, rollNumber }) });
+      toast.success("Student updated");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update student."); }
+  };
+const deleteCr = async (uid: string) => {
     if (!confirm("Delete this CR account? This cannot be undone.")) return;
     try {
       await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) });
@@ -254,6 +264,7 @@ export default function TgPage() {
                       <TableCell className="font-medium">{student.rollNumber}</TableCell>
                       <TableCell>{student.name}</TableCell>
                       <TableCell>{sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId}</TableCell>
+                      <TableCell><Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name, student.rollNumber)}>Edit</Button></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
