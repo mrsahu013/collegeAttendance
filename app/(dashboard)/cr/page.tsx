@@ -61,6 +61,13 @@ export default function CrPage() {
 
   const markedStudents = students.filter((student) => statusFor(student.id) !== "unmarked");
 
+  const markAll = (status: AttendanceStatus) => {
+    setLocalMarks(Object.fromEntries(students.map((student) => [student.id, status])));
+  };
+  const unmarkAll = () => {
+    setLocalMarks(Object.fromEntries(students.map((student) => [student.id, "unmarked" as AttendanceStatus])));
+  };
+
   const presentStudents = students.filter((student) => statusFor(student.id) === "present");
   const absentStudents = students.filter((student) => statusFor(student.id) === "absent");
   const className = section ? (classes.find((c) => c.id === section.classId)?.name ?? "Class") : "Class";
@@ -210,6 +217,21 @@ export default function CrPage() {
                   <EmptyState icon={Users} title="No students in section" description="Ask your HOD to create the section roster." />
                 ) : (
                   <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Bulk</span>
+                      <button type="button" disabled={saving || !students.length} onClick={() => markAll("present")}
+                        className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-emerald-500/10 disabled:opacity-50">
+                        Mark all present
+                      </button>
+                      <button type="button" disabled={saving || !students.length} onClick={() => markAll("absent")}
+                        className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-rose-500/10 disabled:opacity-50">
+                        Mark all absent
+                      </button>
+                      <button type="button" disabled={saving || !students.length} onClick={unmarkAll}
+                        className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-accent disabled:opacity-50">
+                        Unmark all
+                      </button>
+                    </div>
                     {students.map((student) => {
                       const status = statusFor(student.id);
                       const isMarked = status !== "unmarked";
