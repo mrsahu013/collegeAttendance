@@ -60,7 +60,24 @@ export default function HodPage() {
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
 
-  const branchTgs = React.useMemo(
+    const sortedSections = React.useMemo(() => {
+    const sem = (classId: string) => {
+      const cls = classes.find((c) => c.id === classId);
+      return cls ? cls.semester : 99;
+    };
+    return [...sections].sort((a, b) => {
+      const sd = sem(a.classId) - sem(b.classId);
+      if (sd !== 0) return sd;
+      return a.name.localeCompare(b.name);
+    });
+  }, [sections, classes]);
+
+  const sortedClasses = React.useMemo(
+    () => [...classes].sort((a, b) => a.semester - b.semester || a.name.localeCompare(b.name)),
+    [classes],
+  );
+
+const branchTgs = React.useMemo(
     () => users.filter((entry) => entry.role === "tg" && entry.branchId === user?.branchId),
     [users, user?.branchId],
   );
@@ -298,7 +315,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
             />
           ) : null}
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sections.map((section) => (
+            {sortedSections.map((section) => (
               <Card key={section.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/sections/${section.id}`)}>
                 <CardHeader>
                   <CardTitle>{branch?.name ? `${branch.name} · ` : ""}{section.name}</CardTitle>
@@ -320,7 +337,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
           <div className="mt-4 space-y-2">
             <h3 className="text-sm font-semibold">Classes</h3>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {classes.map((classDoc) => (
+              {sortedClasses.map((classDoc) => (
                 <Card key={classDoc.id} className="p-3">
                   <CardTitle className="text-sm">{classLabel(classDoc)}</CardTitle>
                   <CardDescription>{sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
