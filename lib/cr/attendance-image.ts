@@ -28,11 +28,11 @@ export function attendanceSummaryText(data: AttendanceImageData): string {
     `PRESENT: ${data.presentCount}  |  ABSENT: ${data.absentCount}  |  TOTAL STUDENTS: ${data.total}`,
     ``,
     `✅ PRESENT (${data.presentCount})`,
-    // TEXT version: ONLY last three digits of roll number (no name)
-    ...(data.present.length ? data.present.map((e) => `• ${last3Digits(e.rollNumber)}`) : [`• none`]),
+    // TEXT version: comma-separated last-three-digit roll numbers (no name): 123, 124, 125
+    data.present.length ? data.present.map((e) => last3Digits(e.rollNumber)).join(", ") : "none",
     ``,
     `❌ ABSENT (${data.absentCount})`,
-    ...(data.absent.length ? data.absent.map((e) => `• ${last3Digits(e.rollNumber)}`) : [`• none`]),
+    data.absent.length ? data.absent.map((e) => last3Digits(e.rollNumber)).join(", ") : "none",
   ];
   return lines.join("\n");
 }
