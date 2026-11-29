@@ -77,6 +77,23 @@ export default function HodPage() {
     [users, user?.branchId],
   );
 
+  const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
+    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, status }) }); toast.success(status === "inactive" ? "Teacher deactivated" : "Teacher activated"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update teacher."); }
+  };
+  const resetTgPassword = async (uid: string) => {
+    const password = prompt("New password for this teacher (min 6 chars):");
+    if (!password) return;
+    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, password }) }); toast.success("Password reset"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
+  };
+  const deleteTg = async (uid: string) => {
+    if (!confirm("Delete this teacher account? This cannot be undone.")) return;
+    try { await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) }); toast.success("Teacher deleted"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete teacher."); }
+  };
+
+
   const totals = React.useMemo(
     () =>
       attendance.reduce(
@@ -237,6 +254,13 @@ export default function HodPage() {
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.username}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.branchName}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" onClick={() => updateTgStatus(teacher.uid, teacher.status === "inactive" ? "active" : "inactive")}>
+                        {teacher.status === "inactive" ? "Activate" : "Deactivate"}
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => resetTgPassword(teacher.uid)}>Reset password</Button>
+                      <Button variant="outline" size="sm" onClick={() => deleteTg(teacher.uid)}>Delete</Button>
+                    </div>
                   </div>
                 ))}
               </div>
