@@ -31,7 +31,7 @@ export default function ProfilePage() {
 
   // TG (Teacher Guardian): hide class/section + roll number
   const visibleDetails =
-    user.role === "tg"
+    user.role === "tg" || user.role === "hod"
       ? details.filter((d) => d.label !== "Class / section" && d.label !== "Roll number")
       : details;
 
