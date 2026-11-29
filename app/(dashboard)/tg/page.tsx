@@ -4,6 +4,7 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
+  Download,
   GraduationCap,
   Plus,
   UserCog,
@@ -25,7 +26,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CreateCrDialog, CreateStudentDialog } from "@/components/dashboard/create-student-dialog";
 import { useTgData } from "@/lib/hooks/use-tg";
 import { percentage } from "@/lib/hooks/mappers";
-import { lastNDates, monthLabel } from "@/lib/hooks/analytics";
+import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
+import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
 import { StatusBadge } from "@/components/dashboard/badges";
 
@@ -63,7 +65,39 @@ export default function TgPage() {
     return buckets;
   }, [attendance]);
 
-  const [crOpen, setCrOpen] = React.useState(false);
+  const downloadExcel = () => {
+    // Sheet 1: Attendance sessions
+    const attendanceRows = attendance.map((doc) => {
+      const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
+      return {
+        Date: doc.date,
+        Section: sections.find((s) => s.id === doc.sectionId)?.name ?? doc.sectionId,
+        Present: doc.summary.present,
+        Late: doc.summary.late,
+        Absent: doc.summary.absent,
+        Total: marked,
+        "Percent (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
+        "Updated by": doc.updatedByName,
+      };
+    });
+    // Sheet 2: Per-student
+    const studentRowsData = studentRows(students, attendance).map((r) => ({
+      "Roll number": r.student.rollNumber,
+      Name: r.student.name,
+      Present: r.present,
+      Late: r.late,
+      Absent: r.absent,
+      Marked: r.marked,
+      "Percent (%)": r.percent,
+    }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(attendanceRows), "Attendance");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(studentRowsData), "Per-student");
+    XLSX.writeFile(wb, `tg-attendance-report-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
 
   if (loading) {
@@ -133,12 +167,18 @@ const deleteCr = async (uid: string) => {
               : undefined
         }
         actions={
-          tab === "students" ? (
-            <Button onClick={() => setStudentOpen(true)}>
-              <Plus className="size-4" />
-              Add student
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={downloadExcel}>
+              <Download className="size-4" />
+              Download Excel
             </Button>
-          ) : null
+            {tab === "students" ? (
+              <Button onClick={() => setStudentOpen(true)}>
+                <Plus className="size-4" />
+                Add student
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
