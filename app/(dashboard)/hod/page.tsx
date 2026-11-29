@@ -421,7 +421,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                 </TableHeader>
                 <TableBody>
                   {attendance.slice(0, 20).map((doc) => (
-                    <TableRow key={doc.id}>
+                    <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/attendance/${encodeURIComponent(doc.id)}`)}>
                       <TableCell>{doc.date}</TableCell>
                       <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}</TableCell>
                       <TableCell>{doc.summary.present}</TableCell>
