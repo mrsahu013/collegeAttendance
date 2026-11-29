@@ -184,6 +184,11 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   if (sectionId) profile.sectionId = sectionId;
   if (sectionName) profile.sectionName = sectionName;
   if (rollNumber) profile.rollNumber = rollNumber;
+  if (role === "student") {
+    // semester on profile too (1-8); falls back to class semester inside the transaction.
+    const sem = Number(body.semester);
+    if (Number.isInteger(sem)) profile.semester = sem;
+  }
   if (body.rollNumber && role === "cr") profile.rollNumber = String(body.rollNumber);
 
   try {
@@ -239,6 +244,11 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
 
       if (role === "student") {
         const studentId = `${sectionId}__${username}`;
+        // semester (1-8), defaults to class semester then 1
+        const classSem = Number((await transaction.get(db.doc(`classes/${classId}`))).data()?.semester ?? 1);
+        const semester = Number.isInteger(Number(body.semester))
+          ? Number(body.semester)
+          : (Number.isInteger(classSem) ? classSem : 1);
         transaction.set(db.doc(`students/${studentId}`), {
           name,
           rollNumber,
@@ -248,6 +258,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
           branchId,
           collegeId,
           userId: uid,
+          semester,
           status: "active",
           createdAt: now,
           updatedAt: now,

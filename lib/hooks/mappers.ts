@@ -96,6 +96,7 @@ export function mapStudent(id: string, data: DocumentData): Student {
     branchId: String(data.branchId ?? ""),
     collegeId: String(data.collegeId ?? ""),
     userId: String(data.userId ?? ""),
+    semester: data.semester ? Number(data.semester) : undefined,
     status: data.status === "inactive" ? "inactive" : "active",
     createdAt: toDate(data.createdAt),
   };

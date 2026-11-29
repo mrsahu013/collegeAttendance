@@ -85,6 +85,7 @@ export interface Student {
   branchId: string;
   collegeId: string;
   userId: string;
+  semester?: number;
   status: AccountStatus;
   createdAt?: unknown;
 }
