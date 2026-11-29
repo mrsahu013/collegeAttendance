@@ -1,3 +1,8 @@
+export interface AttendanceStudentEntry {
+  name: string;
+  rollNumber: string;
+}
+
 export interface AttendanceImageData {
   classWithSection: string;
   date: string;
@@ -5,8 +10,8 @@ export interface AttendanceImageData {
   absentCount: number;
   total: number;
   tgName: string;
-  present: string[];
-  absent: string[];
+  present: AttendanceStudentEntry[];
+  absent: AttendanceStudentEntry[];
 }
 
 export function last3Digits(rollNumber: string): string {
@@ -23,10 +28,11 @@ export function attendanceSummaryText(data: AttendanceImageData): string {
     `PRESENT: ${data.presentCount}  |  ABSENT: ${data.absentCount}  |  TOTAL STUDENTS: ${data.total}`,
     ``,
     `✅ PRESENT (${data.presentCount})`,
-    ...(data.present.length ? data.present.map((n) => `• ${n}`) : [`• none`]),
+    // TEXT version: ONLY last three digits of roll number (no name)
+    ...(data.present.length ? data.present.map((e) => `• ${last3Digits(e.rollNumber)}`) : [`• none`]),
     ``,
     `❌ ABSENT (${data.absentCount})`,
-    ...(data.absent.length ? data.absent.map((n) => `• ${n}`) : [`• none`]),
+    ...(data.absent.length ? data.absent.map((e) => `• ${last3Digits(e.rollNumber)}`) : [`• none`]),
   ];
   return lines.join("\n");
 }
@@ -61,12 +67,12 @@ export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promi
   tctx.font = "26px sans-serif";
   const nameW = W - pad * 2 - 30;
 
-  const presentLines = data.present.length ? data.present : ["none"];
-  const absentLines = data.absent.length ? data.absent : ["none"];
+  const presentEntries: AttendanceStudentEntry[] = data.present.length ? data.present : [{ name: "none", rollNumber: "" }];
+  const absentEntries: AttendanceStudentEntry[] = data.absent.length ? data.absent : [{ name: "none", rollNumber: "" }];
 
   let bodyLines = 0;
-  for (const n of presentLines) bodyLines += Math.max(1, wrap(tctx, n, nameW).length);
-  for (const n of absentLines) bodyLines += Math.max(1, wrap(tctx, n, nameW).length);
+  for (const e of presentEntries) bodyLines += Math.max(1, wrap(tctx, `${e.name} · roll ${e.rollNumber}`, nameW).length);
+  for (const e of absentEntries) bodyLines += Math.max(1, wrap(tctx, `${e.name} · roll ${e.rollNumber}`, nameW).length);
 
   const sectionHeaderH = 64;
   const H = Math.max(
@@ -106,20 +112,21 @@ export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promi
   );
   y += 48;
 
-  const drawSection = (label: string, names: string[], accent: string, mark: string) => {
+  const drawSection = (label: string, entries: AttendanceStudentEntry[], accent: string, mark: string, count: number) => {
     // section header
     ctx.fillStyle = accent;
     ctx.fillRect(pad, y, W - pad * 2, sectionHeaderH - 12);
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 28px sans-serif";
-    ctx.fillText(`${label} (${names.length})`, pad + 16, y + sectionHeaderH - 26);
+    ctx.fillText(`${label} (${count})`, pad + 16, y + sectionHeaderH - 26);
     y += sectionHeaderH + 8;
 
     ctx.font = "26px sans-serif";
     ctx.fillStyle = "#0f172a";
-    for (const name of names) {
-      const wrapped = wrap(ctx, name, nameW);
-      // mark
+    for (const e of entries) {
+      // IMAGE version: full name + full roll number
+      const text = `${e.name} · roll ${e.rollNumber}`;
+      const wrapped = wrap(ctx, text, nameW);
       ctx.fillStyle = accent;
       ctx.fillText(mark, pad + 4, y + 26);
       ctx.fillStyle = "#0f172a";
@@ -129,8 +136,8 @@ export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promi
     y += sectionGap;
   };
 
-  drawSection("✅ PRESENT", presentLines, "#059669", "✓");
-  drawSection("❌ ABSENT", absentLines, "#dc2626", "✗");
+  drawSection("✅ PRESENT", presentEntries, "#059669", "✓", data.presentCount);
+  drawSection("❌ ABSENT", absentEntries, "#dc2626", "✗", data.absentCount);
 
   // footer
   ctx.fillStyle = "#94a3b8";

@@ -6,7 +6,7 @@ import { CalendarCheck, History, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { AttendanceExport } from "@/components/cr/attendance-export";
-import { last3Digits } from "@/lib/cr/attendance-image";
+
 
 import { AttendanceBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
@@ -77,8 +77,8 @@ export default function CrPage() {
     absentCount: absentStudents.length,
     total: students.length,
     tgName,
-    present: presentStudents.map((s) => `${s.name} · …${last3Digits(s.rollNumber)}`),
-    absent: absentStudents.map((s) => `${s.name} · …${last3Digits(s.rollNumber)}`),
+    present: presentStudents.map((s) => ({ name: s.name, rollNumber: s.rollNumber })),
+    absent: absentStudents.map((s) => ({ name: s.name, rollNumber: s.rollNumber })),
   };
 
   const sessionAttendance = React.useMemo(() => {
