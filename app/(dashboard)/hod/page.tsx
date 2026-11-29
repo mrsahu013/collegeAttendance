@@ -534,7 +534,7 @@ function CreateSectionDialog({
           <div className="space-y-2">
             <Label>Class</Label>
             <Select value={classId} onValueChange={(value) => setForm({ ...form, classId: value })}>
-              <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Auto-create class (optional)" /></SelectTrigger>
               <SelectContent>
                 {classes.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>{classLabel(entry)}</SelectItem>
@@ -548,7 +548,7 @@ function CreateSectionDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !classId || !form.name}>
+            <Button type="submit" disabled={submitting || !form.name}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create section
             </Button>
