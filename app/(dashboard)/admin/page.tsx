@@ -18,7 +18,6 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 
 import { AttendanceDonut } from "@/components/charts/attendance-donut";
-import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { BranchBars } from "@/components/charts/branch-bars";
 import { AttendanceBadge, RoleBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
@@ -63,7 +62,6 @@ import {
   averageAttendance,
   branchPerformance,
   donutFromTotals,
-  monthlyTrend,
   totalsFromDocs,
 } from "@/lib/hooks/analytics";
 import {
@@ -99,8 +97,7 @@ export default function AdminPage() {
 
   const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
   const branchList = React.useMemo(() => branches.data ?? [], [branches.data]);
-  const classList = React.useMemo(() => classes.data ?? [], [classes.data]);
-  const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
+    const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
   const userList = React.useMemo(() => users.data ?? [], [users.data]);
   const activityList = React.useMemo(() => activity.data ?? [], [activity.data]);
   const attendanceList = React.useMemo(() => attendance.data ?? [], [attendance.data]);
@@ -247,49 +244,7 @@ export default function AdminPage() {
                 </Button>
               }
             />
-          ) : (
-            <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Attendance trend</CardTitle>
-                  <CardDescription>Monthly average across all recorded sessions.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <AttendanceTrendChart data={monthlyTrend(attendanceList)} />
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Today at a glance</CardTitle>
-                  <CardDescription>Overall present, late and absent share.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {(() => {
-                    const donut = donutFromTotals(totalsFromDocs(attendanceList));
-                    return (
-                      <>
-                        <AttendanceDonut data={donut.data} total={donut.total} />
-                        <div className="mt-4 space-y-2 text-xs text-muted-foreground">
-                          <p className="flex justify-between">
-                            <span>Colleges</span>
-                            <span className="font-medium text-foreground">{stats.colleges}</span>
-                          </p>
-                          <p className="flex justify-between">
-                            <span>Branches</span>
-                            <span className="font-medium text-foreground">{stats.branches}</span>
-                          </p>
-                          <p className="flex justify-between">
-                            <span>Classes</span>
-                            <span className="font-medium text-foreground">{classList.length}</span>
-                          </p>
-                        </div>
-                      </>
-                    );
-                  })()}
-                </CardContent>
-              </Card>
-            </div>
-          )}
+          ) : null}
 
           <Card>
             <CardHeader>
