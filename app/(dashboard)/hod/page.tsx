@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
+import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -66,6 +67,7 @@ export default function HodPage() {
   const [studentOpen, setStudentOpen] = React.useState(false);
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
+  const [selectedTgs, setSelectedTgs] = React.useState<string[]>([]);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
@@ -166,6 +168,39 @@ const branchTgs = React.useMemo(
         }
       },
     });
+
+  const bulkTgAction = async (action: BulkAccountAction, password?: string) => {
+    const run = async () => {
+      try {
+        const result = await apiFetch<{
+          succeeded: string[];
+          failed: Array<{ uid: string; error: string }>;
+        }>("/api/accounts/bulk", {
+          method: "POST",
+          body: JSON.stringify({ uids: selectedTgs, action, password }),
+        });
+        if (result.failed.length) {
+          toast.error(`${result.failed.length} failed: ${result.failed[0].error}`);
+        } else {
+          toast.success(`${result.succeeded.length} teacher${result.succeeded.length === 1 ? "" : "s"} updated`);
+        }
+        setSelectedTgs([]);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not update teachers.");
+        throw error;
+      }
+    };
+
+    if (action === "delete") {
+      setPendingConfirm({
+        title: `Delete ${selectedTgs.length} teachers?`,
+        description: "CRs in their assigned sections will also be removed. This cannot be undone.",
+        action: run,
+      });
+      return;
+    }
+    await run();
+  };
 
   const promoteClass = (classDoc: ClassRoom) =>
     setPendingConfirm({
@@ -383,14 +418,32 @@ const branchTgs = React.useMemo(
             </Button>
           </CardHeader>
           <CardContent>
+            <BulkAccountBar
+              count={selectedTgs.length}
+              onAction={bulkTgAction}
+              onClear={() => setSelectedTgs([])}
+            />
             {branchTgs.length === 0 ? (
               <EmptyState icon={UserCog} title="No teachers yet" description="Create a Teacher Guardian account for your branch." />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {branchTgs.map((teacher) => (
                   <div key={teacher.uid} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium">{teacher.name}</p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        aria-label={`Select ${teacher.name}`}
+                        checked={selectedTgs.includes(teacher.uid)}
+                        onChange={() =>
+                          setSelectedTgs((current) =>
+                            current.includes(teacher.uid)
+                              ? current.filter((uid) => uid !== teacher.uid)
+                              : [...current, teacher.uid],
+                          )
+                        }
+                      />
+                      <p className="flex-1 text-sm font-medium">{teacher.name}</p>
                       <StatusBadge status={teacher.status} />
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.username}</p>

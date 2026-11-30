@@ -12,6 +12,7 @@ import {
 
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
+import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -73,6 +74,7 @@ export default function TgPage() {
   
 const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
+  const [selectedCrs, setSelectedCrs] = React.useState<string[]>([]);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
   const [pendingConfirm, setPendingConfirm] = React.useState<{
@@ -112,6 +114,39 @@ const [crOpen, setCrOpen] = React.useState(false);
       toast.success(status === "inactive" ? "CR deactivated" : "CR activated");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update CR."); }
   };
+  const bulkCrAction = async (action: BulkAccountAction, password?: string) => {
+    const run = async () => {
+      try {
+        const result = await apiFetch<{
+          succeeded: string[];
+          failed: Array<{ uid: string; error: string }>;
+        }>("/api/accounts/bulk", {
+          method: "POST",
+          body: JSON.stringify({ uids: selectedCrs, action, password }),
+        });
+        if (result.failed.length) {
+          toast.error(`${result.failed.length} failed: ${result.failed[0].error}`);
+        } else {
+          toast.success(`${result.succeeded.length} CR${result.succeeded.length === 1 ? "" : "s"} updated`);
+        }
+        setSelectedCrs([]);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not update CRs.");
+        throw error;
+      }
+    };
+
+    if (action === "delete") {
+      setPendingConfirm({
+        title: `Delete ${selectedCrs.length} CRs?`,
+        description: "These class representatives will lose access. This cannot be undone.",
+        action: run,
+      });
+      return;
+    }
+    await run();
+  };
+
   const deleteCr = (cr: UserProfile) =>
     setPendingConfirm({
       title: `Delete ${cr.name}?`,
@@ -222,14 +257,33 @@ const [crOpen, setCrOpen] = React.useState(false);
             </Button>
           </CardHeader>
           <CardContent>
+            <BulkAccountBar
+              count={selectedCrs.length}
+              onAction={bulkCrAction}
+              onClear={() => setSelectedCrs([])}
+              includeReset
+            />
             {crs.length === 0 ? (
               <EmptyState icon={UserCog} title="No CRs yet" description="Create a CR for one of your assigned sections." />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {crs.map((cr) => (
                   <div key={cr.uid} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium">{cr.name}</p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        aria-label={`Select ${cr.name}`}
+                        checked={selectedCrs.includes(cr.uid)}
+                        onChange={() =>
+                          setSelectedCrs((current) =>
+                            current.includes(cr.uid)
+                              ? current.filter((uid) => uid !== cr.uid)
+                              : [...current, cr.uid],
+                          )
+                        }
+                      />
+                      <p className="flex-1 text-sm font-medium">{cr.name}</p>
                       <StatusBadge status={cr.status} />
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{cr.username}</p>
