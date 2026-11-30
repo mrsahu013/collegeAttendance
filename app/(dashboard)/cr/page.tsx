@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch } from "@/lib/api-client";
 import { studentRows } from "@/lib/hooks/analytics";
 import { useCrData } from "@/lib/hooks/use-cr";
+import { useOfflineAttendance } from "@/lib/hooks/use-offline-attendance";
 import { useAuth } from "@/lib/auth-context";
 import type { AttendanceStatus } from "@/lib/types";
 import { todayISO } from "@/lib/utils";
@@ -41,6 +42,17 @@ export default function CrPage() {
 
   const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
   const [saving, setSaving] = React.useState(false);
+  const { count: queuedCount, queue, flush } = useOfflineAttendance();
+
+  React.useEffect(() => {
+    void flush();
+    const onSynced = (event: Event) => {
+      const synced = (event as CustomEvent<number>).detail;
+      if (synced > 0) toast.success(`${synced} offline attendance save${synced === 1 ? "" : "s"} synced`);
+    };
+    window.addEventListener("attendance-queue-synced", onSynced);
+    return () => window.removeEventListener("attendance-queue-synced", onSynced);
+  }, [flush]);
 
   const statusFor = (studentId: string): AttendanceStatus => {
     const recorded = attendance?.records[studentId];
@@ -116,7 +128,13 @@ export default function CrPage() {
       toast.success(`Saved ${result.changed} attendance updates`);
       setLocalMarks({});
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save attendance.");
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        queue({ sectionId: section?.id ?? user?.sectionId ?? "", date, changes });
+        setLocalMarks({});
+        toast.warning("Saved offline — will sync automatically when you are back online.");
+      } else {
+        toast.error(error instanceof Error ? error.message : "Could not save attendance.");
+      }
     } finally {
       setSaving(false);
     }
@@ -155,6 +173,17 @@ export default function CrPage() {
                 }}
                 className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs"
               />
+              {queuedCount > 0 ? (
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    const synced = await flush();
+                    if (synced > 0) toast.success(`${synced} offline save${synced === 1 ? "" : "s"} synced`);
+                  }}
+                >
+                  Sync {queuedCount}
+                </Button>
+              ) : null}
               <Button onClick={save} disabled={saving || !section}>
                 {saving ? <CalendarCheck className="size-4 animate-spin" /> : <CalendarCheck className="size-4" />}
                 Save attendance
@@ -181,6 +210,11 @@ export default function CrPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="rounded-full border px-3 py-1 text-xs font-semibold">Marked {markedStudents.length}/{students.length}</span>
+                  {queuedCount > 0 ? (
+                    <span className="rounded-full border border-amber-300 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700">
+                      {queuedCount} queued offline
+                    </span>
+                  ) : null}
                   <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-emerald-600">
                     <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
                     Live
