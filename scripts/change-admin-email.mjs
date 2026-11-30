@@ -65,3 +65,6 @@ await db.collection("activity_logs").add({
 console.log(`Super Admin email updated to ${newEmail} (uid ${uid}). Username is still "admin".`);
 console.log("Also update SAHU_ADMIN_EMAIL in .env.local so future seed runs use the new email.");
 process.exit(0);
+
+// cd "/home/mojihike/Desktop/2nd year project/attendance/my-app"
+// NEW_ADMIN_EMAIL=admin@sirt.in npm run admin:email
