@@ -157,6 +157,7 @@ export interface ActivityItem {
   action: string;
   target: string;
   at: string;
+  createdAt?: string;
   category: ActivityCategory;
   tone: "default" | "success" | "warning" | "danger";
 }

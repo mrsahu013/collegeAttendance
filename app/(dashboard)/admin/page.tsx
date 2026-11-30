@@ -4,9 +4,8 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
-  BarChart3,
   Building2,
-  CalendarCheck,
+  Download,
   Loader2,
   Plus,
   School,
@@ -14,13 +13,12 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import * as XLSX from "xlsx";
 
 import { useAuth } from "@/lib/auth-context";
 import { activityCategoryLabel, isUserActivity } from "@/lib/activity";
 
-import { AttendanceDonut } from "@/components/charts/attendance-donut";
-import { BranchBars } from "@/components/charts/branch-bars";
-import { AttendanceBadge, RoleBadge, StatusBadge } from "@/components/dashboard/badges";
+import { RoleBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { HowItWorks } from "@/components/dashboard/how-it-works";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -63,27 +61,21 @@ import {
 } from "@/components/ui/table";
 import { apiFetch } from "@/lib/api-client";
 import {
-  averageAttendance,
-  branchPerformance,
-  donutFromTotals,
-  totalsFromDocs,
-} from "@/lib/hooks/analytics";
-import {
   useActivityLogs,
-  useAllAttendance,
   useAllClasses,
   useAllSections,
   useAllUsers,
   useBranches,
   useColleges,
 } from "@/lib/hooks/use-admin";
-import { percentage } from "@/lib/hooks/mappers";
 import type { Branch, College, Section, UserProfile } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 export default function AdminPage() {
   const searchParams = useSearchParams();
-  const tab = searchParams.get("tab") ?? "overview";
+  const tabParam = searchParams.get("tab") ?? "overview";
+  // Old analytics links now land on the overview: Super Admin no longer tracks attendance.
+  const tab = tabParam === "analytics" ? "overview" : tabParam;
 
   const colleges = useColleges();
   const branches = useBranches();
@@ -91,7 +83,6 @@ export default function AdminPage() {
   const sections = useAllSections();
   const users = useAllUsers();
   const activity = useActivityLogs();
-  const attendance = useAllAttendance();
 
   const [collegeOpen, setCollegeOpen] = React.useState(false);
   const [branchOpen, setBranchOpen] = React.useState(false);
@@ -182,9 +173,9 @@ export default function AdminPage() {
   const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
   const branchList = React.useMemo(() => branches.data ?? [], [branches.data]);
   const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
+  const classList = React.useMemo(() => classes.data ?? [], [classes.data]);
   const userList = React.useMemo(() => users.data ?? [], [users.data]);
   const activityList = React.useMemo(() => activity.data ?? [], [activity.data]);
-  const attendanceList = React.useMemo(() => attendance.data ?? [], [attendance.data]);
 
   const userActivity = React.useMemo(
     () => activityList.filter((item) => isUserActivity(item.category)),
@@ -201,13 +192,34 @@ export default function AdminPage() {
         ? attendanceActivity
         : userActivity;
 
+  const downloadActivity = () => {
+    const sheet = XLSX.utils.json_to_sheet(
+      visibleActivity.map((item) => ({
+        Time: item.createdAt ?? item.at,
+        Role: item.role,
+        Category: activityCategoryLabel[item.category],
+        Actor: item.actor,
+        Action: item.action,
+        Target: item.target,
+      })),
+    );
+    const csv = XLSX.utils.sheet_to_csv(sheet);
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `user-activity-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    toast.success("Activity export downloaded");
+  };
+
   const loading =
     colleges.loading ||
     branches.loading ||
     classes.loading ||
     sections.loading ||
     users.loading ||
-    attendance.loading;
+    activity.loading;
 
   const error =
     colleges.error ||
@@ -215,7 +227,7 @@ export default function AdminPage() {
     classes.error ||
     sections.error ||
     users.error ||
-    attendance.error;
+    activity.error;
 
   const stats = React.useMemo(() => {
     const studentCount = userList.filter((user) => user.role === "student").length;
@@ -229,9 +241,9 @@ export default function AdminPage() {
       tgs: userList.filter((user) => user.role === "tg").length,
       crs: userList.filter((user) => user.role === "cr").length,
       sections: sectionList.length,
-      attendance: averageAttendance(attendanceList),
+      classes: classList.length,
     };
-  }, [collegeList, branchList, userList, sectionList, attendanceList]);
+  }, [collegeList, branchList, classList, userList, sectionList]);
 
   if (loading) {
     return (
@@ -266,22 +278,18 @@ export default function AdminPage() {
             ? "Colleges & branches"
             : tab === "hods"
               ? "HOD accounts"
-              : tab === "analytics"
-                ? "Attendance analytics"
-                : tab === "activity"
-                  ? "User activity"
-                  : `Welcome, ${user?.name ?? "admin"}`
+              : tab === "activity"
+                ? "User activity"
+                : `Welcome, ${user?.name ?? "admin"}`
         }
         description={
           tab === "colleges"
             ? "Create colleges, add branches and keep the campus hierarchy in one place."
             : tab === "hods"
               ? "Create department heads and assign them to a branch."
-              : tab === "analytics"
-                ? "Live attendance across every college and branch."
-                : tab === "activity"
-                  ? "Account, role and campus-setup changes. Attendance marking is reported separately under Attendance analytics."
-                  : "Manage colleges, branches, HOD accounts and monitor attendance across the platform."
+              : tab === "activity"
+                ? "Sign-ins, account changes and campus setup, newest first."
+                : "Create colleges and branches, assign HOD accounts and review who is using the platform."
         }
         actions={
           <>
@@ -311,15 +319,9 @@ export default function AdminPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Colleges" value={stats.colleges} icon={Building2} hint={`${stats.branches} branches`} />
+            <StatCard label="Branches" value={stats.branches} icon={School} hint={`${stats.classes} classes`} />
             <StatCard label="Students" value={stats.students} icon={Users} tone="sky" hint={`${stats.sections} sections`} />
             <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint={`HOD ${stats.hods} · TG ${stats.tgs} · CR ${stats.crs}`} />
-            <StatCard
-              label="Average attendance"
-              value={stats.attendance ? `${stats.attendance}%` : "—"}
-              icon={CalendarCheck}
-              tone={stats.attendance >= 85 ? "success" : stats.attendance >= 75 ? "warning" : "danger"}
-              hint={`${attendanceList.length} sessions recorded`}
-            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -350,8 +352,7 @@ export default function AdminPage() {
             <CardHeader>
               <CardTitle>Recent user activity</CardTitle>
               <CardDescription>
-                Latest account and setup changes. Attendance marking is reported under
-                Attendance analytics.
+                Sign-ins, account changes and campus setup — no attendance marks.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -507,87 +508,25 @@ export default function AdminPage() {
         </Card>
       ) : null}
 
-      {tab === "analytics" ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Branch performance</CardTitle>
-                <CardDescription>Average attendance by branch.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {branchPerformance(attendanceList, branchList).length === 0 ? (
-                  <EmptyState icon={BarChart3} title="No attendance recorded" description="Branch comparison appears once CRs start marking attendance." />
-                ) : (
-                  <BranchBars data={branchPerformance(attendanceList, branchList)} />
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Attendance split</CardTitle>
-                <CardDescription>All recorded marks across the platform.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {(() => {
-                  const donut = donutFromTotals(totalsFromDocs(attendanceList));
-                  return <AttendanceDonut data={donut.data} total={donut.total} />;
-                })()}
-              </CardContent>
-            </Card>
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent sessions</CardTitle>
-              <CardDescription>Latest attendance documents across all sections.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {attendanceList.length === 0 ? (
-                <EmptyState icon={CalendarCheck} title="No sessions yet" description="Attendance marked by CRs will appear here." />
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Section</TableHead>
-                      <TableHead>Present</TableHead>
-                      <TableHead>Late</TableHead>
-                      <TableHead>Absent</TableHead>
-                      <TableHead>Attendance</TableHead>
-                      <TableHead>Updated by</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {attendanceList.slice(0, 12).map((doc) => {
-                      const section = sectionList.find((entry) => entry.id === doc.sectionId);
-                      return (
-                        <TableRow key={doc.id}>
-                          <TableCell>{doc.date}</TableCell>
-                          <TableCell>{section ? `${section.name}` : doc.sectionId}</TableCell>
-                          <TableCell>{doc.summary.present}</TableCell>
-                          <TableCell>{doc.summary.late}</TableCell>
-                          <TableCell>{doc.summary.absent}</TableCell>
-                          <TableCell><AttendanceBadge value={percentage(doc.summary)} /></TableCell>
-                          <TableCell className="text-muted-foreground">{doc.updatedByName || "—"}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      ) : null}
 
       {tab === "activity" ? (
         <Card>
-          <CardHeader>
-            <CardTitle>User activity</CardTitle>
-            <CardDescription>
-              Account, role and campus-setup changes. Attendance marking is kept
-              separately so account work is never buried under daily marks.
-            </CardDescription>
+          <CardHeader className="flex-row items-center justify-between gap-4">
+            <div>
+              <CardTitle>User activity</CardTitle>
+              <CardDescription>
+                Sign-ins, account changes and campus setup, newest first.
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={downloadActivity}
+              disabled={!visibleActivity.length}
+            >
+              <Download className="size-4" />
+              Download CSV
+            </Button>
           </CardHeader>
           <CardContent>
             <div className="mb-4 flex flex-wrap gap-2">

@@ -19,7 +19,7 @@ server-side account management.
 
 | Layer | Who | What they do |
 | --- | --- | --- |
-| Super Admin | Platform owner | Creates colleges, branches and one HOD account per branch. Sees account/setup activity and attendance analytics. |
+| Super Admin | Platform owner | Creates colleges, branches and one HOD account per branch. Sees account/setup activity; attendance reporting stays with HOD, TG and CR. |
 | College | Container | Holds one or more branches (departments). |
 | Branch | Department | Owned by an HOD. Holds classes, sections and accounts. |
 | HOD | Head of Department | Creates TGs, sections (with semester) and students. Manages TG accounts, resets passwords and reads branch reports. |
@@ -41,15 +41,15 @@ Navigation is grouped by the question each role is answering: set up → manage
 people → mark attendance → read reports.
 
 ### Super Admin
-- **Command centre** → Overview
+- **Command centre** → Overview, User activity
 - **Campus setup** → Colleges & branches, HOD accounts
-- **Monitoring** → Attendance analytics, User activity
 
-**User activity** is deliberately separate from attendance. It lists account
-creation, edits, deactivations, password resets and campus-setup changes.
-Attendance marking appears under **Attendance analytics**. The Super Admin
-overview shows recent *user* activity so account work is never buried under
-daily attendance marks.
+Attendance analytics is intentionally **not** part of the Super Admin
+workspace: attendance is owned by HOD, TG and CR. **User activity** lists
+sign-ins, account creation, edits, deactivations, password resets and
+campus-setup changes. The Super Admin overview shows recent *user* activity so
+account work is never buried under daily marks. The feed can be downloaded as
+CSV.
 
 ### HOD
 - **Department** → Overview
@@ -94,7 +94,8 @@ daily attendance marks.
 - Live attendance via Firestore `onSnapshot` (real-time shared records)
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
-  Admin user-activity feed
+  Admin user-activity feed, with CSV export
+- Low-attendance watchlist on HOD and TG overviews (below 75% with marked days)
 - Students sign in with their roll number; the initial password is the roll
   number (zero-padded to six characters) and can be changed after first login
 - Reports and analytics: daily / weekly / monthly trends, per branch, college,
@@ -185,12 +186,12 @@ These are the next changes identified during the hardening pass:
   old attendance summary.
 - **Timetable periods:** optional per-period attendance instead of one daily
   sheet per section.
-- **Low-attendance alerts:** notify students, CRs and TG when a student falls
-  below a configurable threshold.
+- **Attendance alerts:** notify students, CRs and TG when the watchlist flags a
+  student below a configurable threshold (the read-only watchlist already exists).
 - **Parent / guardian view:** a read-only login that can only see one student.
 - **Scheduled reports:** email a weekly HOD/branch Excel report automatically.
-- **Activity export and retention:** download the admin user-activity log and
-  auto-archive entries older than a configurable window.
+- **Activity retention:** auto-archive user-activity entries older than a
+  configurable window (CSV export already exists).
 - **Bulk account actions:** select multiple CRs/TGs and reset or update them at
   once.
 - **Offline marking:** queue CR attendance edits while the network is down and

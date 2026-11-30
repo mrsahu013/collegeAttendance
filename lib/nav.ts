@@ -1,6 +1,5 @@
 import {
   Activity,
-  BarChart3,
   BookOpen,
   Building2,
   CalendarDays,
@@ -76,7 +75,15 @@ export const navGroups: Record<Role, NavGroup[]> = {
   admin: [
     {
       label: "Command centre",
-      items: [{ label: "Overview", href: "/admin", icon: LayoutDashboard }],
+      items: [
+        { label: "Overview", href: "/admin", icon: LayoutDashboard },
+        {
+          label: "User activity",
+          href: "/admin?tab=activity",
+          icon: Activity,
+          tab: "activity",
+        },
+      ],
     },
     {
       label: "Campus setup",
@@ -92,23 +99,6 @@ export const navGroups: Record<Role, NavGroup[]> = {
           href: "/admin?tab=hods",
           icon: UserCog,
           tab: "hods",
-        },
-      ],
-    },
-    {
-      label: "Monitoring",
-      items: [
-        {
-          label: "Attendance analytics",
-          href: "/admin?tab=analytics",
-          icon: BarChart3,
-          tab: "analytics",
-        },
-        {
-          label: "User activity",
-          href: "/admin?tab=activity",
-          icon: Activity,
-          tab: "activity",
         },
       ],
     },

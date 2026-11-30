@@ -168,6 +168,7 @@ export function mapActivity(id: string, data: DocumentData): ActivityItem {
     action,
     target: String(data.target ?? ""),
     at: timeAgo(data.createdAt),
+    createdAt: toDate(data.createdAt)?.toISOString() ?? undefined,
     category:
       stored === "user" || stored === "structure" || stored === "attendance"
         ? stored

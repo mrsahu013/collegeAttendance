@@ -95,7 +95,7 @@ export function HowItWorks() {
         <p className="flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-2 text-[11px] text-muted-foreground">
           <ClipboardCheck className="size-3.5 shrink-0 text-primary" />
           Admins see account and setup work under <span className="font-medium text-foreground">User activity</span>;
-          attendance marking is reported separately under <span className="font-medium text-foreground">Attendance analytics</span>.
+          attendance reports stay with <span className="font-medium text-foreground">HOD, TG and CR</span>.
         </p>
       </CardContent>
     </Card>

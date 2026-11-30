@@ -14,6 +14,7 @@ import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { toast } from "sonner";
@@ -176,6 +177,12 @@ const [crOpen, setCrOpen] = React.useState(false);
               <AttendanceTrendChart data={trend} />
             </CardContent>
           </Card>
+
+          <LowAttendanceList
+            students={students}
+            attendance={attendance}
+            sections={sections}
+          />
         </>
       ) : null}
 

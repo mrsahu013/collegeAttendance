@@ -18,6 +18,7 @@ import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
@@ -336,6 +337,13 @@ const branchTgs = React.useMemo(
               <AttendanceTrendChart data={trend} />
             </CardContent>
           </Card>
+
+          <LowAttendanceList
+            students={students}
+            attendance={attendance}
+            sections={sections}
+            classes={classes}
+          />
         </>
       ) : null}
 
