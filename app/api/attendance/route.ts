@@ -9,6 +9,7 @@ import {
   requireUser,
 } from "@/lib/server/auth";
 import { getSectionContext } from "@/lib/server/org";
+import { syncSectionAlerts } from "@/lib/server/alerts";
 import type { AttendanceStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -161,6 +162,13 @@ export async function POST(request: Request) {
 
       return { changed: historyChanges.length, version };
     });
+
+    // Refresh low-attendance alerts without failing the attendance save.
+    try {
+      await syncSectionAlerts(sectionId);
+    } catch (error) {
+      console.error("Could not refresh attendance alerts.", error);
+    }
 
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {

@@ -1,8 +1,12 @@
 {
   "crons": [
     {
-      "path": "/api/cron/delete-accounts",
+      "path": "/api/cron/attendance-alerts",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/activity-retention",
+      "schedule": "30 3 * * *"
     }
   ]
 }

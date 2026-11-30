@@ -1,5 +1,13 @@
 import { Badge } from "@/components/ui/badge";
+import { attendanceBand } from "@/lib/attendance-policy";
 import { cn } from "@/lib/utils";
+
+const bandStyle = {
+  excellent: { variant: "success" as const, label: "excellent" },
+  good: { variant: "warning" as const, label: "good" },
+  low: { variant: "warning" as const, label: "low" },
+  critical: { variant: "destructive" as const, label: "critical" },
+};
 
 export function AttendanceBadge({
   value,
@@ -10,12 +18,12 @@ export function AttendanceBadge({
   className?: string;
   showLabel?: boolean;
 }) {
-  const variant = value >= 85 ? "success" : value >= 75 ? "warning" : "destructive";
-  const label = value >= 85 ? "excellent" : value >= 75 ? "good" : "bed";
+  const band = attendanceBand(value);
+  const style = bandStyle[band];
 
   return (
-    <Badge variant={variant} className={cn("tabular-nums", className)}>
-      {Math.round(value)}%{showLabel ? ` · ${label}` : ""}
+    <Badge variant={style.variant} className={cn("tabular-nums", className)}>
+      {Math.round(value)}%{showLabel ? ` · ${style.label}` : ""}
     </Badge>
   );
 }

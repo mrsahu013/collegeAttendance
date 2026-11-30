@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useStudentData } from "@/lib/hooks/use-student";
 import { useAuth } from "@/lib/auth-context";
 import { monthMatrix } from "@/lib/hooks/analytics";
+import { ATTENDANCE_ALERT, ATTENDANCE_EXCELLENT } from "@/lib/attendance-policy";
 import type { AttendanceStatus } from "@/lib/types";
 
 const statusMeta: Record<AttendanceStatus, { label: string; className: string }> = {
@@ -105,7 +106,7 @@ export default function StudentPage() {
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Roll number" value={student.rollNumber} icon={FileText} />
                 <StatCard label="Section" value={section?.name ?? "—"} icon={CalendarDays} tone="sky" />
-                <StatCard label="Overall attendance" value={percentageValue ? `${percentageValue}%` : "—"} icon={TrendingUp} tone={percentageValue >= 85 ? "success" : percentageValue >= 75 ? "warning" : "danger"} />
+                <StatCard label="Overall attendance" value={percentageValue ? `${percentageValue}%` : "—"} icon={TrendingUp} tone={percentageValue >= ATTENDANCE_EXCELLENT ? "success" : percentageValue >= ATTENDANCE_ALERT ? "warning" : "danger"} />
                 <StatCard label="Sessions marked" value={String((attendance ?? []).length)} icon={CalendarCheck} tone="violet" />
               </div>
               <Card>

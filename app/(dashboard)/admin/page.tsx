@@ -99,6 +99,7 @@ export default function AdminPage() {
   const [activityFilter, setActivityFilter] = React.useState<
     "user" | "attendance" | "all"
   >("user");
+  const [retentionOpen, setRetentionOpen] = React.useState(false);
 
   const { user } = useAuth();
 
@@ -518,15 +519,24 @@ export default function AdminPage() {
                 Sign-ins, account changes and campus setup, newest first.
               </CardDescription>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={downloadActivity}
-              disabled={!visibleActivity.length}
-            >
-              <Download className="size-4" />
-              Download CSV
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setRetentionOpen(true)}
+              >
+                Retention
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={downloadActivity}
+                disabled={!visibleActivity.length}
+              >
+                <Download className="size-4" />
+                Download CSV
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="mb-4 flex flex-wrap gap-2">
@@ -642,6 +652,10 @@ export default function AdminPage() {
         description={pendingConfirm?.description ?? ""}
         confirmLabel={pendingConfirm?.confirmLabel}
         onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
+      />
+      <RetentionDialog
+        open={retentionOpen}
+        onOpenChange={setRetentionOpen}
       />
     </div>
   );
@@ -1120,6 +1134,71 @@ function EditBranchDialog({
             <Button type="submit" disabled={submitting}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Save changes
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RetentionDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [days, setDays] = React.useState(90);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      const result = await apiFetch<{ deleted: number }>("/api/activity", {
+        method: "DELETE",
+        body: JSON.stringify({ olderThanDays: days }),
+      });
+      toast.success(`${result.deleted} old activity entr${result.deleted === 1 ? "y" : "ies"} removed`);
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not prune activity.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Activity retention</DialogTitle>
+          <DialogDescription>
+            Permanently remove user-activity entries older than the chosen number of
+            days. The nightly job keeps 365 days by default.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="retention-days">Older than (days)</Label>
+            <Input
+              id="retention-days"
+              type="number"
+              min={1}
+              max={3650}
+              required
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value) || 1)}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" disabled={submitting}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Remove old entries
             </Button>
           </DialogFooter>
         </form>
