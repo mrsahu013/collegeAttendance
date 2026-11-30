@@ -119,6 +119,21 @@ export default function AdminPage() {
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete branch."); }
   };
 
+const updateHodStatus = async (uid: string, status: "active" | "inactive") => {
+    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, status }) }); toast.success(status === "inactive" ? "HOD deactivated" : "HOD activated"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update HOD."); }
+  };
+  const resetHodPassword = async (uid: string) => {
+    const password = prompt("New password for this HOD (min 6 chars):"); if (!password) return;
+    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, password }) }); toast.success("Password reset"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
+  };
+  const deleteHod = async (uid: string, name: string) => {
+    if (!confirm(`Delete HOD "${name}"? Its TGs and CRs will be removed too.`)) return;
+    try { await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) }); toast.success("HOD deleted"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete HOD."); }
+  };
+
 const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
   const branchList = React.useMemo(() => branches.data ?? [], [branches.data]);
     const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
@@ -399,6 +414,7 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
                     <TableHead>Branch</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Created</TableHead>
+                    <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -412,6 +428,11 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
                         <TableCell><StatusBadge status={user.status} /></TableCell>
                         <TableCell className="text-muted-foreground">
                           {user.createdAt ? formatDate(user.createdAt as Date) : "—"}
+                        </TableCell>
+                        <TableCell className="flex flex-wrap gap-2">
+                          <Button variant="outline" size="sm" onClick={() => updateHodStatus(user.uid, user.status === "inactive" ? "active" : "inactive")}>{user.status === "inactive" ? "Activate" : "Deactivate"}</Button>
+                          <Button variant="outline" size="sm" onClick={() => resetHodPassword(user.uid)}>Reset password</Button>
+                          <Button variant="outline" size="sm" onClick={() => deleteHod(user.uid, user.name)}>Delete</Button>
                         </TableCell>
                       </TableRow>
                     ))}
