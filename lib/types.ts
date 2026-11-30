@@ -77,6 +77,18 @@ export interface Section {
   createdAt?: unknown;
 }
 
+export interface Period {
+  id: string;
+  sectionId: string;
+  name: string;
+  code: string;
+  order: number;
+  collegeId: string;
+  branchId: string;
+  classId: string;
+  createdAt?: unknown;
+}
+
 export interface Student {
   id: string;
   name: string;
@@ -110,6 +122,8 @@ export interface AttendanceDoc {
   collegeId?: string;
   branchId?: string;
   classId?: string;
+  periodId?: string;
+  periodName?: string;
   date: string;
   records: AttendanceRecords;
   summary: AttendanceSummary;
@@ -124,6 +138,8 @@ export interface AttendanceHistoryEntry {
   attendanceId: string;
   sectionId: string;
   date: string;
+  periodId?: string;
+  periodName?: string;
   actorUid: string;
   actorName: string;
   action: "created" | "updated" | "submitted";

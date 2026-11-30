@@ -26,14 +26,20 @@ server-side account management.
 | TG | Teacher Guardian | Supervises assigned sections, creates CRs and reviews per-student attendance. |
 | CR | Class Representative | Marks and edits the shared daily attendance sheet for their section (no separate approval step). |
 | Student | Learner | Signs in with their roll number and sees their own attendance, calendar and reports. |
+| Parent / Guardian | Read-only viewer | Linked to one student; views the same live records without edit access. |
 
 ### One shared record per section
 
-- Attendance document id: `sectionId_date`.
+- Attendance doc id: `sectionId_date` for the full day, or
+  `sectionId_date_periodId` for a configured timetable period.
 - Each student is `present`, `absent` or `late`. In reports, `present` and
   `late` both count as attended.
+- Minimum attendance is **60%**, students are flagged at **75%**, and 85%+ is
+  shown as excellent. All three are configurable.
 - A CR edit writes `attendance_history` and a live activity entry in one
   Firestore transaction, so co-CRs never overwrite each other silently.
+- If a CR loses connection, marks are queued in the browser and synced on
+  reconnect.
 
 ## Navigation map
 
@@ -54,11 +60,11 @@ CSV.
 ### HOD
 - **Department** → Overview
 - **People** → Teachers, Students
-- **Academics** → Classes & sections
+- **Academics** → Classes & sections, Timetable
 - **Attendance** → Reports & exports
 
 ### TG
-- **Teaching** → Overview, My classes
+- **Teaching** → Overview, My classes, Timetable
 - **People** → CR accounts, Students
 - **Attendance** → Marked sessions
 
@@ -71,6 +77,20 @@ CSV.
 - **My attendance** → Overview, Calendar
 - **Records** → Subject records, Reports
 
+### Parent / Guardian
+- **My child** → Overview
+- **Read-only records** → Attendance, Summary
+
+## Attendance alerts and reports
+
+- When a student drops below 75%, a weekly notification is written to the
+  student, their CRs and their TGs. It is refreshed after every attendance save
+  and by a nightly cron.
+- HOD and TG overviews show a read-only low-attendance watchlist.
+- A Monday cron stores weekly branch reports; HOD can download each as Excel.
+- The Super Admin user-activity feed can be exported as CSV, and old entries are
+  pruned by a nightly retention job (365 days by default).
+
 ## Daily workflow
 
 1. **Super Admin** creates a college, adds its branches and creates one HOD per
@@ -80,11 +100,12 @@ CSV.
 3. **HOD / TG** create CR accounts for each section.
 4. **CR** marks attendance for the day. Co-CRs edit the same live record.
 5. **Everyone** reads the same live data: students see their own record, TG and
-   HOD see section/branch reports, and the Super Admin sees platform analytics.
+   HOD see section/branch reports, parents see a read-only view, and the Super
+   Admin manages setup and user activity.
 
 ## Features
 
-- Five role-based dashboards: Super Admin, HOD, TG, CR and Student
+- Six role-based dashboards: Super Admin, HOD, TG, CR, Student and Parent
 - Multi-college and multi-branch hierarchy created from the admin console
 - HOD creates TGs; HOD and TG can create CRs and add/edit students
 - Section-first setup: section + semester auto-creates the matching class
@@ -95,7 +116,14 @@ CSV.
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
-- Low-attendance watchlist on HOD and TG overviews (below 75% with marked days)
+- Per-period timetable attendance: HOD/TG define periods, CRs mark a shared
+  sheet per period, and full-day marking still works
+- CRs can mark offline; edits are queued and synced on reconnect
+- Low-attendance alerts (flag at 75%, minimum 60%) delivered as in-app
+  notifications to the student, CR and TG
+- Weekly branch Excel reports generated automatically every Monday
+- Bulk activate / deactivate / reset / delete for TG and CR accounts
+- Read-only parent/guardian logins linked to one student
 - Semester rollover for HOD classes, with the old attendance archived
 - Students sign in with their roll number; the initial password is the roll
   number (zero-padded to six characters) and can be changed after first login
@@ -134,6 +162,14 @@ NEXT_PUBLIC_CONTACT_EMAIL=you@gmail.com
 FIREBASE_SERVICE_ACCOUNT={...service account json...}
 
 CRON_SECRET=change-me
+
+# Optional attendance policy (defaults shown)
+NEXT_PUBLIC_ATTENDANCE_MINIMUM=60
+NEXT_PUBLIC_ATTENDANCE_ALERT=75
+NEXT_PUBLIC_ATTENDANCE_EXCELLENT=85
+
+# Optional nightly activity retention in days (default 365)
+ACTIVITY_RETENTION_DAYS=365
 ```
 
 `FIREBASE_SERVICE_ACCOUNT` is required for the account management API routes
@@ -181,17 +217,9 @@ npm run seed:admin
 
 ## Roadmap / future improvements
 
-These are the next changes identified during the hardening pass:
+Remaining ideas after this hardening pass:
 
-- **Timetable periods:** optional per-period attendance instead of one daily
-  sheet per section.
-- **Attendance alerts:** notify students, CRs and TG when the watchlist flags a
-  student below a configurable threshold (the read-only watchlist already exists).
-- **Parent / guardian view:** a read-only login that can only see one student.
-- **Scheduled reports:** email a weekly HOD/branch Excel report automatically.
-- **Activity retention:** auto-archive user-activity entries older than a
-  configurable window (CSV export already exists).
-- **Bulk account actions:** select multiple CRs/TGs and reset or update them at
-  once.
-- **Offline marking:** queue CR attendance edits while the network is down and
-  sync when the connection returns.
+- Email delivery for weekly reports (currently generated and downloadable).
+- Self-service guardian invitations instead of HOD/TG-created logins.
+- Configurable alert quiet hours and escalation to HOD after repeated alerts.
+- Push notifications for mobile devices in addition to the in-app bell.

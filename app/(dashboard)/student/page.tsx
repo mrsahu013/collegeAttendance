@@ -38,21 +38,33 @@ export default function StudentPage() {
   const myStatuses = React.useMemo(() => {
     const map = new Map<string, AttendanceStatus>();
     if (!student) return map;
+    const weight: Record<AttendanceStatus, number> = {
+      present: 3,
+      late: 2,
+      absent: 1,
+      unmarked: 0,
+    };
     for (const doc of attendance ?? []) {
       const status = doc.records[student.id];
-      if (status) map.set(doc.date, status);
+      if (!status) continue;
+      const current = map.get(doc.date);
+      if (!current || weight[status] > weight[current]) map.set(doc.date, status);
     }
     return map;
   }, [attendance, student]);
 
   const percentageValue = React.useMemo(() => {
-    const docs = (attendance ?? []).filter((doc) => doc.sectionId === student?.sectionId);
-    const mine = docs.filter((doc) => myStatuses.get(doc.date));
-    const marked = mine.filter((doc) => myStatuses.get(doc.date) !== "unmarked");
-    if (!marked.length) return 0;
-    const present = marked.filter((doc) => myStatuses.get(doc.date) === "present" || myStatuses.get(doc.date) === "late").length;
-    return Math.round((present / marked.length) * 100);
-  }, [attendance, student, myStatuses]);
+    if (!student) return 0;
+    let present = 0;
+    let marked = 0;
+    for (const doc of attendance ?? []) {
+      const status = doc.records[student.id];
+      if (!status || status === "unmarked") continue;
+      marked += 1;
+      if (status === "present" || status === "late") present += 1;
+    }
+    return marked ? Math.round((present / marked) * 100) : 0;
+  }, [attendance, student]);
 
   if (loading) {
     return (

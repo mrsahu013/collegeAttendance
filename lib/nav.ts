@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarDays,
   ClipboardCheck,
+  Clock3,
   FileText,
   GraduationCap,
   History,
@@ -130,6 +131,12 @@ export const navGroups: Record<Role, NavGroup[]> = {
           icon: GraduationCap,
           tab: "classes",
         },
+        {
+          label: "Timetable",
+          href: "/hod?tab=timetable",
+          icon: Clock3,
+          tab: "timetable",
+        },
       ],
     },
     {
@@ -143,6 +150,7 @@ export const navGroups: Record<Role, NavGroup[]> = {
       items: [
         { label: "Overview", href: "/tg", icon: LayoutDashboard },
         { label: "My classes", href: "/tg?tab=classes", icon: GraduationCap, tab: "classes" },
+        { label: "Timetable", href: "/tg?tab=timetable", icon: Clock3, tab: "timetable" },
       ],
     },
     {

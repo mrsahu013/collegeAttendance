@@ -10,6 +10,7 @@ const STORAGE_KEY = "college_attendance_offline_marks";
 export interface QueuedMarks {
   sectionId: string;
   date: string;
+  periodId: string;
   changes: Record<string, AttendanceStatus>;
   queuedAt: string;
 }
@@ -46,6 +47,7 @@ export function useOfflineAttendance() {
           body: JSON.stringify({
             sectionId: mark.sectionId,
             date: mark.date,
+            periodId: mark.periodId,
             changes: mark.changes,
           }),
         });
@@ -63,7 +65,10 @@ export function useOfflineAttendance() {
     (mark: Omit<QueuedMarks, "queuedAt">) => {
       const items = readQueue();
       const match = items.find(
-        (item) => item.sectionId === mark.sectionId && item.date === mark.date,
+        (item) =>
+          item.sectionId === mark.sectionId &&
+          item.date === mark.date &&
+          item.periodId === mark.periodId,
       );
       if (match) {
         match.changes = { ...match.changes, ...mark.changes };

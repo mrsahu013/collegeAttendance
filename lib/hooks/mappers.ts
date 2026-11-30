@@ -11,6 +11,7 @@ import type {
   Branch,
   ClassRoom,
   College,
+  Period,
   Section,
   Student,
   UserProfile,
@@ -87,6 +88,20 @@ export function mapSection(id: string, data: DocumentData): Section {
   };
 }
 
+export function mapPeriod(id: string, data: DocumentData): Period {
+  return {
+    id,
+    sectionId: String(data.sectionId ?? ""),
+    name: String(data.name ?? ""),
+    code: String(data.code ?? ""),
+    order: Number(data.order ?? 0),
+    collegeId: String(data.collegeId ?? ""),
+    branchId: String(data.branchId ?? ""),
+    classId: String(data.classId ?? ""),
+    createdAt: toDate(data.createdAt),
+  };
+}
+
 export function mapStudent(id: string, data: DocumentData): Student {
   return {
     id,
@@ -136,6 +151,8 @@ export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
     collegeId: data.collegeId ? String(data.collegeId) : undefined,
     branchId: data.branchId ? String(data.branchId) : undefined,
     classId: data.classId ? String(data.classId) : undefined,
+    periodId: data.periodId ? String(data.periodId) : undefined,
+    periodName: data.periodName ? String(data.periodName) : undefined,
     date: String(data.date ?? ""),
     records,
     summary: (data.summary as AttendanceSummary) ?? summarize(records),
@@ -152,6 +169,8 @@ export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEnt
     attendanceId: String(data.attendanceId ?? ""),
     sectionId: String(data.sectionId ?? ""),
     date: String(data.date ?? ""),
+    periodId: data.periodId ? String(data.periodId) : undefined,
+    periodName: data.periodName ? String(data.periodName) : undefined,
     actorUid: String(data.actorUid ?? ""),
     actorName: String(data.actorName ?? ""),
     action: (data.action as AttendanceHistoryEntry["action"]) ?? "updated",

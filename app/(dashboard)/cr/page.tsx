@@ -38,7 +38,9 @@ export default function CrPage() {
   const tab = searchParams.get("tab") ?? "attendance";
   const { user } = useAuth();
   const [date, setDate] = React.useState(todayISO);
-  const { section, students, attendance, history, range, users, classes, loading, error } = useCrData(user, date);
+  const [periodId, setPeriodId] = React.useState("");
+  const { section, students, attendance, history, range, users, classes, periods, loading, error } =
+    useCrData(user, date, periodId);
 
   const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
   const [saving, setSaving] = React.useState(false);
@@ -93,7 +95,11 @@ export default function CrPage() {
     absent: absentStudents.map((s) => ({ name: s.name, rollNumber: s.rollNumber })),
   };
 
-  const rows = React.useMemo(() => studentRows(students, range), [students, range]);
+  const reportRange = React.useMemo(
+    () => range.filter((doc) => (periodId ? doc.periodId === periodId : !doc.periodId)),
+    [range, periodId],
+  );
+  const rows = React.useMemo(() => studentRows(students, reportRange), [students, reportRange]);
 
   if (loading && !section) {
     return (
@@ -123,13 +129,18 @@ export default function CrPage() {
     try {
       const result = await apiFetch<{ ok: boolean; changed: number }>("/api/attendance", {
         method: "POST",
-        body: JSON.stringify({ sectionId: section?.id ?? user?.sectionId ?? "", date, changes }),
+        body: JSON.stringify({
+          sectionId: section?.id ?? user?.sectionId ?? "",
+          date,
+          periodId,
+          changes,
+        }),
       });
       toast.success(`Saved ${result.changed} attendance updates`);
       setLocalMarks({});
     } catch (error) {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        queue({ sectionId: section?.id ?? user?.sectionId ?? "", date, changes });
+        queue({ sectionId: section?.id ?? user?.sectionId ?? "", date, periodId, changes });
         setLocalMarks({});
         toast.warning("Saved offline — will sync automatically when you are back online.");
       } else {
@@ -203,7 +214,10 @@ export default function CrPage() {
             <Card>
               <CardHeader className="flex-row items-center justify-between">
                 <div>
-                  <CardTitle>{section.name} · {date}</CardTitle>
+                  <CardTitle>
+                    {section.name} · {date}
+                    {periodId ? ` · ${periods.find((period) => period.id === periodId)?.name ?? periodId}` : " · Full day"}
+                  </CardTitle>
                   <CardDescription>
                     Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
                   </CardDescription>
@@ -226,6 +240,29 @@ export default function CrPage() {
                   <EmptyState icon={Users} title="No students in section" description="Ask your HOD to create the section roster." />
                 ) : (
                   <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Period</span>
+                      {[
+                        { id: "", label: "Full day" },
+                        ...periods.map((period) => ({ id: period.id, label: period.name })),
+                      ].map((option) => (
+                        <button
+                          key={option.id || "day"}
+                          type="button"
+                          onClick={() => {
+                            setPeriodId(option.id);
+                            setLocalMarks({});
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            periodId === option.id
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border text-muted-foreground hover:bg-accent"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2.5">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Bulk</span>
                       <button type="button" disabled={saving || !students.length} onClick={() => markAll("present")}

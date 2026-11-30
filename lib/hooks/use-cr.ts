@@ -17,12 +17,13 @@ import {
   mapAttendance,
   mapClass,
   mapHistory,
+  mapPeriod,
   mapSection,
   mapStudent,
   mapUser,
 } from "./mappers";
 
-export function useCrData(user: SessionUser | null, date: string) {
+export function useCrData(user: SessionUser | null, date: string, periodId = "") {
   const sectionId = user?.sectionId ?? null;
 
   const sectionRef = useMemo(
@@ -50,11 +51,26 @@ export function useCrData(user: SessionUser | null, date: string) {
 
   const attendanceRef = useMemo(
     () =>
-      sectionId && date ? doc(db, "attendance", `${sectionId}_${date}`) : null,
-    [sectionId, date],
+      sectionId && date
+        ? doc(db, "attendance", `${sectionId}_${date}${periodId ? `_${periodId}` : ""}`)
+        : null,
+    [sectionId, date, periodId],
   );
   const attendanceLive = useLiveDoc(attendanceRef, (snap) =>
     snap.exists() ? mapAttendance(snap.id, snap.data()) : null,
+  );
+
+  const periodsQuery = useMemo(
+    () =>
+      sectionId
+        ? query(collection(db, "periods"), where("sectionId", "==", sectionId))
+        : null,
+    [sectionId],
+  );
+  const periodsLive = useLiveQuery(periodsQuery, (snap) =>
+    snap.docs
+      .map((d) => mapPeriod(d.id, d.data()))
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
   );
 
   const historyQuery = useMemo(
@@ -101,6 +117,7 @@ export function useCrData(user: SessionUser | null, date: string) {
 
   return {
     section: sectionLive.data,
+    periods: periodsLive.data ?? [],
     students: studentsLive.data ?? [],
     attendance: attendanceLive.data,
     history: historyLive.data ?? [],
@@ -111,13 +128,13 @@ export function useCrData(user: SessionUser | null, date: string) {
       sectionLive.loading ||
       studentsLive.loading ||
       attendanceLive.loading ||
-      historyLive.loading ||
-      rangeLive.loading,
+      periodsLive.loading,
     error:
       sectionLive.error ||
       studentsLive.error ||
       attendanceLive.error ||
       historyLive.error ||
-      rangeLive.error,
+      rangeLive.error ||
+      periodsLive.error,
   };
 }

@@ -18,6 +18,7 @@ import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { PeriodManager } from "@/components/timetable/period-manager";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { toast } from "sonner";
 
@@ -102,8 +103,12 @@ const [crOpen, setCrOpen] = React.useState(false);
   const heading =
     tab === "overview"
       ? "Your assigned classes"
-      : tab === "crs"
-        ? "CR accounts"
+      : tab === "classes"
+        ? "My classes"
+        : tab === "timetable"
+          ? "Timetable periods"
+          : tab === "crs"
+            ? "CR accounts"
         : tab === "students"
           ? "Students"
           : tab === "attendance"
@@ -244,6 +249,10 @@ const [crOpen, setCrOpen] = React.useState(false);
             )}
           </CardContent>
         </Card>
+      ) : null}
+
+      {tab === "timetable" ? (
+        <PeriodManager sections={sections} />
       ) : null}
 
       {tab === "crs" ? (
@@ -390,7 +399,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                   {attendance.slice(0, 20).map((doc) => (
                     <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/tg/attendance/${encodeURIComponent(doc.id)}`)}>
                       <TableCell>{doc.date}</TableCell>
-                      <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}</TableCell>
+                      <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
                       <TableCell>{doc.summary.present}</TableCell>
                       <TableCell>{doc.summary.late}</TableCell>
                       <TableCell>{doc.summary.absent}</TableCell>

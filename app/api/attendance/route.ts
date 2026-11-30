@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const sectionId = assertText(body.sectionId, "Section");
     const date = assertText(body.date, "Date", 10);
+    const periodId = body.periodId ? String(body.periodId).trim() : "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new ApiError("Date must be in YYYY-MM-DD format.");
     }
@@ -53,6 +54,15 @@ export async function POST(request: Request) {
 
     const context = await getSectionContext(sectionId);
     const section = context.section as DocumentData;
+
+    let periodName = "";
+    if (periodId) {
+      const periodSnap = await adminDb().doc(`periods/${sectionId}_${periodId}`).get();
+      if (!periodSnap.exists || periodSnap.data()?.sectionId !== sectionId) {
+        throw new ApiError("That timetable period does not belong to this section.", 404);
+      }
+      periodName = String(periodSnap.data()?.name ?? periodId);
+    }
 
     const role = caller.profile.role;
     const allowed =
@@ -82,7 +92,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const attendanceRef = db.doc(`attendance/${sectionId}_${date}`);
+    const attendanceRef = db.doc(
+      `attendance/${sectionId}_${date}${periodId ? `_${periodId}` : ""}`,
+    );
     const now = new Date();
 
     const result = await db.runTransaction(async (transaction) => {
@@ -124,6 +136,7 @@ export async function POST(request: Request) {
           classId: context.classId,
           sectionId,
           date,
+          ...(periodId ? { periodId, periodName } : {}),
           records: current,
           summary,
           updatedBy: caller.uid,
@@ -141,6 +154,7 @@ export async function POST(request: Request) {
         collegeId: context.collegeId,
         branchId: context.branchId,
         date,
+        ...(periodId ? { periodId, periodName } : {}),
         actorUid: caller.uid,
         actorName: caller.profile.name,
         action: snap.exists ? "updated" : "created",
@@ -153,7 +167,7 @@ export async function POST(request: Request) {
         actorName: caller.profile.name,
         role,
         action: snap.exists ? "updated attendance" : "marked attendance",
-        target: `${context.sectionName} · ${date}`,
+        target: `${context.sectionName}${periodName ? ` · ${periodName}` : ""} · ${date}`,
         category: "attendance",
         collegeId: context.collegeId,
         branchId: context.branchId,

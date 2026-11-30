@@ -79,6 +79,7 @@ export default function TgAttendanceDetailPage() {
         Name: student.name,
         Date: date || "—",
         Section: sectionName,
+        Period: attendance?.periodName ?? "Full day",
         Status: status === "unmarked" ? "unmarked" : status,
         Present: status === "present" || status === "late" ? 1 : 0,
         Absent: status === "absent" ? 1 : 0,
@@ -89,6 +90,7 @@ export default function TgAttendanceDetailPage() {
     const summary = [
       { Metric: "Section", Value: sectionName },
       { Metric: "Date", Value: date || "—" },
+      { Metric: "Period", Value: attendance?.periodName ?? "Full day" },
       { Metric: "Present", Value: present.length },
       { Metric: "Absent", Value: absent.length },
       { Metric: "Total students", Value: students.length },

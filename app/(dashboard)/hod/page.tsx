@@ -23,6 +23,7 @@ import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
+import { PeriodManager } from "@/components/timetable/period-manager";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -349,19 +350,23 @@ const branchTgs = React.useMemo(
             ? "Teachers & guardians"
             : tab === "classes"
               ? "Classes & sections"
-              : tab === "students"
-                ? "Students"
-                : tab === "reports"
-                  ? "Reports & analytics"
-                  : "Your department"
+              : tab === "timetable"
+                ? "Timetable periods"
+                : tab === "students"
+                  ? "Students"
+                  : tab === "reports"
+                    ? "Reports & analytics"
+                    : "Your department"
         }
         description={
           tab === "teachers"
             ? "Department teachers supervise the guardians and representatives."
             : tab === "classes"
               ? "Create classes and sections for your branch."
-              : tab === "students"
-                ? "Add, edit and review students under your care."
+              : tab === "timetable"
+                ? "Set up period names for each section so CRs can mark attendance period by period."
+                : tab === "students"
+                  ? "Add, edit and review students under your care."
                 : tab === "reports"
                   ? "Attendance trends and per-section reports for your branch."
                   : "Teacher, section and student overview for your branch."
@@ -559,6 +564,10 @@ const branchTgs = React.useMemo(
         </div>
       ) : null}
 
+      {tab === "timetable" ? (
+        <PeriodManager sections={sortedSections} />
+      ) : null}
+
       {tab === "students" ? (
         <Card>
           <CardHeader className="flex-row items-center justify-between">
@@ -678,7 +687,7 @@ const branchTgs = React.useMemo(
                   {attendance.slice(0, 20).map((doc) => (
                     <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/attendance/${encodeURIComponent(doc.id)}`)}>
                       <TableCell>{doc.date}</TableCell>
-                      <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}</TableCell>
+                      <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
                       <TableCell>{doc.summary.present}</TableCell>
                       <TableCell>{doc.summary.late}</TableCell>
                       <TableCell>{doc.summary.absent}</TableCell>
