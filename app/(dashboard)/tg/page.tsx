@@ -11,13 +11,16 @@ import {
 } from "lucide-react";
 
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
-import { AttendanceBadge } from "@/components/dashboard/badges";
+import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
+import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ResetPasswordDialog } from "@/components/ui/reset-password-dialog";
 import { apiFetch } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +30,7 @@ import { useTgData } from "@/lib/hooks/use-tg";
 import { percentage } from "@/lib/hooks/mappers";
 import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
 import { useAuth } from "@/lib/auth-context";
-import { StatusBadge } from "@/components/dashboard/badges";
+import type { Student, UserProfile } from "@/lib/types";
 
 
 export default function TgPage() {
@@ -69,6 +72,14 @@ export default function TgPage() {
   
 const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
+  const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
+  const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
+  const [pendingConfirm, setPendingConfirm] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel?: string;
+    action: () => Promise<void>;
+  } | null>(null);
 
   if (loading) {
     return (
@@ -100,29 +111,23 @@ const [crOpen, setCrOpen] = React.useState(false);
       toast.success(status === "inactive" ? "CR deactivated" : "CR activated");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update CR."); }
   };
-  const resetCrPassword = async (uid: string) => {
-    const password = prompt("New password for this CR (min 6 chars):");
-    if (!password) return;
-    try {
-      await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, password }) });
-      toast.success("CR password reset");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
-  };
-  const editStudent = async (studentId: string, currentName: string) => {
-    const name = prompt("Student name:", currentName);
-    if (name === null || !name.trim()) return;
-    try {
-      await apiFetch("/api/students", { method: "PATCH", body: JSON.stringify({ studentId, name }) });
-      toast.success("Student name updated");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update student."); }
-  };
-const deleteCr = async (uid: string) => {
-    if (!confirm("Delete this CR account? This cannot be undone.")) return;
-    try {
-      await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) });
-      toast.success("CR deleted");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete CR."); }
-  };
+  const deleteCr = (cr: UserProfile) =>
+    setPendingConfirm({
+      title: `Delete ${cr.name}?`,
+      description: "This CR login will be removed. This cannot be undone.",
+      action: async () => {
+        try {
+          await apiFetch("/api/accounts", {
+            method: "DELETE",
+            body: JSON.stringify({ uid: cr.uid }),
+          });
+          toast.success("CR deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete CR.");
+          throw error;
+        }
+      },
+    });
 
   return (
     <div className="space-y-6">
@@ -226,8 +231,8 @@ const deleteCr = async (uid: string) => {
                       <Button variant="outline" size="sm" onClick={() => updateCrStatus(cr.uid, cr.status === "inactive" ? "active" : "inactive")}>
                         {cr.status === "inactive" ? "Activate" : "Deactivate"}
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => resetCrPassword(cr.uid)}>Reset password</Button>
-                      <Button variant="outline" size="sm" onClick={() => deleteCr(cr.uid)}>Delete</Button>
+                      <Button variant="outline" size="sm" onClick={() => setResetTarget(cr)}>Reset password</Button>
+                      <Button variant="outline" size="sm" onClick={() => deleteCr(cr)}>Delete</Button>
                     </div>
                   </div>
                 ))}
@@ -281,7 +286,7 @@ const deleteCr = async (uid: string) => {
                           <TableCell>{stat?.marked ?? 0}</TableCell>
                         </>
                       ); })()}
-                      <TableCell><Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name)}>Edit</Button></TableCell>
+                      <TableCell><Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button></TableCell>
                     </TableRow>
                     );
                   })}
@@ -333,6 +338,41 @@ const deleteCr = async (uid: string) => {
 
       <CreateCrDialog open={crOpen} onOpenChange={setCrOpen} sections={sections} />
       <CreateStudentDialog open={studentOpen} onOpenChange={setStudentOpen} sections={sections} />
+      {editingStudent ? (
+        <EditStudentDialog
+          key={editingStudent.id}
+          student={editingStudent}
+          onOpenChange={(open) => (open ? undefined : setEditingStudent(null))}
+        />
+      ) : null}
+      {resetTarget ? (
+        <ResetPasswordDialog
+          key={resetTarget.uid}
+          open
+          onOpenChange={(open) => (open ? undefined : setResetTarget(null))}
+          targetName={resetTarget.name}
+          onSubmit={async (password) => {
+            try {
+              await apiFetch("/api/accounts", {
+                method: "PATCH",
+                body: JSON.stringify({ uid: resetTarget.uid, password }),
+              });
+              toast.success("CR password reset");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "Could not reset password.");
+              throw error;
+            }
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        onOpenChange={(open) => (open ? undefined : setPendingConfirm(null))}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
+      />
     </div>
   );
 }

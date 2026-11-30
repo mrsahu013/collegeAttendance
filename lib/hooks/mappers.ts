@@ -1,5 +1,6 @@
 import type { DocumentData } from "firebase/firestore";
 
+import { inferActivityCategory } from "@/lib/activity";
 import type {
   ActivityItem,
   AttendanceDoc,
@@ -158,13 +159,19 @@ export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEnt
 
 export function mapActivity(id: string, data: DocumentData): ActivityItem {
   const tone = data.tone as ActivityItem["tone"];
+  const action = String(data.action ?? "");
+  const stored = data.category as ActivityItem["category"] | undefined;
   return {
     id,
     actor: String(data.actorName ?? "System"),
     role: data.role,
-    action: String(data.action ?? ""),
+    action,
     target: String(data.target ?? ""),
     at: timeAgo(data.createdAt),
+    category:
+      stored === "user" || stored === "structure" || stored === "attendance"
+        ? stored
+        : inferActivityCategory(action),
     tone: tone ?? "default",
   };
 }

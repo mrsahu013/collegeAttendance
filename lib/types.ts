@@ -148,6 +148,8 @@ export interface TrendPoint {
   target: number;
 }
 
+export type ActivityCategory = "user" | "structure" | "attendance";
+
 export interface ActivityItem {
   id: string;
   actor: string;
@@ -155,6 +157,7 @@ export interface ActivityItem {
   action: string;
   target: string;
   at: string;
+  category: ActivityCategory;
   tone: "default" | "success" | "warning" | "danger";
 }
 

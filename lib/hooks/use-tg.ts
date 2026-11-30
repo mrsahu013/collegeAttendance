@@ -4,9 +4,22 @@ import { useMemo } from "react";
 import { collection, limit, query, where } from "firebase/firestore";
 
 import { db } from "@/lib/firebase/client";
-import { useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveQueries, useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
 import { mapAttendance, mapSection, mapStudent, mapUser } from "./mappers";
+
+// Firestore allows at most 30 values in an "in" filter. A teacher with more
+// sections is rare today, but chunking keeps the dashboard correct as the
+// platform grows.
+const IN_CHUNK_SIZE = 30;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+}
 
 export function useTgData(user: SessionUser | null) {
   const sectionsQuery = useMemo(
@@ -22,47 +35,65 @@ export function useTgData(user: SessionUser | null) {
 
   const sections = useMemo(() => sectionsLive.data ?? [], [sectionsLive.data]);
   const sectionIds = useMemo(() => sections.map((section) => section.id), [sections]);
-  const hasSections = sectionIds.length > 0;
+  const sectionChunks = useMemo(() => chunk(sectionIds, IN_CHUNK_SIZE), [sectionIds]);
 
-  const studentsQuery = useMemo(
+  const studentsQueries = useMemo(
     () =>
-      hasSections && sectionIds.length > 0
-        ? query(collection(db, "students"), where("sectionId", "in", sectionIds))
-        : null,
-    [hasSections, sectionIds],
+      sectionChunks.map((ids) =>
+        query(collection(db, "students"), where("sectionId", "in", ids)),
+      ),
+    [sectionChunks],
   );
-  const studentsLive = useLiveQuery(studentsQuery, (snap) =>
+  const studentsLive = useLiveQueries(studentsQueries, (snap) =>
     snap.docs.map((d) => mapStudent(d.id, d.data())),
   );
 
-  const usersQuery = useMemo(
+  const usersQueries = useMemo(
     () =>
-      hasSections && sectionIds.length > 0
-        ? query(collection(db, "users"), where("sectionId", "in", sectionIds))
-        : null,
-    [hasSections, sectionIds],
+      sectionChunks.map((ids) =>
+        query(collection(db, "users"), where("sectionId", "in", ids)),
+      ),
+    [sectionChunks],
   );
-  const usersLive = useLiveQuery(usersQuery, (snap) =>
+  const usersLive = useLiveQueries(usersQueries, (snap) =>
     snap.docs.map((d) => mapUser(d.id, d.data())),
   );
 
-  const attendanceQuery = useMemo(
+  const attendanceQueries = useMemo(
     () =>
-      hasSections && sectionIds.length > 0
-        ? query(collection(db, "attendance"), where("sectionId", "in", sectionIds), limit(300))
-        : null,
-    [hasSections, sectionIds],
+      sectionChunks.map((ids) =>
+        query(
+          collection(db, "attendance"),
+          where("sectionId", "in", ids),
+          limit(300),
+        ),
+      ),
+    [sectionChunks],
   );
-  const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
-    snap.docs.map((d) => mapAttendance(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date)),
+  const attendanceLive = useLiveQueries(attendanceQueries, (snap) =>
+    snap.docs.map((d) => mapAttendance(d.id, d.data())),
+  );
+
+  const students = useMemo(
+    () =>
+      [...(studentsLive.data ?? [])].sort((a, b) =>
+        a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }),
+      ),
+    [studentsLive.data],
+  );
+
+  const attendance = useMemo(
+    () =>
+      [...(attendanceLive.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
+    [attendanceLive.data],
   );
 
   return {
     sections,
-    students: studentsLive.data ?? [],
+    students,
     users: usersLive.data ?? [],
     crs: (usersLive.data ?? []).filter((account) => account.role === "cr"),
-    attendance: attendanceLive.data ?? [],
+    attendance,
     loading:
       sectionsLive.loading ||
       studentsLive.loading ||

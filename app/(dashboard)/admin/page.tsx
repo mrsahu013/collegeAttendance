@@ -16,11 +16,13 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth-context";
+import { activityCategoryLabel, isUserActivity } from "@/lib/activity";
 
 import { AttendanceDonut } from "@/components/charts/attendance-donut";
 import { BranchBars } from "@/components/charts/branch-bars";
 import { AttendanceBadge, RoleBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { HowItWorks } from "@/components/dashboard/how-it-works";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +44,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ResetPasswordDialog } from "@/components/ui/reset-password-dialog";
 import {
   Select,
   SelectContent,
@@ -92,54 +96,110 @@ export default function AdminPage() {
   const [collegeOpen, setCollegeOpen] = React.useState(false);
   const [branchOpen, setBranchOpen] = React.useState(false);
   const [hodOpen, setHodOpen] = React.useState(false);
+  const [editingCollege, setEditingCollege] = React.useState<College | null>(null);
+  const [editingBranch, setEditingBranch] = React.useState<Branch | null>(null);
+  const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
+  const [pendingConfirm, setPendingConfirm] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel?: string;
+    action: () => Promise<void>;
+  } | null>(null);
+  const [activityFilter, setActivityFilter] = React.useState<
+    "user" | "attendance" | "all"
+  >("user");
 
   const { user } = useAuth();
 
-  const editCollege = async (id: string, name: string, code: string, city: string) => {
-    const nName = prompt("College name:", name); if (nName === null) return;
-    const nCode = prompt("College code:", code); if (nCode === null) return;
-    const nCity = prompt("City:", city); if (nCity === null) return;
-    try { await apiFetch("/api/colleges", { method: "PATCH", body: JSON.stringify({ collegeId: id, name: nName, code: nCode, city: nCity }) }); toast.success("College updated"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update college."); }
-  };
-  const deleteCollege = async (id: string, name: string) => {
-    if (!confirm(`Delete college "${name}"? Delete its branches first.`)) return;
-    try { await apiFetch("/api/colleges", { method: "DELETE", body: JSON.stringify({ collegeId: id }) }); toast.success("College deleted"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete college."); }
-  };
-  const editBranch = async (id: string, name: string, code: string) => {
-    const nName = prompt("Branch name:", name); if (nName === null) return;
-    const nCode = prompt("Branch code:", code); if (nCode === null) return;
-    try { await apiFetch("/api/branches", { method: "PATCH", body: JSON.stringify({ branchId: id, name: nName, code: nCode }) }); toast.success("Branch updated"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update branch."); }
-  };
-  const deleteBranch = async (id: string, name: string) => {
-    if (!confirm(`Delete branch "${name}"?`)) return;
-    try { await apiFetch("/api/branches", { method: "DELETE", body: JSON.stringify({ branchId: id }) }); toast.success("Branch deleted"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete branch."); }
+  const deleteCollege = (college: College) =>
+    setPendingConfirm({
+      title: `Delete ${college.name}?`,
+      description:
+        "This cannot be undone. Delete the college's branches first, then try again.",
+      action: async () => {
+        try {
+          await apiFetch("/api/colleges", {
+            method: "DELETE",
+            body: JSON.stringify({ collegeId: college.id }),
+          });
+          toast.success("College deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete college.");
+          throw error;
+        }
+      },
+    });
+
+  const deleteBranch = (branch: Branch) =>
+    setPendingConfirm({
+      title: `Delete ${branch.name}?`,
+      description: "This cannot be undone. Existing classes and accounts are not removed.",
+      action: async () => {
+        try {
+          await apiFetch("/api/branches", {
+            method: "DELETE",
+            body: JSON.stringify({ branchId: branch.id }),
+          });
+          toast.success("Branch deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete branch.");
+          throw error;
+        }
+      },
+    });
+
+  const updateHodStatus = async (uid: string, status: "active" | "inactive") => {
+    try {
+      await apiFetch("/api/accounts", {
+        method: "PATCH",
+        body: JSON.stringify({ uid, status }),
+      });
+      toast.success(status === "inactive" ? "HOD deactivated" : "HOD activated");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update HOD.");
+    }
   };
 
-const updateHodStatus = async (uid: string, status: "active" | "inactive") => {
-    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, status }) }); toast.success(status === "inactive" ? "HOD deactivated" : "HOD activated"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update HOD."); }
-  };
-  const resetHodPassword = async (uid: string) => {
-    const password = prompt("New password for this HOD (min 6 chars):"); if (!password) return;
-    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, password }) }); toast.success("Password reset"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
-  };
-  const deleteHod = async (uid: string, name: string) => {
-    if (!confirm(`Delete HOD "${name}"? Its TGs and CRs will be removed too.`)) return;
-    try { await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) }); toast.success("HOD deleted"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete HOD."); }
-  };
+  const deleteHod = (hod: UserProfile) =>
+    setPendingConfirm({
+      title: `Delete ${hod.name}?`,
+      description:
+        "The HOD account, its TGs and their CRs will be removed. This cannot be undone.",
+      action: async () => {
+        try {
+          await apiFetch("/api/accounts", {
+            method: "DELETE",
+            body: JSON.stringify({ uid: hod.uid }),
+          });
+          toast.success("HOD deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete HOD.");
+          throw error;
+        }
+      },
+    });
 
-const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
+  const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
   const branchList = React.useMemo(() => branches.data ?? [], [branches.data]);
-    const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
+  const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
   const userList = React.useMemo(() => users.data ?? [], [users.data]);
   const activityList = React.useMemo(() => activity.data ?? [], [activity.data]);
   const attendanceList = React.useMemo(() => attendance.data ?? [], [attendance.data]);
+
+  const userActivity = React.useMemo(
+    () => activityList.filter((item) => isUserActivity(item.category)),
+    [activityList],
+  );
+  const attendanceActivity = React.useMemo(
+    () => activityList.filter((item) => item.category === "attendance"),
+    [activityList],
+  );
+  const visibleActivity =
+    activityFilter === "all"
+      ? activityList
+      : activityFilter === "attendance"
+        ? attendanceActivity
+        : userActivity;
 
   const loading =
     colleges.loading ||
@@ -207,9 +267,9 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
             : tab === "hods"
               ? "HOD accounts"
               : tab === "analytics"
-                ? "Platform analytics"
+                ? "Attendance analytics"
                 : tab === "activity"
-                  ? "Activity log"
+                  ? "User activity"
                   : `Welcome, ${user?.name ?? "admin"}`
         }
         description={
@@ -220,7 +280,7 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
               : tab === "analytics"
                 ? "Live attendance across every college and branch."
                 : tab === "activity"
-                  ? "Every account and attendance action performed by your team."
+                  ? "Account, role and campus-setup changes. Attendance marking is reported separately under Attendance analytics."
                   : "Manage colleges, branches, HOD accounts and monitor attendance across the platform."
         }
         actions={
@@ -253,7 +313,6 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
             <StatCard label="Colleges" value={stats.colleges} icon={Building2} hint={`${stats.branches} branches`} />
             <StatCard label="Students" value={stats.students} icon={Users} tone="sky" hint={`${stats.sections} sections`} />
             <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint={`HOD ${stats.hods} · TG ${stats.tgs} · CR ${stats.crs}`} />
-            <StatCard label="HODs" value={stats.hods} icon={UserCog} hint="department heads" />
             <StatCard
               label="Average attendance"
               value={stats.attendance ? `${stats.attendance}%` : "—"}
@@ -263,11 +322,13 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
             />
           </div>
 
-<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard label="HOD" value={stats.hods} icon={UserCog} hint="department heads" />
             <StatCard label="TG" value={stats.tgs} icon={Users} tone="violet" hint="teacher guardians" />
             <StatCard label="CR" value={stats.crs} icon={Users} tone="sky" hint="class representatives" />
           </div>
+
+          <HowItWorks />
 
           <AdminLinksSection userList={userList} branchList={branchList} sectionList={sectionList} />
 
@@ -287,15 +348,18 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
 
           <Card>
             <CardHeader>
-              <CardTitle>Recent activity</CardTitle>
-              <CardDescription>Latest changes made by administrators and staff.</CardDescription>
+              <CardTitle>Recent user activity</CardTitle>
+              <CardDescription>
+                Latest account and setup changes. Attendance marking is reported under
+                Attendance analytics.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              {activityList.length === 0 ? (
-                <EmptyState icon={Activity} title="No activity yet" description="Actions will appear here as your team sets up the platform." />
+              {userActivity.length === 0 ? (
+                <EmptyState icon={Activity} title="No user activity yet" description="Account and setup actions will appear here as your team builds the platform." />
               ) : (
                 <ul className="space-y-3">
-                  {activityList.slice(0, 6).map((item) => (
+                  {userActivity.slice(0, 6).map((item) => (
                     <li key={item.id} className="flex items-start gap-3 rounded-lg border px-3 py-2.5">
                       <span className="mt-1 size-2 rounded-full bg-primary" />
                       <div className="min-w-0">
@@ -344,8 +408,8 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
                       </CardDescription>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" onClick={() => editCollege(college.id, college.name, college.code, college.city)}>Edit</Button>
-                      <Button variant="outline" size="sm" onClick={() => deleteCollege(college.id, college.name)}>Delete</Button>
+                      <Button variant="outline" size="sm" onClick={() => setEditingCollege(college)}>Edit</Button>
+                      <Button variant="outline" size="sm" onClick={() => deleteCollege(college)}>Delete</Button>
                       <Button variant="outline" size="sm" onClick={() => setBranchOpen(true)}>
                         <Plus className="size-3.5" />
                         Branch
@@ -367,8 +431,8 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
                               {branch.hodName ? ` · HOD ${branch.hodName}` : " · HOD not assigned"}
                             </p>
                             <div className="mt-2 flex gap-2">
-                              <Button variant="outline" size="sm" onClick={() => editBranch(branch.id, branch.name, branch.code)}>Edit</Button>
-                              <Button variant="outline" size="sm" onClick={() => deleteBranch(branch.id, branch.name)}>Delete</Button>
+                              <Button variant="outline" size="sm" onClick={() => setEditingBranch(branch)}>Edit</Button>
+                              <Button variant="outline" size="sm" onClick={() => deleteBranch(branch)}>Delete</Button>
                             </div>
                           </div>
                         ))}
@@ -431,8 +495,8 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
                         </TableCell>
                         <TableCell className="flex flex-wrap gap-2">
                           <Button variant="outline" size="sm" onClick={() => updateHodStatus(user.uid, user.status === "inactive" ? "active" : "inactive")}>{user.status === "inactive" ? "Activate" : "Deactivate"}</Button>
-                          <Button variant="outline" size="sm" onClick={() => resetHodPassword(user.uid)}>Reset password</Button>
-                          <Button variant="outline" size="sm" onClick={() => deleteHod(user.uid, user.name)}>Delete</Button>
+                          <Button variant="outline" size="sm" onClick={() => setResetTarget(user)}>Reset password</Button>
+                          <Button variant="outline" size="sm" onClick={() => deleteHod(user)}>Delete</Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -519,24 +583,62 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
       {tab === "activity" ? (
         <Card>
           <CardHeader>
-            <CardTitle>Activity log</CardTitle>
-            <CardDescription>Account and attendance changes, newest first.</CardDescription>
+            <CardTitle>User activity</CardTitle>
+            <CardDescription>
+              Account, role and campus-setup changes. Attendance marking is kept
+              separately so account work is never buried under daily marks.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            {activityList.length === 0 ? (
-              <EmptyState icon={Activity} title="No activity yet" description="Actions performed in the platform will be listed here." />
+            <div className="mb-4 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={activityFilter === "user" ? "default" : "outline"}
+                onClick={() => setActivityFilter("user")}
+              >
+                User &amp; setup ({userActivity.length})
+              </Button>
+              <Button
+                size="sm"
+                variant={activityFilter === "attendance" ? "default" : "outline"}
+                onClick={() => setActivityFilter("attendance")}
+              >
+                Attendance ({attendanceActivity.length})
+              </Button>
+              <Button
+                size="sm"
+                variant={activityFilter === "all" ? "default" : "outline"}
+                onClick={() => setActivityFilter("all")}
+              >
+                All ({activityList.length})
+              </Button>
+            </div>
+
+            {visibleActivity.length === 0 ? (
+              <EmptyState
+                icon={Activity}
+                title={activityFilter === "attendance" ? "No attendance activity yet" : "No user activity yet"}
+                description={
+                  activityFilter === "attendance"
+                    ? "Attendance marks will appear here once CRs start marking sessions."
+                    : "Account creation, edits, deactivations and campus setup will appear here."
+                }
+              />
             ) : (
               <ul className="divide-y">
-                {activityList.map((item) => (
+                {visibleActivity.map((item) => (
                   <li key={item.id} className="flex items-start gap-3 py-3">
                     <RoleBadge role={item.role} />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm">
                         <span className="font-medium">{item.actor}</span> {item.action}{" "}
                         <span className="text-muted-foreground">{item.target}</span>
                       </p>
                       <p className="text-[11px] text-muted-foreground">{item.at}</p>
                     </div>
+                    <span className="rounded-full border px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {activityCategoryLabel[item.category]}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -559,6 +661,48 @@ const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
         onOpenChange={setHodOpen}
         colleges={collegeList}
         branches={branchList}
+      />
+      {editingCollege ? (
+        <EditCollegeDialog
+          key={editingCollege.id}
+          college={editingCollege}
+          onOpenChange={(open) => (open ? undefined : setEditingCollege(null))}
+        />
+      ) : null}
+      {editingBranch ? (
+        <EditBranchDialog
+          key={editingBranch.id}
+          branch={editingBranch}
+          onOpenChange={(open) => (open ? undefined : setEditingBranch(null))}
+        />
+      ) : null}
+      {resetTarget ? (
+        <ResetPasswordDialog
+          key={resetTarget.uid}
+          open
+          onOpenChange={(open) => (open ? undefined : setResetTarget(null))}
+          targetName={resetTarget.name}
+          onSubmit={async (password) => {
+            try {
+              await apiFetch("/api/accounts", {
+                method: "PATCH",
+                body: JSON.stringify({ uid: resetTarget.uid, password }),
+              });
+              toast.success("Password reset");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "Could not reset password.");
+              throw error;
+            }
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        onOpenChange={(open) => (open ? undefined : setPendingConfirm(null))}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
       />
     </div>
   );
@@ -879,6 +1023,164 @@ function CreateHodDialog({
             <Button type="submit" disabled={submitting || !form.branchId}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create HOD
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditCollegeDialog({
+  college,
+  onOpenChange,
+}: {
+  college: College;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [form, setForm] = React.useState({
+    name: college.name,
+    code: college.code,
+    city: college.city,
+  });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/colleges", {
+        method: "PATCH",
+        body: JSON.stringify({
+          collegeId: college.id,
+          name: form.name,
+          code: form.code,
+          city: form.city,
+        }),
+      });
+      toast.success("College updated");
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update college.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit college</DialogTitle>
+          <DialogDescription>Update the college name, code or city.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-college-name">College name</Label>
+            <Input
+              id="edit-college-name"
+              required
+              value={form.name}
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="edit-college-code">Code</Label>
+              <Input
+                id="edit-college-code"
+                required
+                value={form.code}
+                onChange={(event) => setForm({ ...form, code: event.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-college-city">City</Label>
+              <Input
+                id="edit-college-city"
+                required
+                value={form.city}
+                onChange={(event) => setForm({ ...form, city: event.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Save changes
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditBranchDialog({
+  branch,
+  onOpenChange,
+}: {
+  branch: Branch;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [form, setForm] = React.useState({ name: branch.name, code: branch.code });
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/branches", {
+        method: "PATCH",
+        body: JSON.stringify({ branchId: branch.id, name: form.name, code: form.code }),
+      });
+      toast.success("Branch updated");
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update branch.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit branch</DialogTitle>
+          <DialogDescription>Update the branch name or code.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="edit-branch-name">Branch name</Label>
+              <Input
+                id="edit-branch-name"
+                required
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-branch-code">Code</Label>
+              <Input
+                id="edit-branch-code"
+                required
+                value={form.code}
+                onChange={(event) => setForm({ ...form, code: event.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Save changes
             </Button>
           </DialogFooter>
         </form>

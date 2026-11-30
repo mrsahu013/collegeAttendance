@@ -54,7 +54,7 @@ export function useAllSections() {
   return useLiveQuery(q, (snap) => snap.docs.map((d) => mapSection(d.id, d.data())));
 }
 
-export function useActivityLogs(count = 60) {
+export function useActivityLogs(count = 120) {
   const q = useMemo(
     () => query(collection(db, "activity_logs"), orderBy("createdAt", "desc"), limit(count)),
     [count],

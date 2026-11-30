@@ -153,6 +153,7 @@ export async function POST(request: Request) {
         role,
         action: snap.exists ? "updated attendance" : "marked attendance",
         target: `${context.sectionName} · ${date}`,
+        category: "attendance",
         collegeId: context.collegeId,
         branchId: context.branchId,
         createdAt: now,

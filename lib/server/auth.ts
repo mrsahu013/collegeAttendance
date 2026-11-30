@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import type { DocumentData } from "firebase-admin/firestore";
 
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
-import type { Role, UserProfile } from "@/lib/types";
+import { inferActivityCategory } from "@/lib/activity";
+import type { ActivityCategory, Role, UserProfile } from "@/lib/types";
 
 export class ApiError extends Error {
   status: number;
@@ -95,12 +96,14 @@ export async function logActivity(input: {
   role: Role;
   action: string;
   target: string;
+  category?: ActivityCategory;
   collegeId?: string;
   branchId?: string;
 }) {
   const db = adminDb();
   await db.collection("activity_logs").add({
     ...input,
+    category: input.category ?? inferActivityCategory(input.action),
     createdAt: new Date(),
   });
 }

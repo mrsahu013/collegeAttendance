@@ -9,9 +9,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { accountNav, navItems, roleMeta } from "@/lib/nav";
+import { accountNav, navGroups, roleMeta, type NavItem } from "@/lib/nav";
 import { useAuth } from "@/lib/auth-context";
-import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function isActive(
@@ -27,19 +26,19 @@ function isActive(
 }
 
 function NavLinks({
-  role,
+  items,
   pathname,
   currentTab,
   onNavigate,
 }: {
-  role: Role;
+  items: NavItem[];
   pathname: string;
   currentTab: string | null;
   onNavigate?: () => void;
 }) {
   return (
     <nav className="space-y-1">
-      {navItems[role].map((item) => {
+      {items.map((item) => {
         const active = isActive(pathname, currentTab, item.href, item.tab);
         return (
           <Link
@@ -116,15 +115,19 @@ function SidebarBody({
       </div>
 
       <div className="mt-6 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.18em] text-sidebar-foreground/35 uppercase">
-          Workspace
-        </p>
-        <NavLinks
-          role={user.role}
-          pathname={pathname}
-          currentTab={currentTab}
-          onNavigate={onNavigate}
-        />
+        {navGroups[user.role].map((group) => (
+          <div key={group.label} className="mb-5 last:mb-0">
+            <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.18em] text-sidebar-foreground/35 uppercase">
+              {group.label}
+            </p>
+            <NavLinks
+              items={group.items}
+              pathname={pathname}
+              currentTab={currentTab}
+              onNavigate={onNavigate}
+            />
+          </div>
+        ))}
 
         <p className="mt-6 mb-2 px-3 text-[10px] font-semibold tracking-[0.18em] text-sidebar-foreground/35 uppercase">
           Account

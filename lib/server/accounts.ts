@@ -265,6 +265,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
         role: caller.role,
         action: `created ${role.toUpperCase()} account`,
         target: name,
+        category: "user",
         collegeId: collegeId || caller.collegeId || "",
         branchId: branchId || caller.branchId || "",
         createdAt: now,

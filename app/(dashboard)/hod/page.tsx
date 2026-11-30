@@ -16,14 +16,17 @@ import { toast } from "sonner";
 
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
+import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ResetPasswordDialog } from "@/components/ui/reset-password-dialog";
 import {
   Select,
   SelectContent,
@@ -39,7 +42,7 @@ import { percentage } from "@/lib/hooks/mappers";
 import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
 import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
-import type { ClassRoom, Section, Student } from "@/lib/types";
+import type { ClassRoom, Section, Student, UserProfile } from "@/lib/types";
 import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
 
 export default function HodPage() {
@@ -58,10 +61,19 @@ export default function HodPage() {
     error,
   } = useHodData(user);
 
-    const [sectionOpen, setSectionOpen] = React.useState(false);
+  const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
+  const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
+  const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
+  const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
+  const [pendingConfirm, setPendingConfirm] = React.useState<{
+    title: string;
+    description: string;
+    confirmLabel?: string;
+    action: () => Promise<void>;
+  } | null>(null);
 
     const sortedSections = React.useMemo(() => {
     const sem = (classId: string) => {
@@ -93,21 +105,84 @@ const branchTgs = React.useMemo(
     try { await apiFetch("/api/assignments", { method: "POST", body: JSON.stringify({ type: "tg", sectionId, uid, action: "unassign" }) }); toast.success("Section unassigned"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not unassign section."); }
   };
-const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
+  const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
     try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, status }) }); toast.success(status === "inactive" ? "Teacher deactivated" : "Teacher activated"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not update teacher."); }
   };
-  const resetTgPassword = async (uid: string) => {
-    const password = prompt("New password for this teacher (min 6 chars):");
-    if (!password) return;
-    try { await apiFetch("/api/accounts", { method: "PATCH", body: JSON.stringify({ uid, password }) }); toast.success("Password reset"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not reset password."); }
-  };
-  const deleteTg = async (uid: string) => {
-    if (!confirm("Delete this teacher account? This cannot be undone.")) return;
-    try { await apiFetch("/api/accounts", { method: "DELETE", body: JSON.stringify({ uid }) }); toast.success("Teacher deleted"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete teacher."); }
-  };
+  const deleteTg = (teacher: UserProfile) =>
+    setPendingConfirm({
+      title: `Delete ${teacher.name}?`,
+      description:
+        "The teacher account and the CRs in their assigned sections will be removed. This cannot be undone.",
+      action: async () => {
+        try {
+          await apiFetch("/api/accounts", {
+            method: "DELETE",
+            body: JSON.stringify({ uid: teacher.uid }),
+          });
+          toast.success("Teacher deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete teacher.");
+          throw error;
+        }
+      },
+    });
+
+  const deleteSection = (section: Section) =>
+    setPendingConfirm({
+      title: `Delete section ${section.name}?`,
+      description:
+        "Remove this section's students first. The linked class stays until you delete it separately.",
+      action: async () => {
+        try {
+          await apiFetch("/api/sections", {
+            method: "DELETE",
+            body: JSON.stringify({ sectionId: section.id }),
+          });
+          toast.success("Section deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete section.");
+          throw error;
+        }
+      },
+    });
+
+  const deleteClass = (classDoc: ClassRoom) =>
+    setPendingConfirm({
+      title: `Delete ${classLabel(classDoc)}?`,
+      description: "Delete this class's sections first. This cannot be undone.",
+      action: async () => {
+        try {
+          await apiFetch("/api/classes", {
+            method: "DELETE",
+            body: JSON.stringify({ classId: classDoc.id }),
+          });
+          toast.success("Class deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete class.");
+          throw error;
+        }
+      },
+    });
+
+  const deleteStudent = (student: Student) =>
+    setPendingConfirm({
+      title: `Delete ${student.name}?`,
+      description:
+        "The student login and record will be removed. Past attendance entries stay in the section history.",
+      action: async () => {
+        try {
+          await apiFetch("/api/students", {
+            method: "DELETE",
+            body: JSON.stringify({ studentId: student.id }),
+          });
+          toast.success("Student deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete student.");
+          throw error;
+        }
+      },
+    });
 
 
   const totals = React.useMemo(
@@ -291,13 +366,13 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.branchName}</p>
                     <div className="mt-2 rounded-lg border border-dashed p-2">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Assigned sections</p>
-                      {sections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).length === 0 ? (
+                      {sortedSections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).length === 0 ? (
                         <p className="mt-1 text-[11px] text-muted-foreground">No sections assigned.</p>
                       ) : (
                         <div className="mt-1 flex flex-wrap gap-1.5">
-                          {sections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
+                          {sortedSections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
                             <span key={sec.id} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]">
-                              {sec.name}
+                              {sectionLabel(sec, classes)}
                               <button type="button" title="Unassign" onClick={() => unassignTg(sec.id, teacher.uid)} className="text-rose-600 hover:text-rose-700">×</button>
                             </span>
                           ))}
@@ -307,8 +382,8 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                         <Select onValueChange={(sectionId) => assignTg(sectionId, teacher.uid)}>
                           <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Add section…" /></SelectTrigger>
                           <SelectContent>
-                            {sections.filter((sec) => !(sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
-                              <SelectItem key={sec.id} value={sec.id}>{sec.name}</SelectItem>
+                            {sortedSections.filter((sec) => !(sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
+                              <SelectItem key={sec.id} value={sec.id}>{sectionLabel(sec, classes)}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -318,8 +393,8 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                       <Button variant="outline" size="sm" onClick={() => updateTgStatus(teacher.uid, teacher.status === "inactive" ? "active" : "inactive")}>
                         {teacher.status === "inactive" ? "Activate" : "Deactivate"}
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => resetTgPassword(teacher.uid)}>Reset password</Button>
-                      <Button variant="outline" size="sm" onClick={() => deleteTg(teacher.uid)}>Delete</Button>
+                      <Button variant="outline" size="sm" onClick={() => setResetTarget(teacher)}>Reset password</Button>
+                      <Button variant="outline" size="sm" onClick={() => deleteTg(teacher)}>Delete</Button>
                     </div>
                   </div>
                 ))}
@@ -351,7 +426,7 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                   <p>{section.studentCount} students enrolled</p>
                   <p>{section.tgUids.length} assigned teacher guardian{section.tgUids.length === 1 ? "" : "s"}</p>
                   <p>{section.crUids.length} assigned CR{section.crUids.length === 1 ? "" : "s"}</p>
-                  <Button variant="outline" size="sm" onClick={(event) => { event.stopPropagation(); deleteSection(section.id); }}>
+                  <Button variant="outline" size="sm" onClick={(event) => { event.stopPropagation(); deleteSection(section); }}>
                     Delete section
                   </Button>
                 </CardContent>
@@ -366,8 +441,8 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                   <CardTitle className="text-sm">{classLabel(classDoc)}</CardTitle>
                   <CardDescription>{sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
                   <div className="mt-2 flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => editClass(classDoc.id, classDoc.name, classDoc.semester)}>Edit class</Button>
-                    <Button variant="outline" size="sm" onClick={() => deleteClass(classDoc.id)}>
+                    <Button variant="outline" size="sm" onClick={() => setEditingClass(classDoc)}>Edit class</Button>
+                    <Button variant="outline" size="sm" onClick={() => deleteClass(classDoc)}>
                       Delete class
                     </Button>
                   </div>
@@ -418,8 +493,8 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
                       <TableCell>{(() => { const sec = sections.find((entry) => entry.id === student.sectionId); const cls = classes.find((c) => c.id === (sec?.classId ?? student.classId)); return `${cls?.name ?? "Class"} · ${sec?.name ?? student.sectionId} · Sem ${cls?.semester ?? "?"}`; })()}</TableCell>
                       <TableCell><StatusBadge status={student.status} /></TableCell>
                       <TableCell className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => editStudent(student.id, student.name, student.rollNumber)}>Edit</Button>
-                        <Button variant="outline" size="sm" onClick={() => deleteStudent(student.id)}>Delete</Button>
+                        <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
+                        <Button variant="outline" size="sm" onClick={() => deleteStudent(student)}>Delete</Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -483,58 +558,140 @@ const updateTgStatus = async (uid: string, status: "active" | "inactive") => {
       <CreateStudentDialog
         open={studentOpen}
         onOpenChange={setStudentOpen}
-        sections={sections}
+        sections={sortedSections}
         classes={classes}
       />
       <BulkAddStudentsDialog
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        sections={sections}
+        sections={sortedSections}
         classes={classes}
       />
       <CreateTgDialog
         open={tgOpen}
         onOpenChange={setTgOpen}
-        sections={sections}
+        sections={sortedSections}
+        classes={classes}
+      />
+      {editingStudent ? (
+        <EditStudentDialog
+          key={editingStudent.id}
+          student={editingStudent}
+          onOpenChange={(open) => (open ? undefined : setEditingStudent(null))}
+        />
+      ) : null}
+      {editingClass ? (
+        <EditClassDialog
+          key={editingClass.id}
+          classDoc={editingClass}
+          onOpenChange={(open) => (open ? undefined : setEditingClass(null))}
+        />
+      ) : null}
+      {resetTarget ? (
+        <ResetPasswordDialog
+          key={resetTarget.uid}
+          open
+          onOpenChange={(open) => (open ? undefined : setResetTarget(null))}
+          targetName={resetTarget.name}
+          onSubmit={async (password) => {
+            try {
+              await apiFetch("/api/accounts", {
+                method: "PATCH",
+                body: JSON.stringify({ uid: resetTarget.uid, password }),
+              });
+              toast.success("Password reset");
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : "Could not reset password.");
+              throw error;
+            }
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        onOpenChange={(open) => (open ? undefined : setPendingConfirm(null))}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description ?? ""}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
       />
     </div>
   );
 }
 
-function deleteSection(sectionId: string) {
-  if (!confirm("Delete this section?")) return;
-  apiFetch(`/api/sections`, { method: "DELETE", body: JSON.stringify({ sectionId }) })
-    .then(() => toast.success("Section deleted"))
-    .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete section"));
-}
+function EditClassDialog({
+  classDoc,
+  onOpenChange,
+}: {
+  classDoc: ClassRoom;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [name, setName] = React.useState(classDoc.name);
+  const [semester, setSemester] = React.useState(classDoc.semester);
+  const [submitting, setSubmitting] = React.useState(false);
 
-const editStudent = async (studentId: string, currentName: string, currentRoll: string) => {
-    const name = prompt("Student name:", currentName);
-    if (name === null) return;
-    const rollNumber = prompt("Roll number:", currentRoll);
-    if (rollNumber === null) return;
-    if (!name.trim() || !rollNumber.trim()) return;
-    try { await apiFetch("/api/students", { method: "PATCH", body: JSON.stringify({ studentId, name, rollNumber }) }); toast.success("Student updated"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update student."); }
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/classes", {
+        method: "PATCH",
+        body: JSON.stringify({ classId: classDoc.id, name, semester }),
+      });
+      toast.success("Class updated");
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update class.");
+    } finally {
+      setSubmitting(false);
+    }
   };
-  const deleteStudent = async (studentId: string) => {
-    if (!confirm("Delete this student? This cannot be undone.")) return;
-    try { await apiFetch("/api/students", { method: "DELETE", body: JSON.stringify({ studentId }) }); toast.success("Student deleted"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete student."); }
-  };
-const editClass = async (classId: string, currentName: string, currentSemester: number) => {
-    const name = prompt("Class name:", currentName);
-    if (name === null || !name.trim()) return;
-    const semester = prompt("Semester (1–8):", String(currentSemester));
-    if (semester === null) return;
-    try { await apiFetch("/api/classes", { method: "PATCH", body: JSON.stringify({ classId, name, semester: Number(semester) || 1 }) }); toast.success("Class updated"); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update class."); }
-  };
-function deleteClass(classId: string) {
-  if (!confirm("Delete this class?")) return;
-  apiFetch(`/api/classes`, { method: "DELETE", body: JSON.stringify({ classId }) })
-    .then(() => toast.success("Class deleted"))
-    .catch((e) => toast.error(e instanceof Error ? e.message : "Failed to delete class"));
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit class</DialogTitle>
+          <DialogDescription>
+            Update the class name and semester. All sections in this class follow the
+            new semester in reports.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-class-name">Class name</Label>
+            <Input
+              id="edit-class-name"
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-class-semester">Semester (1–8)</Label>
+            <Input
+              id="edit-class-semester"
+              type="number"
+              min={1}
+              max={8}
+              required
+              value={String(semester)}
+              onChange={(event) => setSemester(Number(event.target.value) || 1)}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting || !name.trim()}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Save changes
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function CreateSectionDialog({
@@ -686,10 +843,12 @@ function CreateTgDialog({
   open,
   onOpenChange,
   sections,
+  classes,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: Section[];
+  classes: ClassRoom[];
 }) {
   const [form, setForm] = React.useState({ name: "", username: "", password: "", sectionIds: [] as string[] });
   const [submitting, setSubmitting] = React.useState(false);
@@ -754,7 +913,7 @@ function CreateTgDialog({
                     onChange={() => toggleSection(section.id)}
                     className="size-4 accent-primary"
                   />
-                  <span className="font-medium">{section.name}</span>
+                  <span className="font-medium">{sectionLabel(section, classes)}</span>
                   <span className="text-muted-foreground">{section.studentCount} students</span>
                 </label>
               ))}

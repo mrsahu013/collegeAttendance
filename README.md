@@ -3,31 +3,107 @@
 Multi-college attendance management platform for administrators, HODs, Teacher
 Guardians (TG), Class Representatives (CR) and students.
 
-**Administrator → HOD → Teacher Guardian (TG) → Class Representative (CR)**
+**Super Admin → College → Branch → HOD → Teacher Guardian (TG) → Class Representative (CR) → Student**
 
 Every section keeps one shared attendance record. Multiple CRs assigned to one
 section see and edit the same live record (saved through a Firestore
 transaction with edit history). TGs supervise assigned sections, HODs oversee a
-branch, and admins operate colleges, branches and accounts across the platform.
+branch, and the Super Admin operates colleges, branches and every account
+across the platform.
 
 Built with Next.js (App Router), Tailwind CSS, shadcn-style UI components, Recharts
 and Firebase (Authentication + Cloud Firestore), plus the Firebase Admin SDK for
 server-side account management.
+
+## How the platform fits together
+
+| Layer | Who | What they do |
+| --- | --- | --- |
+| Super Admin | Platform owner | Creates colleges, branches and one HOD account per branch. Sees account/setup activity and attendance analytics. |
+| College | Container | Holds one or more branches (departments). |
+| Branch | Department | Owned by an HOD. Holds classes, sections and accounts. |
+| HOD | Head of Department | Creates TGs, sections (with semester) and students. Manages TG accounts, resets passwords and reads branch reports. |
+| TG | Teacher Guardian | Supervises assigned sections, creates CRs and reviews per-student attendance. |
+| CR | Class Representative | Marks and edits the shared daily attendance sheet for their section (no separate approval step). |
+| Student | Learner | Signs in with their roll number and sees their own attendance, calendar and reports. |
+
+### One shared record per section
+
+- Attendance document id: `sectionId_date`.
+- Each student is `present`, `absent` or `late`. In reports, `present` and
+  `late` both count as attended.
+- A CR edit writes `attendance_history` and a live activity entry in one
+  Firestore transaction, so co-CRs never overwrite each other silently.
+
+## Navigation map
+
+Navigation is grouped by the question each role is answering: set up → manage
+people → mark attendance → read reports.
+
+### Super Admin
+- **Command centre** → Overview
+- **Campus setup** → Colleges & branches, HOD accounts
+- **Monitoring** → Attendance analytics, User activity
+
+**User activity** is deliberately separate from attendance. It lists account
+creation, edits, deactivations, password resets and campus-setup changes.
+Attendance marking appears under **Attendance analytics**. The Super Admin
+overview shows recent *user* activity so account work is never buried under
+daily attendance marks.
+
+### HOD
+- **Department** → Overview
+- **People** → Teachers, Students
+- **Academics** → Classes & sections
+- **Attendance** → Reports & exports
+
+### TG
+- **Teaching** → Overview, My classes
+- **People** → CR accounts, Students
+- **Attendance** → Marked sessions
+
+### CR
+- **Daily work** → Mark attendance
+- **Class** → Students, Edit history
+- **Insights** → Class reports
+
+### Student
+- **My attendance** → Overview, Calendar
+- **Records** → Subject records, Reports
+
+## Daily workflow
+
+1. **Super Admin** creates a college, adds its branches and creates one HOD per
+   branch.
+2. **HOD** creates Teacher Guardians, adds sections (name + semester; the class
+   is created automatically on the HOD's branch) and adds students.
+3. **HOD / TG** create CR accounts for each section.
+4. **CR** marks attendance for the day. Co-CRs edit the same live record.
+5. **Everyone** reads the same live data: students see their own record, TG and
+   HOD see section/branch reports, and the Super Admin sees platform analytics.
 
 ## Features
 
 - Five role-based dashboards: Super Admin, HOD, TG, CR and Student
 - Multi-college and multi-branch hierarchy created from the admin console
 - HOD creates TGs; HOD and TG can create CRs and add/edit students
+- Section-first setup: section + semester auto-creates the matching class
 - CRs mark and edit attendance without separate approval; shared section record
 - Attendance writes go through `/api/attendance` inside a Firestore transaction,
   producing edit history in `attendance_history` and activity entries
 - Live attendance via Firestore `onSnapshot` (real-time shared records)
+- Attendance activity is separated from account/setup activity for admins
+- Sign-in events, account changes and campus-setup changes appear in the Super
+  Admin user-activity feed
 - Students sign in with their roll number; the initial password is the roll
-  number (zero-padded to six characters) and must be changed after first login
+  number (zero-padded to six characters) and can be changed after first login
 - Reports and analytics: daily / weekly / monthly trends, per branch, college,
   section and student
-- Profile, settings and forced password change flows
+- Per-student present %, present days, absent days and marked days
+- Excel export for HOD branch reports and TG/HOD session detail pages
+- Cascading account actions: deleting or deactivating a TG follows through to
+  the CRs in that TG's sections
+- Profile, settings and voluntary password change flows
 
 ## Getting started
 
@@ -100,3 +176,22 @@ npm run seed:admin
   (Firebase Admin SDK). Client writes to accounts are not trusted.
 - Firestore security rules isolate colleges / branches and scope HOD, TG, CR and
   student reads. Deploy before using the workspace beyond local development.
+
+## Roadmap / future improvements
+
+These are the next changes identified during the hardening pass:
+
+- **Semester rollover:** bulk move a class from Sem N to Sem N+1 and archive the
+  old attendance summary.
+- **Timetable periods:** optional per-period attendance instead of one daily
+  sheet per section.
+- **Low-attendance alerts:** notify students, CRs and TG when a student falls
+  below a configurable threshold.
+- **Parent / guardian view:** a read-only login that can only see one student.
+- **Scheduled reports:** email a weekly HOD/branch Excel report automatically.
+- **Activity export and retention:** download the admin user-activity log and
+  auto-archive entries older than a configurable window.
+- **Bulk account actions:** select multiple CRs/TGs and reset or update them at
+  once.
+- **Offline marking:** queue CR attendance edits while the network is down and
+  sync when the connection returns.

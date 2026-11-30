@@ -118,7 +118,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Profile is loaded by onAuthStateChanged; navigation is handled by the caller
-    // watching `user`. Returning ok is enough — no extra reads here.
+    // watching `user`. Record the sign-in in the admin user-activity feed without
+    // blocking navigation if the log write fails.
+    const signedIn = auth.currentUser;
+    if (signedIn) {
+      void signedIn
+        .getIdToken()
+        .then((token) =>
+          fetch("/api/auth/login", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        )
+        .catch(() => undefined);
+    }
+
     return { ok: true };
   }, []);
 

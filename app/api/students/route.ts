@@ -46,7 +46,14 @@ export async function PATCH(request: Request) {
     const { student } = await loadManagedStudent(caller.profile, studentId);
 
     const name = assertText(body.name, "Student name", 100);
-    const status = body.status === "inactive" ? "inactive" : "active";
+    const status =
+      body.status === "inactive"
+        ? "inactive"
+        : body.status === "active"
+          ? "active"
+          : student.status === "inactive"
+            ? "inactive"
+            : "active";
     const now = new Date();
     const db = adminDb();
 

@@ -26,6 +26,11 @@ export interface NavItem {
   tab?: string;
 }
 
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
 export const roleMeta: Record<
   Role,
   { label: string; short: string; description: string; accent: string }
@@ -62,40 +67,160 @@ export const roleMeta: Record<
   },
 };
 
-export const navItems: Record<Role, NavItem[]> = {
+/**
+ * Navigation is grouped by the question each role is answering.
+ * This keeps the sidebar easy to explain: set up → manage people →
+ * mark attendance → read reports.
+ */
+export const navGroups: Record<Role, NavGroup[]> = {
   admin: [
-    { label: "Overview", href: "/admin", icon: LayoutDashboard },
-    { label: "Colleges", href: "/admin?tab=colleges", icon: Building2, tab: "colleges" },
-    { label: "HOD accounts", href: "/admin?tab=hods", icon: UserCog, tab: "hods" },
-    { label: "Analytics", href: "/admin?tab=analytics", icon: BarChart3, tab: "analytics" },
-    { label: "Activity log", href: "/admin?tab=activity", icon: Activity, tab: "activity" },
+    {
+      label: "Command centre",
+      items: [{ label: "Overview", href: "/admin", icon: LayoutDashboard }],
+    },
+    {
+      label: "Campus setup",
+      items: [
+        {
+          label: "Colleges & branches",
+          href: "/admin?tab=colleges",
+          icon: Building2,
+          tab: "colleges",
+        },
+        {
+          label: "HOD accounts",
+          href: "/admin?tab=hods",
+          icon: UserCog,
+          tab: "hods",
+        },
+      ],
+    },
+    {
+      label: "Monitoring",
+      items: [
+        {
+          label: "Attendance analytics",
+          href: "/admin?tab=analytics",
+          icon: BarChart3,
+          tab: "analytics",
+        },
+        {
+          label: "User activity",
+          href: "/admin?tab=activity",
+          icon: Activity,
+          tab: "activity",
+        },
+      ],
+    },
   ],
   hod: [
-    { label: "Overview", href: "/hod", icon: LayoutDashboard },
-    { label: "Teachers", href: "/hod?tab=teachers", icon: Users, tab: "teachers" },
-    { label: "Classes", href: "/hod?tab=classes", icon: GraduationCap, tab: "classes" },
-    { label: "Students", href: "/hod?tab=students", icon: UserRound, tab: "students" },
-    { label: "Reports", href: "/hod?tab=reports", icon: FileText, tab: "reports" },
+    {
+      label: "Department",
+      items: [{ label: "Overview", href: "/hod", icon: LayoutDashboard }],
+    },
+    {
+      label: "People",
+      items: [
+        { label: "Teachers", href: "/hod?tab=teachers", icon: UserCog, tab: "teachers" },
+        { label: "Students", href: "/hod?tab=students", icon: UserRound, tab: "students" },
+      ],
+    },
+    {
+      label: "Academics",
+      items: [
+        {
+          label: "Classes & sections",
+          href: "/hod?tab=classes",
+          icon: GraduationCap,
+          tab: "classes",
+        },
+      ],
+    },
+    {
+      label: "Attendance",
+      items: [{ label: "Reports & exports", href: "/hod?tab=reports", icon: FileText, tab: "reports" }],
+    },
   ],
   tg: [
-    { label: "Overview", href: "/tg", icon: LayoutDashboard },
-    { label: "My classes", href: "/tg?tab=classes", icon: GraduationCap, tab: "classes" },
-    { label: "CR accounts", href: "/tg?tab=crs", icon: UserCog, tab: "crs" },
-    { label: "Students", href: "/tg?tab=students", icon: Users, tab: "students" },
-    { label: "Attendance", href: "/tg?tab=attendance", icon: ClipboardCheck, tab: "attendance" },
+    {
+      label: "Teaching",
+      items: [
+        { label: "Overview", href: "/tg", icon: LayoutDashboard },
+        { label: "My classes", href: "/tg?tab=classes", icon: GraduationCap, tab: "classes" },
+      ],
+    },
+    {
+      label: "People",
+      items: [
+        { label: "CR accounts", href: "/tg?tab=crs", icon: UserCog, tab: "crs" },
+        { label: "Students", href: "/tg?tab=students", icon: Users, tab: "students" },
+      ],
+    },
+    {
+      label: "Attendance",
+      items: [
+        {
+          label: "Marked sessions",
+          href: "/tg?tab=attendance",
+          icon: ClipboardCheck,
+          tab: "attendance",
+        },
+      ],
+    },
   ],
   cr: [
-    { label: "Attendance", href: "/cr?tab=attendance", icon: ClipboardCheck, tab: "attendance" },
-    { label: "Students", href: "/cr?tab=students", icon: Users, tab: "students" },
-    { label: "History", href: "/cr?tab=history", icon: History, tab: "history" },
-    { label: "Reports", href: "/cr?tab=reports", icon: FileText, tab: "reports" },
+    {
+      label: "Daily work",
+      items: [
+        {
+          label: "Mark attendance",
+          href: "/cr?tab=attendance",
+          icon: ClipboardCheck,
+          tab: "attendance",
+        },
+      ],
+    },
+    {
+      label: "Class",
+      items: [
+        { label: "Students", href: "/cr?tab=students", icon: Users, tab: "students" },
+        { label: "Edit history", href: "/cr?tab=history", icon: History, tab: "history" },
+      ],
+    },
+    {
+      label: "Insights",
+      items: [{ label: "Class reports", href: "/cr?tab=reports", icon: FileText, tab: "reports" }],
+    },
   ],
   student: [
-    { label: "Overview", href: "/student", icon: LayoutDashboard },
-    { label: "Calendar", href: "/student?tab=calendar", icon: CalendarDays, tab: "calendar" },
-    { label: "Records", href: "/student?tab=records", icon: BookOpen, tab: "records" },
-    { label: "Reports", href: "/student?tab=reports", icon: FileText, tab: "reports" },
+    {
+      label: "My attendance",
+      items: [
+        { label: "Overview", href: "/student", icon: LayoutDashboard },
+        { label: "Calendar", href: "/student?tab=calendar", icon: CalendarDays, tab: "calendar" },
+      ],
+    },
+    {
+      label: "Records",
+      items: [
+        { label: "Subject records", href: "/student?tab=records", icon: BookOpen, tab: "records" },
+        { label: "Reports", href: "/student?tab=reports", icon: FileText, tab: "reports" },
+      ],
+    },
   ],
+};
+
+function flatten(groups: NavGroup[]) {
+  return groups.flatMap((group) => group.items);
+}
+
+/** Flat list kept for search / command palette use. */
+export const navItems: Record<Role, NavItem[]> = {
+  admin: flatten(navGroups.admin),
+  hod: flatten(navGroups.hod),
+  tg: flatten(navGroups.tg),
+  cr: flatten(navGroups.cr),
+  student: flatten(navGroups.student),
 };
 
 export const accountNav: NavItem[] = [

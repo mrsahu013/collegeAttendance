@@ -53,6 +53,54 @@ export function useLiveQuery<T>(
   return { data, loading, error };
 }
 
+export function useLiveQueries<T>(
+  queryRefs: Query<DocumentData>[] | null,
+  map: (snapshot: QuerySnapshot<DocumentData>) => T[],
+) {
+  const mapRef = React.useRef(map);
+
+  React.useEffect(() => {
+    mapRef.current = map;
+  }, [map]);
+
+  const [data, setData] = React.useState<T[] | null>(null);
+  const [loading, setLoading] = React.useState(Boolean(queryRefs?.length));
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!queryRefs || queryRefs.length === 0) {
+      // Resetting to an empty result when the queries disappear is intentional.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setData([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const chunks = new Map<number, T[]>();
+
+    const unsubscribe = queryRefs.map((queryRef, index) =>
+      onSnapshot(
+        queryRef,
+        (snapshot) => {
+          chunks.set(index, mapRef.current(snapshot));
+          setData(queryRefs.flatMap((_, chunkIndex) => chunks.get(chunkIndex) ?? []));
+          setLoading(false);
+          setError(null);
+        },
+        (snapshotError) => {
+          setError(snapshotError.message);
+          setLoading(false);
+        },
+      ),
+    );
+
+    return () => unsubscribe.forEach((stop) => stop());
+  }, [queryRefs]);
+
+  return { data, loading, error };
+}
+
 export function useLiveDoc<T>(
   docRef: DocumentReference<DocumentData> | null,
   map: (snapshot: DocumentSnapshot<DocumentData>) => T | null,
