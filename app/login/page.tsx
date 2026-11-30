@@ -189,11 +189,11 @@ export default function LoginPage() {
 
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="username">Username or roll number</Label>
+                <Label htmlFor="username">Username, roll number or email</Label>
                 <Input
                   id="username"
                   autoComplete="username"
-                  placeholder="Enter your username or roll number"
+                  placeholder="admin / roll number / you@college.edu"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                   className="h-11"

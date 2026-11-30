@@ -125,7 +125,8 @@ CSV.
 - Bulk activate / deactivate / reset / delete for TG and CR accounts
 - Read-only parent/guardian logins linked to one student
 - Semester rollover for HOD classes, with the old attendance archived
-- Students sign in with their roll number; the initial password is the roll
+- Students sign in with their roll number; admins/staff with their username or
+  email. The initial password is the roll
   number (zero-padded to six characters) and can be changed after first login.
   Changing a roll number resets that generated password to the new roll (a
   student-chosen password is never overwritten).
