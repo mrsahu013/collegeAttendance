@@ -126,7 +126,9 @@ CSV.
 - Read-only parent/guardian logins linked to one student
 - Semester rollover for HOD classes, with the old attendance archived
 - Students sign in with their roll number; the initial password is the roll
-  number (zero-padded to six characters) and can be changed after first login
+  number (zero-padded to six characters) and can be changed after first login.
+  Changing a roll number resets that generated password to the new roll (a
+  student-chosen password is never overwritten).
 - Reports and analytics: daily / weekly / monthly trends, per branch, college,
   section and student
 - Per-student present %, present days, absent days and marked days

@@ -38,11 +38,21 @@ export function EditStudentDialog({
     event.preventDefault();
     setSubmitting(true);
     try {
-      await apiFetch("/api/students", {
+      const result = await apiFetch<{
+        ok: boolean;
+        username: string;
+        initialPassword: string | null;
+      }>("/api/students", {
         method: "PATCH",
         body: JSON.stringify({ studentId: student.id, name, rollNumber }),
       });
-      toast.success("Student updated");
+      if (result.initialPassword) {
+        toast.success(
+          `Updated · login ${result.username} / ${result.initialPassword}`,
+        );
+      } else {
+        toast.success("Student updated");
+      }
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update student.");
@@ -57,7 +67,8 @@ export function EditStudentDialog({
         <DialogHeader>
           <DialogTitle>Edit student</DialogTitle>
           <DialogDescription>
-            Changing the roll number also changes the student&apos;s username.
+            Changing the roll number changes the username. If the student still
+            uses the generated password, it is reset to the new roll number.
             Attendance already marked is preserved.
           </DialogDescription>
         </DialogHeader>

@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import type { DocumentData } from "firebase-admin/firestore";
 
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { studentInitialPassword } from "@/lib/server/accounts";
 import {
   ApiError,
   assertText,
@@ -62,6 +63,8 @@ export async function PATCH(request: Request) {
     let rollNumber = String(student.rollNumber ?? oldUsername);
     let username = String(student.username ?? oldUsername);
     let newEmail: string | null = null;
+    let rollChanged = false;
+    let initialPassword: string | null = null;
 
     if (body.rollNumber !== undefined) {
       rollNumber = assertText(body.rollNumber, "Roll number", 30);
@@ -69,6 +72,7 @@ export async function PATCH(request: Request) {
       if (!isValidUsername(username)) throw new ApiError("Roll number can only use letters, numbers, dots, dashes and underscores.");
       const newLower = username.toLowerCase();
       if (newLower !== oldUsername) {
+        rollChanged = true;
         const clash = await db.doc(`usernames/${newLower}`).get();
         if (clash.exists) throw new ApiError("That roll number (username) is already taken.", 409);
         newEmail = `${username}@sahu.invalid`;
@@ -79,9 +83,23 @@ export async function PATCH(request: Request) {
     if (student.userId) {
       const userUpdate: Record<string, unknown> = { name, status, rollNumber, username, updatedAt: now };
       if (newEmail) userUpdate.email = newEmail;
-      await db.doc(`users/${student.userId}`).update(userUpdate);
       const authUpdate: Record<string, unknown> = { displayName: name, disabled: status === "inactive" };
       if (newEmail) authUpdate.email = newEmail;
+
+      // A roll number is also the username and the default password. If the
+      // student is still using the generated password, keep that promise after
+      // a roll change. Never overwrite a password the student chose themselves.
+      const userSnap = await db.doc(`users/${student.userId}`).get();
+      const usingGeneratedPassword = userSnap.exists
+        ? userSnap.data()?.mustChangePassword !== false
+        : true;
+      if (rollChanged && usingGeneratedPassword) {
+        initialPassword = studentInitialPassword(username);
+        authUpdate.password = initialPassword;
+        userUpdate.mustChangePassword = true;
+      }
+
+      await db.doc(`users/${student.userId}`).update(userUpdate);
       await adminAuth().updateUser(String(student.userId), authUpdate);
       const newLower = username.toLowerCase();
       if (newLower !== oldUsername) {
@@ -104,7 +122,11 @@ export async function PATCH(request: Request) {
       branchId: String(student.branchId ?? ""),
     });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({
+      ok: true,
+      username,
+      initialPassword,
+    });
   } catch (error) {
     return handleApiError(error);
   }
