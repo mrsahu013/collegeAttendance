@@ -128,13 +128,15 @@ export function useCrData(user: SessionUser | null, date: string, periodId = "")
       sectionLive.loading ||
       studentsLive.loading ||
       attendanceLive.loading ||
-      periodsLive.loading,
+      historyLive.loading ||
+      rangeLive.loading,
+    // Periods are an optional enhancement. A missing rules deployment or
+    // permission error there must never block the core shared attendance sheet.
     error:
       sectionLive.error ||
       studentsLive.error ||
       attendanceLive.error ||
       historyLive.error ||
-      rangeLive.error ||
-      periodsLive.error,
+      rangeLive.error,
   };
 }
