@@ -73,6 +73,7 @@ export default function HodPage() {
     title: string;
     description: string;
     confirmLabel?: string;
+    tone?: "danger" | "primary";
     action: () => Promise<void>;
   } | null>(null);
 
@@ -161,6 +162,28 @@ const branchTgs = React.useMemo(
           toast.success("Class deleted");
         } catch (error) {
           toast.error(error instanceof Error ? error.message : "Could not delete class.");
+          throw error;
+        }
+      },
+    });
+
+  const promoteClass = (classDoc: ClassRoom) =>
+    setPendingConfirm({
+      title: `Promote ${classLabel(classDoc)}?`,
+      description: `Archive this semester's attendance and move the class to Semester ${classDoc.semester + 1}. Sections and students stay the same.`,
+      confirmLabel: "Promote",
+      tone: "primary",
+      action: async () => {
+        try {
+          const result = await apiFetch<{ semester: number; archived: number }>(
+            "/api/classes/promote",
+            { method: "POST", body: JSON.stringify({ classId: classDoc.id }) },
+          );
+          toast.success(
+            `Promoted to Sem ${result.semester} · ${result.archived} session${result.archived === 1 ? "" : "s"} archived`,
+          );
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not promote class.");
           throw error;
         }
       },
@@ -450,6 +473,9 @@ const branchTgs = React.useMemo(
                   <CardDescription>{sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
                   <div className="mt-2 flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => setEditingClass(classDoc)}>Edit class</Button>
+                    {classDoc.semester < 8 ? (
+                      <Button variant="outline" size="sm" onClick={() => promoteClass(classDoc)}>Promote</Button>
+                    ) : null}
                     <Button variant="outline" size="sm" onClick={() => deleteClass(classDoc)}>
                       Delete class
                     </Button>
@@ -621,6 +647,7 @@ const branchTgs = React.useMemo(
         title={pendingConfirm?.title ?? ""}
         description={pendingConfirm?.description ?? ""}
         confirmLabel={pendingConfirm?.confirmLabel}
+        tone={pendingConfirm?.tone}
         onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
       />
     </div>

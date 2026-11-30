@@ -96,6 +96,7 @@ CSV.
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
 - Low-attendance watchlist on HOD and TG overviews (below 75% with marked days)
+- Semester rollover for HOD classes, with the old attendance archived
 - Students sign in with their roll number; the initial password is the roll
   number (zero-padded to six characters) and can be changed after first login
 - Reports and analytics: daily / weekly / monthly trends, per branch, college,
@@ -182,8 +183,6 @@ npm run seed:admin
 
 These are the next changes identified during the hardening pass:
 
-- **Semester rollover:** bulk move a class from Sem N to Sem N+1 and archive the
-  old attendance summary.
 - **Timetable periods:** optional per-period attendance instead of one daily
   sheet per section.
 - **Attendance alerts:** notify students, CRs and TG when the watchlist flags a

@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, TriangleAlert } from "lucide-react";
+import { GraduationCap, Loader2, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Delete",
+  tone = "danger",
   onConfirm,
 }: {
   open: boolean;
@@ -26,9 +28,11 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel?: string;
+  tone?: "danger" | "primary";
   onConfirm: () => Promise<void> | void;
 }) {
   const [pending, setPending] = React.useState(false);
+  const danger = tone === "danger";
 
   const run = async () => {
     setPending(true);
@@ -46,8 +50,13 @@ export function ConfirmDialog({
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <div className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <TriangleAlert className="size-5" />
+          <div
+            className={cn(
+              "flex size-10 items-center justify-center rounded-full",
+              danger ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
+            )}
+          >
+            {danger ? <TriangleAlert className="size-5" /> : <GraduationCap className="size-5" />}
           </div>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -61,7 +70,12 @@ export function ConfirmDialog({
           >
             Cancel
           </Button>
-          <Button type="button" variant="destructive" onClick={run} disabled={pending}>
+          <Button
+            type="button"
+            variant={danger ? "destructive" : "default"}
+            onClick={run}
+            disabled={pending}
+          >
             {pending ? <Loader2 className="size-4 animate-spin" /> : null}
             {confirmLabel}
           </Button>
