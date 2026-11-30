@@ -64,6 +64,12 @@ export const roleMeta: Record<
     description: "Your attendance, subjects and reports",
     accent: "from-amber-500 to-orange-600",
   },
+  parent: {
+    label: "Parent / Guardian",
+    short: "Parent",
+    description: "Read-only view of your child's attendance",
+    accent: "from-rose-500 to-pink-600",
+  },
 };
 
 /**
@@ -198,6 +204,19 @@ export const navGroups: Record<Role, NavGroup[]> = {
       ],
     },
   ],
+  parent: [
+    {
+      label: "My child",
+      items: [{ label: "Overview", href: "/parent", icon: LayoutDashboard }],
+    },
+    {
+      label: "Read-only records",
+      items: [
+        { label: "Attendance", href: "/parent?tab=records", icon: CalendarDays, tab: "records" },
+        { label: "Summary", href: "/parent?tab=reports", icon: FileText, tab: "reports" },
+      ],
+    },
+  ],
 };
 
 function flatten(groups: NavGroup[]) {
@@ -211,6 +230,7 @@ export const navItems: Record<Role, NavItem[]> = {
   tg: flatten(navGroups.tg),
   cr: flatten(navGroups.cr),
   student: flatten(navGroups.student),
+  parent: flatten(navGroups.parent),
 };
 
 export const accountNav: NavItem[] = [

@@ -27,25 +27,26 @@ function canManageTarget(caller: UserProfile, target: UserProfile) {
   if (caller.role === "admin") return true;
   if (caller.role === "hod") {
     return (
-      ["tg", "cr", "student"].includes(target.role) &&
+      ["tg", "cr", "student", "parent"].includes(target.role) &&
       !!target.branchId &&
       target.branchId === caller.branchId
     );
   }
   if (caller.role === "tg") {
-    return ["cr", "student"].includes(target.role);
+    return ["cr", "student", "parent"].includes(target.role);
   }
   return false;
 }
 
 export async function createAccount(caller: UserProfile, body: Record<string, unknown>) {
   const role = body.role as Role;
-  if (!["hod", "tg", "cr", "student"].includes(role)) {
+  if (!["hod", "tg", "cr", "student", "parent"].includes(role)) {
     throw new ApiError("Unknown account role.");
   }
 
   if (role === "hod") requireRole(caller, ["admin"]);
   else if (role === "tg") requireRole(caller, ["hod"]);
+  else if (role === "parent") requireRole(caller, ["admin", "hod", "tg"]);
   else requireRole(caller, ["hod", "tg"]);
 
   const name = assertText(body.name, "Name", 100);
@@ -59,6 +60,8 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   let sectionName = "";
   let rollNumber = "";
   let sectionIds: string[] = [];
+  let linkedStudentId = "";
+  let linkedStudentName = "";
 
   if (role === "hod") {
     collegeId = assertText(body.collegeId, "College");
@@ -88,7 +91,19 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     }
     sectionIds = requested;
   } else {
-    sectionId = assertText(body.sectionId, "Section");
+    const childRef = role === "parent"
+      ? adminDb().doc(`students/${assertText(body.linkedStudentId, "Student")}`)
+      : null;
+    const childSnap = childRef ? await childRef.get() : null;
+    if (role === "parent" && !childSnap?.exists) {
+      throw new ApiError("Linked student not found.", 404);
+    }
+    linkedStudentId = childSnap?.id ?? "";
+    linkedStudentName = String(childSnap?.data()?.name ?? "");
+
+    sectionId = role === "parent"
+      ? String(childSnap?.data()?.sectionId ?? "")
+      : assertText(body.sectionId, "Section");
     const context = await getSectionContext(sectionId);
     if (caller.role === "hod" && context.branchId !== caller.branchId) {
       throw new ApiError("That section is outside your branch.", 403);
@@ -183,6 +198,8 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   if (classId) profile.classId = classId;
   if (sectionId) profile.sectionId = sectionId;
   if (sectionName) profile.sectionName = sectionName;
+  if (linkedStudentId) profile.linkedStudentId = linkedStudentId;
+  if (linkedStudentName) profile.linkedStudentName = linkedStudentName;
   if (rollNumber) profile.rollNumber = rollNumber;
   if (body.rollNumber && role === "cr") profile.rollNumber = String(body.rollNumber);
 

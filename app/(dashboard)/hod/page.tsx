@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
+import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -67,6 +68,7 @@ export default function HodPage() {
 
   const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
+  const [parentOpen, setParentOpen] = React.useState(false);
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [selectedTgs, setSelectedTgs] = React.useState<string[]>([]);
@@ -569,6 +571,9 @@ const branchTgs = React.useMemo(
                 <Upload className="size-3.5" />
                 Bulk add
               </Button>
+              <Button variant="outline" size="sm" onClick={() => setParentOpen(true)}>
+                Add parent
+              </Button>
               <Button size="sm" onClick={() => setStudentOpen(true)}>
                 <Plus className="size-3.5" />
                 Add student
@@ -705,6 +710,11 @@ const branchTgs = React.useMemo(
         onOpenChange={setBulkOpen}
         sections={sortedSections}
         classes={classes}
+      />
+      <CreateParentDialog
+        open={parentOpen}
+        onOpenChange={setParentOpen}
+        students={students}
       />
       <CreateTgDialog
         open={tgOpen}

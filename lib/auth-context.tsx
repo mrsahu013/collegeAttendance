@@ -14,6 +14,7 @@ export const roleHome: Record<Role, string> = {
   tg: "/tg",
   cr: "/cr",
   student: "/student",
+  parent: "/parent",
 };
 
 export const roleLabel: Record<Role, string> = {
@@ -22,6 +23,7 @@ export const roleLabel: Record<Role, string> = {
   tg: "Teacher Guardian",
   cr: "Class Representative",
   student: "Student",
+  parent: "Parent",
 };
 
 interface LoginResult {

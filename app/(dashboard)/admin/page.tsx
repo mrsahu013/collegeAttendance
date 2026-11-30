@@ -232,7 +232,7 @@ export default function AdminPage() {
 
   const stats = React.useMemo(() => {
     const studentCount = userList.filter((user) => user.role === "student").length;
-    const staffCount = userList.filter((user) => user.role !== "student").length;
+    const staffCount = userList.filter((user) => user.role !== "student" && user.role !== "parent").length;
     return {
       colleges: collegeList.length,
       branches: branchList.length,
@@ -241,6 +241,7 @@ export default function AdminPage() {
       hods: userList.filter((user) => user.role === "hod").length,
       tgs: userList.filter((user) => user.role === "tg").length,
       crs: userList.filter((user) => user.role === "cr").length,
+      parents: userList.filter((user) => user.role === "parent").length,
       sections: sectionList.length,
       classes: classList.length,
     };
@@ -322,7 +323,7 @@ export default function AdminPage() {
             <StatCard label="Colleges" value={stats.colleges} icon={Building2} hint={`${stats.branches} branches`} />
             <StatCard label="Branches" value={stats.branches} icon={School} hint={`${stats.classes} classes`} />
             <StatCard label="Students" value={stats.students} icon={Users} tone="sky" hint={`${stats.sections} sections`} />
-            <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint={`HOD ${stats.hods} · TG ${stats.tgs} · CR ${stats.crs}`} />
+            <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint={`HOD ${stats.hods} · TG ${stats.tgs} · CR ${stats.crs} · Parent ${stats.parents}`} />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

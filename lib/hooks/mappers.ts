@@ -120,6 +120,8 @@ export function mapUser(uid: string, data: DocumentData): UserProfile {
     classId: data.classId ? String(data.classId) : undefined,
     sectionId: data.sectionId ? String(data.sectionId) : undefined,
     sectionName: data.sectionName ? String(data.sectionName) : undefined,
+    linkedStudentId: data.linkedStudentId ? String(data.linkedStudentId) : undefined,
+    linkedStudentName: data.linkedStudentName ? String(data.linkedStudentName) : undefined,
     rollNumber: data.rollNumber ? String(data.rollNumber) : undefined,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,

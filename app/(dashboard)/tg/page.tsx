@@ -13,6 +13,7 @@ import {
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
+import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -74,6 +75,7 @@ export default function TgPage() {
   
 const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
+  const [parentOpen, setParentOpen] = React.useState(false);
   const [selectedCrs, setSelectedCrs] = React.useState<string[]>([]);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
@@ -310,10 +312,15 @@ const [crOpen, setCrOpen] = React.useState(false);
               <CardTitle>Students</CardTitle>
               <CardDescription>Students in your assigned sections.</CardDescription>
             </div>
-            <Button size="sm" onClick={() => setStudentOpen(true)}>
-              <Plus className="size-3.5" />
-              Add student
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setParentOpen(true)}>
+                Add parent
+              </Button>
+              <Button size="sm" onClick={() => setStudentOpen(true)}>
+                <Plus className="size-3.5" />
+                Add student
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {students.length === 0 ? (
@@ -399,6 +406,11 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       <CreateCrDialog open={crOpen} onOpenChange={setCrOpen} sections={sections} />
       <CreateStudentDialog open={studentOpen} onOpenChange={setStudentOpen} sections={sections} />
+      <CreateParentDialog
+        open={parentOpen}
+        onOpenChange={setParentOpen}
+        students={students}
+      />
       {editingStudent ? (
         <EditStudentDialog
           key={editingStudent.id}

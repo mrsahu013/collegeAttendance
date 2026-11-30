@@ -61,6 +61,8 @@ export function roleTitle(role: Role, profile: Partial<UserProfile>): string {
       return `Class Representative${section}`;
     case "student":
       return `Student${section}`;
+    case "parent":
+      return `Parent / Guardian${profile.linkedStudentName ? ` · ${profile.linkedStudentName}` : ""}`;
     default:
       return role;
   }
@@ -83,6 +85,8 @@ export function toSessionUser(uid: string, data: DocumentData): SessionUser {
     classId: data.classId ?? undefined,
     sectionId: data.sectionId ?? undefined,
     sectionName: data.sectionName ?? undefined,
+    linkedStudentId: data.linkedStudentId ?? undefined,
+    linkedStudentName: data.linkedStudentName ?? undefined,
     rollNumber: data.rollNumber ?? undefined,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,

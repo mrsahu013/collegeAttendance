@@ -1,4 +1,4 @@
-export type Role = "admin" | "hod" | "tg" | "cr" | "student";
+export type Role = "admin" | "hod" | "tg" | "cr" | "student" | "parent";
 
 export type AccountStatus = "active" | "inactive";
 
@@ -18,6 +18,8 @@ export interface UserProfile {
   classId?: string;
   sectionId?: string;
   sectionName?: string;
+  linkedStudentId?: string;
+  linkedStudentName?: string;
   rollNumber?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
