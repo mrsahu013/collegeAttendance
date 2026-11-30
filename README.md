@@ -189,6 +189,20 @@ The default credentials are `admin@sahu.invalid` / `Admin@2026` and can be
 overridden with `SAHU_ADMIN_EMAIL`, `SAHU_ADMIN_PASSWORD` and
 `SAHU_ADMIN_NAME`.
 
+### Change the Super Admin email
+
+Login resolves `username → usernames/admin → email → Firebase Auth`, so the
+email must be updated in all three places. Run:
+
+```bash
+NEW_ADMIN_EMAIL=admin@sirt.in npm run admin:email
+```
+
+The username stays `admin` — only the email changes. Then update
+`SAHU_ADMIN_EMAIL` in `.env.local` so any future `npm run seed:admin` uses the
+new address. The script refuses to overwrite an email already used by another
+account.
+
 ## Database rules and indexes
 
 - Firestore rules live in `firestore.rules` (deployed with
