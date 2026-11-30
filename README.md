@@ -148,22 +148,25 @@ npm run dev
 ## Environment variables
 
 ```
+# Firebase web app config
 NEXT_PUBLIC_FIREBASE_API_KEY=
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_DATABASE_URL=
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
 NEXT_PUBLIC_FIREBASE_APP_ID=
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
 
-NEXT_PUBLIC_MASTER_ADMIN_EMAIL=you@gmail.com
-
-NEXT_PUBLIC_CONTACT_EMAIL=you@gmail.com
-
+# Server-only Admin SDK credentials
 FIREBASE_SERVICE_ACCOUNT={...service account json...}
 
+# Protects the three cron endpoints
 CRON_SECRET=change-me
+
+# Used only by `npm run seed:admin`
+SAHU_ADMIN_EMAIL=admin@sahu.invalid
+SAHU_ADMIN_PASSWORD=Admin@2026
+SAHU_ADMIN_NAME=Super Admin
 
 # Optional attendance policy (defaults shown)
 NEXT_PUBLIC_ATTENDANCE_MINIMUM=60
@@ -173,6 +176,11 @@ NEXT_PUBLIC_ATTENDANCE_EXCELLENT=85
 # Optional nightly activity retention in days (default 365)
 ACTIVITY_RETENTION_DAYS=365
 ```
+
+Note: `NEXT_PUBLIC_MASTER_ADMIN_EMAIL`, `NEXT_PUBLIC_CONTACT_EMAIL` and
+`NEXT_PUBLIC_FIREBASE_DATABASE_URL` are **not read by the app** and can be
+omitted (Firestore, not Realtime Database, is used). `NEW_ADMIN_EMAIL` is only
+set temporarily when running `npm run admin:email`.
 
 `FIREBASE_SERVICE_ACCOUNT` is required for the account management API routes
 (`/api/accounts`, `/api/attendance`, password resets, …).
@@ -223,6 +231,19 @@ npm run build     # production build
 npm run lint      # eslint over app/, lib/ and components/
 npm run seed:admin
 ```
+
+## Vercel deployment
+
+Add every variable from `.env.example` under **Project Settings → Environment
+Variables** (Production, Preview and Development as needed).
+
+- `FIREBASE_SERVICE_ACCOUNT` must be the full service-account JSON on a **single
+  line**. Never commit it to Git.
+- Set `CRON_SECRET` in Vercel too — Vercel Cron automatically sends it as
+  `Authorization: Bearer <CRON_SECRET>` to the paths in `vercel.json`.
+- `NEXT_PUBLIC_*` values are embedded in the browser bundle at build time, so
+  redeploy after changing any of them.
+- The `attendance_archive` rules are admin-only; no browser code reads them.
 
 ## Deployment notes
 
