@@ -1,7 +1,7 @@
 import { adminDb } from "@/lib/firebase/admin";
 import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM, needsAttention } from "@/lib/attendance-policy";
 
-function isoWeekKey(date = new Date()) {
+export function isoWeekKey(date = new Date()) {
   const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const dayNumber = (target.getUTCDay() + 6) % 7;
   target.setUTCDate(target.getUTCDate() - dayNumber + 3);

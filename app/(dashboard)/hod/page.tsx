@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
   Download,
+  FileText,
   GraduationCap,
   Loader2,
   Plus,
@@ -38,13 +39,13 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { apiFetch } from "@/lib/api-client";
-import { useHodData } from "@/lib/hooks/use-hod";
+import { apiFetch, apiFetchBlob } from "@/lib/api-client";
+import { useHodData, useWeeklyReports } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
 import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
 import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
-import type { ClassRoom, Section, Student, UserProfile } from "@/lib/types";
+import type { ClassRoom, Section, Student, UserProfile, WeeklyReport } from "@/lib/types";
 import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
 
 export default function HodPage() {
@@ -62,6 +63,7 @@ export default function HodPage() {
     loading,
     error,
   } = useHodData(user);
+  const weeklyReports = useWeeklyReports(user?.branchId ?? null);
 
   const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
@@ -292,6 +294,21 @@ const branchTgs = React.useMemo(
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(attendanceRows), "Attendance");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perStudent), "Per-student");
     XLSX.writeFile(wb, `hod-attendance-${branch?.name ?? "branch"}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"));
+  };
+
+  const downloadWeekly = async (report: WeeklyReport) => {
+    try {
+      const blob = await apiFetchBlob(`/api/reports/weekly/${encodeURIComponent(report.id)}`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `weekly-report-${report.week}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      toast.success("Weekly report downloaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not download report.");
+    }
   };
 
   const trend = React.useMemo(() => {
@@ -593,16 +610,50 @@ const branchTgs = React.useMemo(
       ) : null}
 
       {tab === "reports" ? (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <div>
-              <CardTitle>Branch attendance</CardTitle>
-              <CardDescription>Live records from {branch?.name ?? "your branch"}.</CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!attendance.length}>
-              <Download className="size-4" /> Download Excel
-            </Button>
-          </CardHeader>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Weekly reports</CardTitle>
+                <CardDescription>
+                  Automatic snapshots of branch attendance. A new report is generated every Monday.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {(weeklyReports.data ?? []).length === 0 ? (
+                <EmptyState icon={FileText} title="No weekly reports yet" description="The Monday job will create the first snapshot." />
+              ) : (
+                <ul className="divide-y">
+                  {(weeklyReports.data ?? []).map((report) => (
+                    <li key={report.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div>
+                        <p className="text-sm font-medium">{report.week}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {report.startDate} → {report.endDate} · {report.rowCount} sessions · {report.studentCount} students
+                        </p>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => downloadWeekly(report)}>
+                        <Download className="size-3.5" />
+                        Download Excel
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-row items-center justify-between">
+              <div>
+                <CardTitle>Branch attendance</CardTitle>
+                <CardDescription>Live records from {branch?.name ?? "your branch"}.</CardDescription>
+              </div>
+              <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!attendance.length}>
+                <Download className="size-4" /> Download Excel
+              </Button>
+            </CardHeader>
           <CardContent>
             {attendance.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No sessions yet" description="Attendance marked by the CRs of your sections will appear here." />
@@ -634,6 +685,7 @@ const branchTgs = React.useMemo(
             )}
           </CardContent>
         </Card>
+        </div>
       ) : null}
 
       

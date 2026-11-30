@@ -14,6 +14,7 @@ import type {
   Section,
   Student,
   UserProfile,
+  WeeklyReport,
 } from "@/lib/types";
 import { timeAgo, toDate } from "@/lib/firebase/converters";
 
@@ -174,6 +175,20 @@ export function mapActivity(id: string, data: DocumentData): ActivityItem {
         ? stored
         : inferActivityCategory(action),
     tone: tone ?? "default",
+  };
+}
+
+export function mapWeeklyReport(id: string, data: DocumentData): WeeklyReport {
+  return {
+    id,
+    branchId: String(data.branchId ?? ""),
+    branchName: String(data.branchName ?? ""),
+    week: String(data.week ?? ""),
+    startDate: String(data.startDate ?? ""),
+    endDate: String(data.endDate ?? ""),
+    rowCount: Array.isArray(data.rows) ? data.rows.length : 0,
+    studentCount: Array.isArray(data.studentRows) ? data.studentRows.length : 0,
+    createdAt: toDate(data.createdAt),
   };
 }
 

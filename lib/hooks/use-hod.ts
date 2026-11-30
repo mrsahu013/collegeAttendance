@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { collection, query, where } from "firebase/firestore";
+import { collection, limit, query, where } from "firebase/firestore";
 
 import { db } from "@/lib/firebase/client";
 import { useLiveQuery } from "@/lib/firebase/hooks";
@@ -13,9 +13,30 @@ import {
   mapSection,
   mapStudent,
   mapUser,
+  mapWeeklyReport,
 } from "./mappers";
 import { doc } from "firebase/firestore";
 import { useLiveDoc } from "@/lib/firebase/hooks";
+
+export function useWeeklyReports(branchId: string | null) {
+  const q = useMemo(
+    () =>
+      branchId
+        ? query(
+            collection(db, "weekly_reports"),
+            where("branchId", "==", branchId),
+            limit(50),
+          )
+        : null,
+    [branchId],
+  );
+  return useLiveQuery(q, (snap) =>
+    snap.docs
+      .map((d) => mapWeeklyReport(d.id, d.data()))
+      .sort((a, b) => b.week.localeCompare(a.week))
+      .slice(0, 8),
+  );
+}
 
 export function useHodData(user: SessionUser | null) {
   const branchId = user?.branchId ?? null;

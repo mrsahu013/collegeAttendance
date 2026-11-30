@@ -39,3 +39,14 @@ export async function apiFetch<T = unknown>(
 
   return body as T;
 }
+
+export async function apiFetchBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  const headers = new Headers(init.headers);
+  const authHeader = await authHeaders();
+  Object.entries(authHeader).forEach(([key, value]) => headers.set(key, value));
+  const response = await fetch(path, { ...init, headers });
+  if (!response.ok) {
+    throw new Error(`Request failed (${response.status}).`);
+  }
+  return response.blob();
+}

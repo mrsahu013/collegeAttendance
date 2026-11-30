@@ -162,6 +162,18 @@ export interface ActivityItem {
   tone: "default" | "success" | "warning" | "danger";
 }
 
+export interface WeeklyReport {
+  id: string;
+  branchId: string;
+  branchName: string;
+  week: string;
+  startDate: string;
+  endDate: string;
+  rowCount: number;
+  studentCount: number;
+  createdAt?: unknown;
+}
+
 export interface NotificationItem {
   id: string;
   title: string;
