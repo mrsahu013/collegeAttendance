@@ -85,3 +85,30 @@ export async function PATCH(request: Request) {
     return handleApiError(error);
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    requireRole(caller.profile, ["admin"]);
+    const body = (await request.json()) as Record<string, unknown>;
+    const branchId = assertText(body.branchId, "Branch");
+
+    const db = adminDb();
+    const ref = db.collection("branches").doc(branchId);
+    const snap = await ref.get();
+    if (!snap.exists) return NextResponse.json({ error: "Branch not found." }, { status: 404 });
+
+    await ref.delete();
+    await logActivity({
+      actorUid: caller.uid,
+      actorName: caller.profile.name,
+      role: caller.profile.role,
+      action: "deleted branch",
+      target: String(snap.data()?.name ?? branchId),
+      collegeId: String(snap.data()?.collegeId ?? ""),
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

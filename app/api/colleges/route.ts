@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";
 import {
+  ApiError,
   assertText,
   handleApiError,
   logActivity,
@@ -76,6 +77,36 @@ export async function PATCH(request: Request) {
       target: String(snap.data()?.name ?? collegeId),
     });
 
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    requireRole(caller.profile, ["admin"]);
+    const body = (await request.json()) as Record<string, unknown>;
+    const collegeId = assertText(body.collegeId, "College");
+
+    const db = adminDb();
+    const ref = db.collection("colleges").doc(collegeId);
+    const snap = await ref.get();
+    if (!snap.exists) return NextResponse.json({ error: "College not found." }, { status: 404 });
+
+    // block if branches still reference this college
+    const branches = await db.collection("branches").where("collegeId", "==", collegeId).limit(1).get();
+    if (!branches.empty) throw new ApiError("Delete this college's branches first.", 409);
+
+    await ref.delete();
+    await logActivity({
+      actorUid: caller.uid,
+      actorName: caller.profile.name,
+      role: caller.profile.role,
+      action: "deleted college",
+      target: String(snap.data()?.name ?? collegeId),
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return handleApiError(error);

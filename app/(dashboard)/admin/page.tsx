@@ -95,7 +95,31 @@ export default function AdminPage() {
 
   const { user } = useAuth();
 
-  const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
+  const editCollege = async (id: string, name: string, code: string, city: string) => {
+    const nName = prompt("College name:", name); if (nName === null) return;
+    const nCode = prompt("College code:", code); if (nCode === null) return;
+    const nCity = prompt("City:", city); if (nCity === null) return;
+    try { await apiFetch("/api/colleges", { method: "PATCH", body: JSON.stringify({ collegeId: id, name: nName, code: nCode, city: nCity }) }); toast.success("College updated"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update college."); }
+  };
+  const deleteCollege = async (id: string, name: string) => {
+    if (!confirm(`Delete college "${name}"? Delete its branches first.`)) return;
+    try { await apiFetch("/api/colleges", { method: "DELETE", body: JSON.stringify({ collegeId: id }) }); toast.success("College deleted"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete college."); }
+  };
+  const editBranch = async (id: string, name: string, code: string) => {
+    const nName = prompt("Branch name:", name); if (nName === null) return;
+    const nCode = prompt("Branch code:", code); if (nCode === null) return;
+    try { await apiFetch("/api/branches", { method: "PATCH", body: JSON.stringify({ branchId: id, name: nName, code: nCode }) }); toast.success("Branch updated"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not update branch."); }
+  };
+  const deleteBranch = async (id: string, name: string) => {
+    if (!confirm(`Delete branch "${name}"?`)) return;
+    try { await apiFetch("/api/branches", { method: "DELETE", body: JSON.stringify({ branchId: id }) }); toast.success("Branch deleted"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Could not delete branch."); }
+  };
+
+const collegeList = React.useMemo(() => colleges.data ?? [], [colleges.data]);
   const branchList = React.useMemo(() => branches.data ?? [], [branches.data]);
     const sectionList = React.useMemo(() => sections.data ?? [], [sections.data]);
   const userList = React.useMemo(() => users.data ?? [], [users.data]);
@@ -304,10 +328,14 @@ export default function AdminPage() {
                         {college.code} · {college.city} · {collegeBranches.length} branch{collegeBranches.length === 1 ? "" : "es"}
                       </CardDescription>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => setBranchOpen(true)}>
-                      <Plus className="size-3.5" />
-                      Branch
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" onClick={() => editCollege(college.id, college.name, college.code, college.city)}>Edit</Button>
+                      <Button variant="outline" size="sm" onClick={() => deleteCollege(college.id, college.name)}>Delete</Button>
+                      <Button variant="outline" size="sm" onClick={() => setBranchOpen(true)}>
+                        <Plus className="size-3.5" />
+                        Branch
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent>
                     {collegeBranches.length === 0 ? (
@@ -323,6 +351,10 @@ export default function AdminPage() {
                               {branch.code}
                               {branch.hodName ? ` · HOD ${branch.hodName}` : " · HOD not assigned"}
                             </p>
+                            <div className="mt-2 flex gap-2">
+                              <Button variant="outline" size="sm" onClick={() => editBranch(branch.id, branch.name, branch.code)}>Edit</Button>
+                              <Button variant="outline" size="sm" onClick={() => deleteBranch(branch.id, branch.name)}>Delete</Button>
+                            </div>
                           </div>
                         ))}
                       </div>
