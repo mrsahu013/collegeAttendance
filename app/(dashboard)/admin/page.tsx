@@ -76,7 +76,7 @@ import {
   useColleges,
 } from "@/lib/hooks/use-admin";
 import { percentage } from "@/lib/hooks/mappers";
-import type { Branch, College } from "@/lib/types";
+import type { Branch, College, Section, UserProfile } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 export default function AdminPage() {
@@ -129,6 +129,9 @@ export default function AdminPage() {
       branches: branchList.length,
       students: studentCount,
       staff: staffCount,
+      hods: userList.filter((user) => user.role === "hod").length,
+      tgs: userList.filter((user) => user.role === "tg").length,
+      crs: userList.filter((user) => user.role === "cr").length,
       sections: sectionList.length,
       attendance: averageAttendance(attendanceList),
     };
@@ -213,7 +216,8 @@ export default function AdminPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Colleges" value={stats.colleges} icon={Building2} hint={`${stats.branches} branches`} />
             <StatCard label="Students" value={stats.students} icon={Users} tone="sky" hint={`${stats.sections} sections`} />
-            <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint="HOD · TG · CR" />
+            <StatCard label="Staff accounts" value={stats.staff} icon={UserCog} tone="violet" hint={`HOD ${stats.hods} · TG ${stats.tgs} · CR ${stats.crs}`} />
+            <StatCard label="HODs" value={stats.hods} icon={UserCog} hint="department heads" />
             <StatCard
               label="Average attendance"
               value={stats.attendance ? `${stats.attendance}%` : "—"}
@@ -222,6 +226,14 @@ export default function AdminPage() {
               hint={`${attendanceList.length} sessions recorded`}
             />
           </div>
+
+<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <StatCard label="HOD" value={stats.hods} icon={UserCog} hint="department heads" />
+            <StatCard label="TG" value={stats.tgs} icon={Users} tone="violet" hint="teacher guardians" />
+            <StatCard label="CR" value={stats.crs} icon={Users} tone="sky" hint="class representatives" />
+          </div>
+
+          <AdminLinksSection userList={userList} branchList={branchList} sectionList={sectionList} />
 
           {collegeList.length === 0 ? (
             <EmptyState
@@ -540,6 +552,88 @@ export default function AdminPage() {
         colleges={collegeList}
         branches={branchList}
       />
+    </div>
+  );
+}
+
+
+function AdminLinksSection({
+  userList,
+  branchList,
+  sectionList,
+}: {
+  userList: UserProfile[];
+  branchList: Branch[];
+  sectionList: Section[];
+}) {
+  const userByUid = (uid: string) => userList.find((u) => u.uid === uid);
+  const hods = userList.filter((u) => u.role === "hod");
+  const tgs = userList.filter((u) => u.role === "tg");
+  const crs = userList.filter((u) => u.role === "cr");
+
+  // TG -> HOD (same branch; HOD is branch's hodUid or role=hod in branch)
+  const hodOfBranch = (branchId?: string) => {
+    if (!branchId) return null;
+    const branch = branchList.find((b) => b.id === branchId);
+    if (branch?.hodUid) return userByUid(branch.hodUid) ?? null;
+    return hods.find((h) => h.branchId === branchId) ?? null;
+  };
+  // CR -> TG (section.tgUids)
+  const tgOfCr = (cr: UserProfile) => {
+    const sec = sectionList.find((s) => s.id === cr.sectionId);
+    const tgUids = sec?.tgUids ?? [];
+    return tgUids.map((uid) => userByUid(uid)).filter(Boolean);
+  };
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">TG → HOD links</CardTitle>
+          <CardDescription>Which TG is linked to which HOD.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {tgs.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No TGs yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {tgs.map((tg) => {
+                const hod = hodOfBranch(tg.branchId);
+                return (
+                  <div key={tg.uid} className="flex items-center justify-between rounded-lg border p-2 text-xs">
+                    <span className="font-medium">{tg.name} <span className="text-muted-foreground">({tg.username})</span></span>
+                    <span className="text-muted-foreground">→ {hod ? `${hod.name} (${hod.username})` : "no HOD"}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">CR → TG links</CardTitle>
+          <CardDescription>Which CR is linked to which TG.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {crs.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No CRs yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {crs.map((cr) => {
+                const linked = tgOfCr(cr);
+                return (
+                  <div key={cr.uid} className="flex items-center justify-between rounded-lg border p-2 text-xs">
+                    <span className="font-medium">{cr.name} <span className="text-muted-foreground">({cr.username})</span></span>
+                    <span className="text-muted-foreground">→ {linked.length ? linked.map((tg) => `${tg?.name} (${tg?.username})`).join(", ") : "no TG"}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
