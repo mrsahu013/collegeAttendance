@@ -66,7 +66,7 @@ CSV.
 ### TG
 - **Teaching** → Overview, My classes, Timetable
 - **People** → CR accounts, Students
-- **Attendance** → Marked sessions
+- **Attendance** → Report and export
 
 ### CR
 - **Daily work** → Mark attendance

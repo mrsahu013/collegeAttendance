@@ -164,7 +164,7 @@ export const navGroups: Record<Role, NavGroup[]> = {
       label: "Attendance",
       items: [
         {
-          label: "Marked sessions",
+          label: "Report and export",
           href: "/tg?tab=attendance",
           icon: ClipboardCheck,
           tab: "attendance",

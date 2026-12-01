@@ -4,11 +4,13 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
+  Download,
   GraduationCap,
   Plus,
   UserCog,
   Users,
 } from "lucide-react";
+import * as XLSX from "xlsx";
 
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
@@ -24,7 +26,15 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/input";
 import { ResetPasswordDialog } from "@/components/ui/reset-password-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
 import { formatISODate } from "@/lib/utils";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
@@ -75,6 +85,70 @@ export default function TgPage() {
 
   const perStudentRows = studentRows(students, attendance);
 
+  const [reportSectionId, setReportSectionId] = React.useState("all");
+  const [reportFrom, setReportFrom] = React.useState("");
+  const [reportTo, setReportTo] = React.useState("");
+
+  const filteredAttendance = React.useMemo(
+    () =>
+      attendance.filter(
+        (doc) =>
+          (reportSectionId === "all" || doc.sectionId === reportSectionId) &&
+          (!reportFrom || doc.date >= reportFrom) &&
+          (!reportTo || doc.date <= reportTo),
+      ),
+    [attendance, reportSectionId, reportFrom, reportTo],
+  );
+  const filteredStudents = React.useMemo(
+    () =>
+      reportSectionId === "all"
+        ? students
+        : students.filter((student) => student.sectionId === reportSectionId),
+    [students, reportSectionId],
+  );
+  const hasReportFilter =
+    reportSectionId !== "all" || Boolean(reportFrom) || Boolean(reportTo);
+
+  const downloadExcel = () => {
+    const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
+    const sessionRows = [...filteredAttendance].sort((a, b) => b.date.localeCompare(a.date)).map((doc) => {
+      const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
+      return {
+        Date: formatISODate(doc.date),
+        Section: sectionName(doc.sectionId),
+        Period: doc.periodName ?? "Full day",
+        Present: doc.summary.present,
+        Late: doc.summary.late,
+        Absent: doc.summary.absent,
+        Total: marked,
+        "Percent (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
+        "Updated by": doc.updatedByName,
+      };
+    });
+    const studentExport = studentRows(filteredStudents, filteredAttendance).map((row) => ({
+      "Roll number": row.student.rollNumber,
+      Name: row.student.name,
+      Section: sectionName(row.student.sectionId),
+      Present: row.present + row.late,
+      Absent: row.absent,
+      "Total marked days": row.marked,
+      "Present percentage (%)": row.percent,
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sessionRows), "Sessions");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(studentExport), "Per-student");
+    const suffix = [
+      reportSectionId === "all" ? "" : sectionName(reportSectionId),
+      reportFrom ? formatISODate(reportFrom).replace(/\//g, "-") : "",
+      reportTo ? formatISODate(reportTo).replace(/\//g, "-") : "",
+    ].filter(Boolean).join("_");
+    XLSX.writeFile(
+      wb,
+      `tg-report${suffix ? `_${suffix}` : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"),
+    );
+    toast.success("Report downloaded");
+  };
+
   
 const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
@@ -114,7 +188,7 @@ const [crOpen, setCrOpen] = React.useState(false);
         : tab === "students"
           ? "Students"
           : tab === "attendance"
-            ? "Attendance"
+            ? "Report and export"
             : "Overview";
 
   const updateCrStatus = async (uid: string, status: "active" | "inactive") => {
@@ -183,7 +257,7 @@ const [crOpen, setCrOpen] = React.useState(false);
           tab === "overview"
             ? "Real-time view of the classes and students you are assigned to supervise."
             : tab === "attendance"
-              ? "Live attendance records from your assigned sections."
+              ? "Filter marked sessions by section and date, then download the report as Excel."
               : undefined
         }
         actions={
@@ -378,13 +452,77 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       {tab === "attendance" ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Attendance</CardTitle>
-            <CardDescription>Live shared attendance for your sections.</CardDescription>
+          <CardHeader className="flex-row items-center justify-between">
+            <div>
+              <CardTitle>Report and export</CardTitle>
+              <CardDescription>Live records from your assigned sections. Filter, review, then export.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!filteredAttendance.length}>
+              <Download className="size-4" /> Download Excel
+            </Button>
           </CardHeader>
           <CardContent>
+            <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border bg-muted/40 p-3">
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Section</p>
+                <Select value={reportSectionId} onValueChange={setReportSectionId}>
+                  <SelectTrigger className="h-9 w-48"><SelectValue placeholder="All sections" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All sections</SelectItem>
+                    {sections.map((section) => (
+                      <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">From</p>
+                <Input
+                  type="date"
+                  className="h-9 w-40"
+                  value={reportFrom}
+                  max={reportTo || undefined}
+                  onChange={(event) => setReportFrom(event.target.value)}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  {reportFrom ? formatISODate(reportFrom) : "Pick a date"}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">To</p>
+                <Input
+                  type="date"
+                  className="h-9 w-40"
+                  value={reportTo}
+                  min={reportFrom || undefined}
+                  onChange={(event) => setReportTo(event.target.value)}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  {reportTo ? formatISODate(reportTo) : "Pick a date"}
+                </p>
+              </div>
+              {hasReportFilter ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setReportSectionId("all");
+                    setReportFrom("");
+                    setReportTo("");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : null}
+              <span className="ml-auto self-center text-xs text-muted-foreground">
+                {filteredAttendance.length} of {attendance.length} sessions
+              </span>
+            </div>
+
             {attendance.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No attendance yet" description="Marked by the CRs of your assigned sections." />
+            ) : filteredAttendance.length === 0 ? (
+              <EmptyState icon={CalendarCheck} title="No sessions match these filters" description="Try a different section or date range." />
             ) : (
               <Table>
                 <TableHeader>
@@ -398,7 +536,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {attendance.slice(0, 20).map((doc) => (
+                  {filteredAttendance.slice(0, 50).map((doc) => (
                     <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/tg/attendance/${encodeURIComponent(doc.id)}`)}>
                       <TableCell>{formatISODate(doc.date)}</TableCell>
                       <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
