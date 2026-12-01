@@ -12,6 +12,7 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     environment: process.env.VERCEL_ENV ?? "local",
+    commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     serviceAccountConfigured: Boolean(raw),
     serviceAccountProjectId: projectId,
     clientProjectId: clientProjectId || null,
