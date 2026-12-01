@@ -73,6 +73,9 @@ export default function HodPage() {
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [selectedTgs, setSelectedTgs] = React.useState<string[]>([]);
+  const [reportSectionId, setReportSectionId] = React.useState("all");
+  const [reportFrom, setReportFrom] = React.useState("");
+  const [reportTo, setReportTo] = React.useState("");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
@@ -269,9 +272,31 @@ const branchTgs = React.useMemo(
     return Math.round(((totals.present + totals.late) / marked) * 100);
   }, [totals]);
 
+  const filteredAttendance = React.useMemo(
+    () =>
+      attendance.filter(
+        (doc) =>
+          (reportSectionId === "all" || doc.sectionId === reportSectionId) &&
+          (!reportFrom || doc.date >= reportFrom) &&
+          (!reportTo || doc.date <= reportTo),
+      ),
+    [attendance, reportSectionId, reportFrom, reportTo],
+  );
+
+  const filteredStudents = React.useMemo(
+    () =>
+      reportSectionId === "all"
+        ? students
+        : students.filter((student) => student.sectionId === reportSectionId),
+    [students, reportSectionId],
+  );
+
+  const hasReportFilter =
+    reportSectionId !== "all" || Boolean(reportFrom) || Boolean(reportTo);
+
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
-    const attendanceRows = [...attendance].sort((a, b) => b.date.localeCompare(a.date)).map((doc) => {
+    const attendanceRows = [...filteredAttendance].sort((a, b) => b.date.localeCompare(a.date)).map((doc) => {
       const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
       return {
         Date: doc.date,
@@ -284,7 +309,7 @@ const branchTgs = React.useMemo(
         "Updated by": doc.updatedByName,
       };
     });
-    const perStudent = studentRows(students, attendance).map((r) => ({
+    const perStudent = studentRows(filteredStudents, filteredAttendance).map((r) => ({
       "Roll number": r.student.rollNumber,
       Name: r.student.name,
       Section: sectionName(r.student.sectionId),
@@ -296,7 +321,17 @@ const branchTgs = React.useMemo(
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(attendanceRows), "Attendance");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perStudent), "Per-student");
-    XLSX.writeFile(wb, `hod-attendance-${branch?.name ?? "branch"}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"));
+    const suffix = [
+      reportSectionId === "all" ? "" : sectionName(reportSectionId),
+      reportFrom,
+      reportTo,
+    ]
+      .filter(Boolean)
+      .join("_");
+    XLSX.writeFile(
+      wb,
+      `hod-attendance-${branch?.name ?? "branch"}${suffix ? `_${suffix}` : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"),
+    );
   };
 
   const downloadWeekly = async (report: WeeklyReport) => {
@@ -662,43 +697,96 @@ const branchTgs = React.useMemo(
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle>Branch attendance</CardTitle>
-                <CardDescription>Live records from {branch?.name ?? "your branch"}.</CardDescription>
+                <CardDescription>Live records from {branch?.name ?? "your branch"}. Filter by section and date, then export exactly what you need.</CardDescription>
               </div>
-              <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!attendance.length}>
+              <Button variant="outline" size="sm" onClick={downloadExcel} disabled={!filteredAttendance.length}>
                 <Download className="size-4" /> Download Excel
               </Button>
             </CardHeader>
-          <CardContent>
-            {attendance.length === 0 ? (
-              <EmptyState icon={CalendarCheck} title="No sessions yet" description="Attendance marked by the CRs of your sections will appear here." />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Section</TableHead>
-                    <TableHead>Present</TableHead>
-                    <TableHead>Late</TableHead>
-                    <TableHead>Absent</TableHead>
-                    <TableHead>Attendance</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {attendance.slice(0, 20).map((doc) => (
-                    <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/attendance/${encodeURIComponent(doc.id)}`)}>
-                      <TableCell>{doc.date}</TableCell>
-                      <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
-                      <TableCell>{doc.summary.present}</TableCell>
-                      <TableCell>{doc.summary.late}</TableCell>
-                      <TableCell>{doc.summary.absent}</TableCell>
-                      <TableCell><AttendanceBadge value={percentage(doc.summary)} /></TableCell>
+            <CardContent>
+              <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border bg-muted/40 p-3">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Section</p>
+                  <Select value={reportSectionId} onValueChange={setReportSectionId}>
+                    <SelectTrigger className="h-9 w-52"><SelectValue placeholder="All sections" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All sections</SelectItem>
+                      {sortedSections.map((section) => (
+                        <SelectItem key={section.id} value={section.id}>{sectionLabel(section, classes)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">From</p>
+                  <Input
+                    type="date"
+                    className="h-9 w-40"
+                    value={reportFrom}
+                    max={reportTo || undefined}
+                    onChange={(event) => setReportFrom(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">To</p>
+                  <Input
+                    type="date"
+                    className="h-9 w-40"
+                    value={reportTo}
+                    min={reportFrom || undefined}
+                    onChange={(event) => setReportTo(event.target.value)}
+                  />
+                </div>
+                {hasReportFilter ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setReportSectionId("all");
+                      setReportFrom("");
+                      setReportTo("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                ) : null}
+                <span className="ml-auto self-center text-xs text-muted-foreground">
+                  {filteredAttendance.length} of {attendance.length} sessions
+                </span>
+              </div>
+
+              {attendance.length === 0 ? (
+                <EmptyState icon={CalendarCheck} title="No sessions yet" description="Attendance marked by the CRs of your sections will appear here." />
+              ) : filteredAttendance.length === 0 ? (
+                <EmptyState icon={CalendarCheck} title="No sessions match these filters" description="Try a different section or date range." />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Section</TableHead>
+                      <TableHead>Present</TableHead>
+                      <TableHead>Late</TableHead>
+                      <TableHead>Absent</TableHead>
+                      <TableHead>Attendance</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAttendance.slice(0, 50).map((doc) => (
+                      <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/attendance/${encodeURIComponent(doc.id)}`)}>
+                        <TableCell>{doc.date}</TableCell>
+                        <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
+                        <TableCell>{doc.summary.present}</TableCell>
+                        <TableCell>{doc.summary.late}</TableCell>
+                        <TableCell>{doc.summary.absent}</TableCell>
+                        <TableCell><AttendanceBadge value={percentage(doc.summary)} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </div>
       ) : null}
 
