@@ -101,8 +101,11 @@ export async function logActivity(input: {
   branchId?: string;
 }) {
   const db = adminDb();
+  const entry = Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  );
   await db.collection("activity_logs").add({
-    ...input,
+    ...entry,
     category: input.category ?? inferActivityCategory(input.action),
     createdAt: new Date(),
   });
