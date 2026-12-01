@@ -47,12 +47,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error(error);
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not resolve this sign-in.",
-      },
+      { error: "Could not resolve this sign-in." },
       { status: 500 },
     );
   }
