@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/lib/firebase/client";
+import { formatISODate } from "@/lib/utils";
 import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
 import { mapAttendance, mapSection, mapStudent } from "@/lib/hooks/mappers";
 import type { AttendanceStatus } from "@/lib/types";
@@ -77,7 +78,7 @@ export default function HodAttendanceDetailPage() {
       return {
         "Roll number": student.rollNumber,
         Name: student.name,
-        Date: date || "—",
+        Date: formatISODate(date),
         Section: sectionName,
         Period: attendance?.periodName ?? "Full day",
         Status: status === "unmarked" ? "unmarked" : status,
@@ -89,7 +90,7 @@ export default function HodAttendanceDetailPage() {
     const totalMarked = present.length + absent.length;
     const summary = [
       { Metric: "Section", Value: sectionName },
-      { Metric: "Date", Value: date || "—" },
+      { Metric: "Date", Value: formatISODate(date) },
       { Metric: "Period", Value: attendance?.periodName ?? "Full day" },
       { Metric: "Present", Value: present.length },
       { Metric: "Absent", Value: absent.length },
@@ -118,7 +119,7 @@ export default function HodAttendanceDetailPage() {
         <CardHeader className="flex-row items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <CalendarCheck className="size-4" /> {sectionName} · {date || "—"}
+              <CalendarCheck className="size-4" /> {sectionName} · {formatISODate(date)}
             </CardTitle>
             <CardDescription>
               All students marked for this session · v{attendance?.version ?? 1} · {attendance?.updatedByName ? `last updated by ${attendance.updatedByName}` : "not saved yet"}

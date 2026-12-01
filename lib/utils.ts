@@ -28,11 +28,20 @@ export function formatDate(value: string | Date | { toDate?: () => Date }) {
     date && typeof (date as { toDate?: () => Date }).toDate === "function"
       ? (date as { toDate: () => Date }).toDate()
       : (date as Date);
+  if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleDateString("en-IN", {
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
     year: "numeric",
   });
+}
+
+/** Display a stored YYYY-MM-DD string as DD/MM/YYYY without timezone shifts. */
+export function formatISODate(value?: string | null) {
+  const iso = String(value ?? "").slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return "—";
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 export function toISODate(d: Date) {

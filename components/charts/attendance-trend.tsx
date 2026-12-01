@@ -36,7 +36,8 @@ export function AttendanceTrendChart({
           dataKey="month"
           tickLine={false}
           axisLine={false}
-          tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+          interval={2}
           dy={8}
         />
         <YAxis

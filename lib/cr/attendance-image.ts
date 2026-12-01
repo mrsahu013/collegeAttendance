@@ -1,3 +1,5 @@
+import { formatISODate } from "@/lib/utils";
+
 export interface AttendanceStudentEntry {
   name: string;
   rollNumber: string;
@@ -23,7 +25,7 @@ export function last3Digits(rollNumber: string): string {
 export function attendanceSummaryText(data: AttendanceImageData): string {
   const lines: string[] = [
     `CLASS · SECTION: ${data.classWithSection}`,
-    `DATE: ${data.date}`,
+    `DATE: ${formatISODate(data.date)}`,
     `TG NAME: ${data.tgName}`,
     `PRESENT: ${data.presentCount}  |  ABSENT: ${data.absentCount}  |  TOTAL STUDENTS: ${data.total}`,
     ``,
@@ -98,7 +100,7 @@ export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promi
   ctx.fillText(`CLASS · SECTION: ${data.classWithSection}`, pad, 62);
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "24px sans-serif";
-  ctx.fillText(`DATE: ${data.date}   ·   TG NAME: ${data.tgName}`, pad, 110);
+  ctx.fillText(`DATE: ${formatISODate(data.date)}   ·   TG NAME: ${data.tgName}`, pad, 110);
 
   let y = headerH + sectionGap;
 

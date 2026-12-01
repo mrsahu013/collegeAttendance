@@ -26,13 +26,15 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ResetPasswordDialog } from "@/components/ui/reset-password-dialog";
 import { apiFetch } from "@/lib/api-client";
+import { formatISODate } from "@/lib/utils";
+import { lastNDates, studentRows } from "@/lib/hooks/analytics";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CreateCrDialog, CreateStudentDialog } from "@/components/dashboard/create-student-dialog";
 import { useTgData } from "@/lib/hooks/use-tg";
 import { percentage } from "@/lib/hooks/mappers";
-import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
+
 import { useAuth } from "@/lib/auth-context";
 import type { Student, UserProfile } from "@/lib/types";
 
@@ -66,7 +68,7 @@ export default function TgPage() {
       const inDay = attendance.filter((doc) => doc.date === key);
       const marked = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent, 0);
       const present = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late, 0);
-      buckets.push({ month: monthLabel(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
+      buckets.push({ month: formatISODate(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
     }
     return buckets;
   }, [attendance]);
@@ -398,7 +400,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                 <TableBody>
                   {attendance.slice(0, 20).map((doc) => (
                     <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/tg/attendance/${encodeURIComponent(doc.id)}`)}>
-                      <TableCell>{doc.date}</TableCell>
+                      <TableCell>{formatISODate(doc.date)}</TableCell>
                       <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
                       <TableCell>{doc.summary.present}</TableCell>
                       <TableCell>{doc.summary.late}</TableCell>

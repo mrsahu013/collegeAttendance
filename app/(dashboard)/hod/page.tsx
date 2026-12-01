@@ -42,9 +42,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, apiFetchBlob } from "@/lib/api-client";
+import { formatISODate } from "@/lib/utils";
 import { useHodData, useWeeklyReports } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
-import { lastNDates, monthLabel, studentRows } from "@/lib/hooks/analytics";
+import { lastNDates, studentRows } from "@/lib/hooks/analytics";
+
 import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
 import type { ClassRoom, Section, Student, UserProfile, WeeklyReport } from "@/lib/types";
@@ -299,7 +301,7 @@ const branchTgs = React.useMemo(
     const attendanceRows = [...filteredAttendance].sort((a, b) => b.date.localeCompare(a.date)).map((doc) => {
       const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
       return {
-        Date: doc.date,
+        Date: formatISODate(doc.date),
         Section: sectionName(doc.sectionId),
         Present: doc.summary.present,
         Late: doc.summary.late,
@@ -356,7 +358,7 @@ const branchTgs = React.useMemo(
       const inDay = attendance.filter((doc) => doc.date === key);
       const marked = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent, 0);
       const present = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late, 0);
-      buckets.push({ month: monthLabel(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
+      buckets.push({ month: formatISODate(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
     }
     return buckets;
   }, [attendance]);
@@ -679,7 +681,7 @@ const branchTgs = React.useMemo(
                       <div>
                         <p className="text-sm font-medium">{report.week}</p>
                         <p className="text-[11px] text-muted-foreground">
-                          {report.startDate} → {report.endDate} · {report.rowCount} sessions · {report.studentCount} students
+                          {formatISODate(report.startDate)} → {formatISODate(report.endDate)} · {report.rowCount} sessions · {report.studentCount} students
                         </p>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => downloadWeekly(report)}>
@@ -774,7 +776,7 @@ const branchTgs = React.useMemo(
                   <TableBody>
                     {filteredAttendance.slice(0, 50).map((doc) => (
                       <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/attendance/${encodeURIComponent(doc.id)}`)}>
-                        <TableCell>{doc.date}</TableCell>
+                        <TableCell>{formatISODate(doc.date)}</TableCell>
                         <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
                         <TableCell>{doc.summary.present}</TableCell>
                         <TableCell>{doc.summary.late}</TableCell>

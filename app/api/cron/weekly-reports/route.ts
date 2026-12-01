@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";
+import { formatISODate } from "@/lib/utils";
 import { handleApiError } from "@/lib/server/auth";
 import { assertCron } from "@/lib/server/cron";
 import { isoWeekKey } from "@/lib/server/alerts";
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
           const summary = (data.summary ?? {}) as Record<string, number>;
           const marked = (summary.present ?? 0) + (summary.late ?? 0) + (summary.absent ?? 0);
           return {
-            Date: String(data.date ?? ""),
+            Date: formatISODate(String(data.date ?? "")),
             Section: sectionNames.get(String(data.sectionId ?? "")) ?? String(data.sectionId ?? ""),
             Present: summary.present ?? 0,
             Late: summary.late ?? 0,

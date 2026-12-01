@@ -19,6 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth-context";
+import { formatISODate } from "@/lib/utils";
 import {
   ATTENDANCE_ALERT,
   ATTENDANCE_MINIMUM,
@@ -144,7 +145,7 @@ export default function ParentPage() {
                     <TableBody>
                       {statuses.map((row) => (
                         <TableRow key={row.date}>
-                          <TableCell>{row.date}</TableCell>
+                          <TableCell>{formatISODate(row.date)}</TableCell>
                           <TableCell>{statusLabel[row.status]}</TableCell>
                         </TableRow>
                       ))}

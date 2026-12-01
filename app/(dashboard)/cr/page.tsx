@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch } from "@/lib/api-client";
+import { formatISODate } from "@/lib/utils";
 import { studentRows } from "@/lib/hooks/analytics";
 import { useCrData } from "@/lib/hooks/use-cr";
 import { useOfflineAttendance } from "@/lib/hooks/use-offline-attendance";
@@ -215,7 +216,7 @@ export default function CrPage() {
               <CardHeader className="flex-row items-center justify-between">
                 <div>
                   <CardTitle>
-                    {section.name} · {date}
+                    {section.name} · {formatISODate(date)}
                     {periodId ? ` · ${periods.find((period) => period.id === periodId)?.name ?? periodId}` : " · Full day"}
                   </CardTitle>
                   <CardDescription>
@@ -389,7 +390,7 @@ export default function CrPage() {
                 {history.slice(0, 12).map((entry) => (
                   <li key={entry.id} className="rounded-lg border p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium">{entry.action} · {entry.date}</p>
+                      <p className="text-sm font-medium">{entry.action} · {formatISODate(entry.date)}</p>
                       <p className="text-[11px] text-muted-foreground">
                         {entry.actorName} · {entry.createdAt ? new Date(entry.createdAt as Date).toLocaleString() : "—"}
                       </p>

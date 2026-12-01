@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStudentData } from "@/lib/hooks/use-student";
+import { formatISODate } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { monthMatrix } from "@/lib/hooks/analytics";
 import { ATTENDANCE_ALERT, ATTENDANCE_EXCELLENT } from "@/lib/attendance-policy";
@@ -166,7 +167,7 @@ export default function StudentPage() {
                 <TableBody>
                   {attendance.slice(0, 60).map((doc) => (
                     <TableRow key={doc.id}>
-                      <TableCell>{doc.date}</TableCell>
+                      <TableCell>{formatISODate(doc.date)}</TableCell>
                       <TableCell>{statusTone(doc.records[student?.id ?? ""])}</TableCell>
                     </TableRow>
                   ))}
