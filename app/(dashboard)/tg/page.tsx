@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
 import { formatISODate } from "@/lib/utils";
+import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -111,6 +112,72 @@ export default function TgPage() {
 
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
+    let totalPresent = 0;
+    let totalAbsent = 0;
+    for (const doc of filteredAttendance) {
+      totalPresent += doc.summary.present + doc.summary.late;
+      totalAbsent += doc.summary.absent;
+    }
+    const totalMarked = totalPresent + totalAbsent;
+    const overallPercent = totalMarked
+      ? Math.round((totalPresent / totalMarked) * 100)
+      : 0;
+
+    const overallRow = [{
+      "Date range": reportFrom || reportTo
+        ? `${reportFrom ? formatISODate(reportFrom) : "start"} → ${reportTo ? formatISODate(reportTo) : "today"}`
+        : "All dates",
+      Sections: reportSectionId === "all" ? sections.length : 1,
+      Students: filteredStudents.length,
+      Sessions: filteredAttendance.length,
+      Present: totalPresent,
+      Absent: totalAbsent,
+      "Marked days": totalMarked,
+      "Overall attendance (%)": overallPercent,
+      "Minimum (%)": ATTENDANCE_MINIMUM,
+      "Alert (%)": ATTENDANCE_ALERT,
+    }];
+
+    const sectionRows = sections
+      .filter((section) => reportSectionId === "all" || section.id === reportSectionId)
+      .map((section) => {
+        const docs = filteredAttendance.filter((doc) => doc.sectionId === section.id);
+        const present = docs.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late, 0);
+        const absent = docs.reduce((sum, doc) => sum + doc.summary.absent, 0);
+        const marked = present + absent;
+        return {
+          Section: section.name,
+          Students: students.filter((student) => student.sectionId === section.id).length,
+          Sessions: docs.length,
+          Present: present,
+          Absent: absent,
+          "Marked days": marked,
+          "Attendance (%)": marked ? Math.round((present / marked) * 100) : 0,
+        };
+      });
+
+    const byDate = new Map<string, { present: number; absent: number; sessions: number }>();
+    for (const doc of filteredAttendance) {
+      const entry = byDate.get(doc.date) ?? { present: 0, absent: 0, sessions: 0 };
+      entry.present += doc.summary.present + doc.summary.late;
+      entry.absent += doc.summary.absent;
+      entry.sessions += 1;
+      byDate.set(doc.date, entry);
+    }
+    const dateRows = [...byDate.entries()]
+      .sort(([a], [b]) => b.localeCompare(a))
+      .map(([date, entry]) => {
+        const marked = entry.present + entry.absent;
+        return {
+          Date: formatISODate(date),
+          Sessions: entry.sessions,
+          Present: entry.present,
+          Absent: entry.absent,
+          "Marked days": marked,
+          "Attendance (%)": marked ? Math.round((entry.present / marked) * 100) : 0,
+        };
+      });
+
     const sessionRows = [...filteredAttendance].sort((a, b) => b.date.localeCompare(a.date)).map((doc) => {
       const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
       return {
@@ -121,7 +188,7 @@ export default function TgPage() {
         Late: doc.summary.late,
         Absent: doc.summary.absent,
         Total: marked,
-        "Percent (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
+        "Attendance (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
         "Updated by": doc.updatedByName,
       };
     });
@@ -135,6 +202,9 @@ export default function TgPage() {
       "Present percentage (%)": row.percent,
     }));
     const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overallRow), "Overall");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sectionRows), "Section summary");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dateRows), "Date-wise");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sessionRows), "Sessions");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(studentExport), "Per-student");
     const suffix = [
