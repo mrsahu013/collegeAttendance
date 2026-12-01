@@ -44,24 +44,6 @@ export function formatISODate(value?: string | null) {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
-/** Parse a DD/MM/YYYY input back into YYYY-MM-DD for filtering/storage. */
-export function parseIndianDate(value?: string | null) {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value ?? "").trim());
-  if (!match) return "";
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
-    return "";
-  }
-  return toISODate(date);
-}
-
 export function toISODate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
