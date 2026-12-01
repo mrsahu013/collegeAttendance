@@ -42,7 +42,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, apiFetchBlob } from "@/lib/api-client";
-import { formatISODate } from "@/lib/utils";
+import { formatISODate, parseIndianDate } from "@/lib/utils";
 import { useHodData, useWeeklyReports } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
@@ -76,8 +76,8 @@ export default function HodPage() {
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [selectedTgs, setSelectedTgs] = React.useState<string[]>([]);
   const [reportSectionId, setReportSectionId] = React.useState("all");
-  const [reportFrom, setReportFrom] = React.useState("");
-  const [reportTo, setReportTo] = React.useState("");
+  const [reportFromText, setReportFromText] = React.useState("");
+  const [reportToText, setReportToText] = React.useState("");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
@@ -274,6 +274,9 @@ const branchTgs = React.useMemo(
     return Math.round(((totals.present + totals.late) / marked) * 100);
   }, [totals]);
 
+  const reportFrom = parseIndianDate(reportFromText);
+  const reportTo = parseIndianDate(reportToText);
+
   const filteredAttendance = React.useMemo(
     () =>
       attendance.filter(
@@ -294,7 +297,7 @@ const branchTgs = React.useMemo(
   );
 
   const hasReportFilter =
-    reportSectionId !== "all" || Boolean(reportFrom) || Boolean(reportTo);
+    reportSectionId !== "all" || Boolean(reportFromText) || Boolean(reportToText);
 
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
@@ -325,8 +328,8 @@ const branchTgs = React.useMemo(
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perStudent), "Per-student");
     const suffix = [
       reportSectionId === "all" ? "" : sectionName(reportSectionId),
-      reportFrom,
-      reportTo,
+      reportFromText || formatISODate(reportFrom),
+      reportToText || formatISODate(reportTo),
     ]
       .filter(Boolean)
       .join("_");
@@ -722,22 +725,28 @@ const branchTgs = React.useMemo(
                 <div className="space-y-1">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">From</p>
                   <Input
-                    type="date"
-                    className="h-9 w-40"
-                    value={reportFrom}
-                    max={reportTo || undefined}
-                    onChange={(event) => setReportFrom(event.target.value)}
+                    inputMode="numeric"
+                    className="h-9 w-36"
+                    placeholder="DD/MM/YYYY"
+                    value={reportFromText}
+                    onChange={(event) => setReportFromText(event.target.value)}
                   />
+                  {reportFromText && !reportFrom ? (
+                    <p className="text-[10px] text-rose-600">Use DD/MM/YYYY</p>
+                  ) : null}
                 </div>
                 <div className="space-y-1">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">To</p>
                   <Input
-                    type="date"
-                    className="h-9 w-40"
-                    value={reportTo}
-                    min={reportFrom || undefined}
-                    onChange={(event) => setReportTo(event.target.value)}
+                    inputMode="numeric"
+                    className="h-9 w-36"
+                    placeholder="DD/MM/YYYY"
+                    value={reportToText}
+                    onChange={(event) => setReportToText(event.target.value)}
                   />
+                  {reportToText && !reportTo ? (
+                    <p className="text-[10px] text-rose-600">Use DD/MM/YYYY</p>
+                  ) : null}
                 </div>
                 {hasReportFilter ? (
                   <Button
@@ -745,8 +754,8 @@ const branchTgs = React.useMemo(
                     size="sm"
                     onClick={() => {
                       setReportSectionId("all");
-                      setReportFrom("");
-                      setReportTo("");
+                      setReportFromText("");
+                      setReportToText("");
                     }}
                   >
                     Clear filters
