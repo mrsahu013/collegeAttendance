@@ -1,12 +1,8 @@
 {
   "crons": [
     {
-      "path": "/api/cron/attendance-alerts",
+      "path": "/api/cron/daily",
       "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/activity-retention",
-      "schedule": "30 3 * * *"
     },
     {
       "path": "/api/cron/weekly-reports",
