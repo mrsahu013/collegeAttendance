@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { adminDb } from "@/lib/firebase/admin";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -9,10 +11,19 @@ export async function GET() {
   const projectId = /"project_id"\s*:\s*"([^"]+)"/.exec(raw)?.[1] ?? null;
   const clientProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "";
 
+  let adminCheck = "ok";
+  try {
+    const snap = await adminDb().doc("usernames/admin").get();
+    adminCheck = snap.exists ? "admin doc found" : "admin doc missing";
+  } catch (error) {
+    adminCheck = `error: ${error instanceof Error ? error.message : String(error)}`;
+  }
+
   return NextResponse.json({
     ok: true,
     environment: process.env.VERCEL_ENV ?? "local",
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+    adminCheck,
     serviceAccountConfigured: Boolean(raw),
     serviceAccountProjectId: projectId,
     clientProjectId: clientProjectId || null,
