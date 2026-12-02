@@ -146,6 +146,7 @@ export default function AdminPage() {
   const [accountSearch, setAccountSearch] = React.useState("");
   const [accountSort, setAccountSort] = React.useState<AccountSortField>("name");
   const [accountSortAsc, setAccountSortAsc] = React.useState(true);
+  const [editingEmail, setEditingEmail] = React.useState<UserProfile | null>(null);
   const [resetText, setResetText] = React.useState("");
   const [resetting, setResetting] = React.useState(false);
 
@@ -812,14 +813,23 @@ export default function AdminPage() {
                         {profile.createdAt ? formatDate(profile.createdAt as Date) : "—"}
                       </TableCell>
                       <TableCell>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={profile.uid === user?.uid}
-                          onClick={() => confirmDeleteAccount(profile)}
-                        >
-                          Delete
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setEditingEmail(profile)}
+                          >
+                            Edit email
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={profile.uid === user?.uid}
+                            onClick={() => confirmDeleteAccount(profile)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -978,6 +988,13 @@ export default function AdminPage() {
         open={retentionOpen}
         onOpenChange={setRetentionOpen}
       />
+      {editingEmail ? (
+        <EditEmailDialog
+          key={editingEmail.uid}
+          profile={editingEmail}
+          onOpenChange={(open) => (open ? undefined : setEditingEmail(null))}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1520,6 +1537,69 @@ function RetentionDialog({
             <Button type="submit" variant="destructive" disabled={submitting}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Remove old entries
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditEmailDialog({
+  profile,
+  onOpenChange,
+}: {
+  profile: UserProfile;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [email, setEmail] = React.useState(profile.email ?? "");
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch("/api/accounts", {
+        method: "PATCH",
+        body: JSON.stringify({ uid: profile.uid, email }),
+      });
+      toast.success(`Email updated to ${email}`);
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update email.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Change email</DialogTitle>
+          <DialogDescription>
+            Change the sign-in email for {profile.name}. The profile page shows the
+            stored email, so the change appears everywhere immediately.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-account-email">Email address</Label>
+            <Input
+              id="edit-account-email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting || !email.trim()}>
+              {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
+              Save email
             </Button>
           </DialogFooter>
         </form>

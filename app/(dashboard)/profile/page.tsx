@@ -59,7 +59,7 @@ export default function ProfilePage() {
             <Mail className="size-4" />
             <span>
               <span className="font-medium text-foreground">Sign-in identifier: </span>
-              {user.username ? `${user.username}@sahu.invalid` : user.email}
+              {user.email || (user.username ? `${user.username}@sahu.invalid` : "—")}
             </span>
           </div>
           {!user.mustChangePassword ? null : (

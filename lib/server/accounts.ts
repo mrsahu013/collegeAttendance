@@ -338,6 +338,51 @@ async function deleteCrUser(crUid: string) {
   await adminAuth().deleteUser(crUid).catch(() => {});
 }
 
+export async function updateAccountEmail(
+  caller: UserProfile,
+  body: Record<string, unknown>,
+) {
+  requireRole(caller, ["admin"]);
+  const uid = assertText(body.uid, "Account");
+  const email = assertText(body.email, "Email", 120).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ApiError("Enter a valid email address.");
+  }
+
+  const db = adminDb();
+  const snap = await db.doc(`users/${uid}`).get();
+  if (!snap.exists) throw new ApiError("Account not found.", 404);
+  const target = { uid, ...snap.data() } as UserProfile;
+
+  try {
+    const clash = await adminAuth().getUserByEmail(email);
+    if (clash.uid !== uid) throw new ApiError("That email is already in use.", 409);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if ((error as { code?: string }).code !== "auth/user-not-found") throw error;
+  }
+
+  await adminAuth().updateUser(uid, { email });
+  await db.doc(`users/${uid}`).update({ email, updatedAt: new Date() });
+  const username = String(target.username ?? "").toLowerCase();
+  if (username) {
+    await db.doc(`usernames/${username}`).update({ email });
+  }
+
+  await logActivity({
+    actorUid: caller.uid,
+    actorName: caller.name,
+    role: caller.role,
+    action: "changed account email",
+    target: `${target.name ?? username} → ${email}`,
+    category: "user",
+    collegeId: target.collegeId,
+    branchId: target.branchId,
+  });
+
+  return { ok: true, email };
+}
+
 export async function updateAccountStatus(
   caller: UserProfile,
   body: Record<string, unknown>,

@@ -4,6 +4,7 @@ import {
   createAccount,
   deleteAccount,
   resetAccountPassword,
+  updateAccountEmail,
   updateAccountStatus,
 } from "@/lib/server/accounts";
 import { handleApiError, requireUser } from "@/lib/server/auth";
@@ -29,6 +30,11 @@ export async function PATCH(request: Request) {
 
     if (body.password) {
       const result = await resetAccountPassword(caller.profile, body);
+      return NextResponse.json(result);
+    }
+
+    if (body.email) {
+      const result = await updateAccountEmail(caller.profile, body);
       return NextResponse.json(result);
     }
 

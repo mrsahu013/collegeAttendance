@@ -117,7 +117,7 @@ CSV.
 - Attendance writes go through `/api/attendance` inside a Firestore transaction,
   producing edit history in `attendance_history` and activity entries
 - Live attendance via Firestore `onSnapshot` (real-time shared records)
-- All accounts table with role filters, search, sorting and account deletion
+- All accounts table with role filters, search, sorting, email editing and account deletion
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
