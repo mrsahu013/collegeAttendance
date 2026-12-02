@@ -90,6 +90,12 @@ export const navGroups: Record<Role, NavGroup[]> = {
           icon: Activity,
           tab: "activity",
         },
+        {
+          label: "All accounts",
+          href: "/admin?tab=accounts",
+          icon: UserRound,
+          tab: "accounts",
+        },
       ],
     },
     {

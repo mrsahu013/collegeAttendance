@@ -4,12 +4,17 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Building2,
   Download,
   Loader2,
   Plus,
   School,
+  Search,
   UserCog,
+  UserRound,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -70,6 +75,40 @@ import {
 } from "@/lib/hooks/use-admin";
 import type { Branch, College, Section, UserProfile } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { toDate } from "@/lib/firebase/converters";
+
+type AccountSortField = "name" | "username" | "role" | "branch" | "section" | "created";
+
+function SortHeader({
+  label,
+  field,
+  active,
+  asc,
+  onClick,
+}: {
+  label: string;
+  field: AccountSortField;
+  active: boolean;
+  asc: boolean;
+  onClick: (field: AccountSortField) => void;
+}) {
+  return (
+    <TableHead>
+      <button
+        type="button"
+        onClick={() => onClick(field)}
+        className="inline-flex items-center gap-1 hover:text-foreground"
+      >
+        {label}
+        {active ? (
+          asc ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />
+        ) : (
+          <ArrowUpDown className="size-3 opacity-40" />
+        )}
+      </button>
+    </TableHead>
+  );
+}
 
 export default function AdminPage() {
   const searchParams = useSearchParams();
@@ -100,6 +139,12 @@ export default function AdminPage() {
     "user" | "attendance" | "all"
   >("user");
   const [retentionOpen, setRetentionOpen] = React.useState(false);
+  const [accountFilter, setAccountFilter] = React.useState<
+    "all" | "hod" | "tg" | "cr" | "student" | "parent"
+  >("all");
+  const [accountSearch, setAccountSearch] = React.useState("");
+  const [accountSort, setAccountSort] = React.useState<AccountSortField>("name");
+  const [accountSortAsc, setAccountSortAsc] = React.useState(true);
 
   const { user } = useAuth();
 
@@ -193,6 +238,71 @@ export default function AdminPage() {
         ? attendanceActivity
         : userActivity;
 
+  const classSectionLabel = (profile: UserProfile) => {
+    const section = sectionList.find((item) => item.id === profile.sectionId);
+    const cls = classList.find(
+      (item) => item.id === section?.classId || item.id === profile.classId,
+    );
+    if (!section && !cls) return "—";
+    return `${cls?.name ?? "Class"} · Sem ${cls?.semester ?? "?"} · Section ${section?.name ?? "?"}`;
+  };
+
+  const accountRows = React.useMemo(() => {
+    const query = accountSearch.trim().toLowerCase();
+    const roleOrder: Record<string, number> = {
+      admin: 0,
+      hod: 1,
+      tg: 2,
+      cr: 3,
+      student: 4,
+      parent: 5,
+    };
+    const rows = userList.filter((profile) => {
+      if (accountFilter !== "all" && profile.role !== accountFilter) return false;
+      if (!query) return true;
+      return [profile.name, profile.username, profile.rollNumber, profile.branchName]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query));
+    });
+
+    const sortValue = (profile: UserProfile): string | number => {
+      switch (accountSort) {
+        case "username":
+          return profile.username.toLowerCase();
+        case "role":
+          return roleOrder[profile.role] ?? 99;
+        case "branch":
+          return (profile.branchName ?? "").toLowerCase();
+        case "section":
+          return classSectionLabel(profile).toLowerCase();
+        case "created":
+          return toDate(profile.createdAt)?.getTime() ?? 0;
+        default:
+          return profile.name.toLowerCase();
+      }
+    };
+
+    return [...rows].sort((a, b) => {
+      const av = sortValue(a);
+      const bv = sortValue(b);
+      const result =
+        typeof av === "number" && typeof bv === "number"
+          ? av - bv
+          : String(av).localeCompare(String(bv));
+      return accountSortAsc ? result : -result;
+    });
+    // classSectionLabel reads live lists, which are already in these deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userList, accountFilter, accountSearch, accountSort, accountSortAsc, sectionList, classList]);
+
+  const changeSort = (field: AccountSortField) => {
+    if (field === accountSort) setAccountSortAsc((value) => !value);
+    else {
+      setAccountSort(field);
+      setAccountSortAsc(true);
+    }
+  };
+
   const downloadActivity = () => {
     const sheet = XLSX.utils.json_to_sheet(
       visibleActivity.map((item) => ({
@@ -280,17 +390,21 @@ export default function AdminPage() {
             ? "Colleges & branches"
             : tab === "hods"
               ? "HOD accounts"
-              : tab === "activity"
-                ? "User activity"
-                : `Welcome, ${user?.name ?? "admin"}`
+              : tab === "accounts"
+                ? "All accounts"
+                : tab === "activity"
+                  ? "User activity"
+                  : `Welcome, ${user?.name ?? "admin"}`
         }
         description={
           tab === "colleges"
             ? "Create colleges, add branches and keep the campus hierarchy in one place."
             : tab === "hods"
               ? "Create department heads and assign them to a branch."
-              : tab === "activity"
-                ? "Sign-ins, account changes and campus setup, newest first."
+              : tab === "accounts"
+                ? "Every account on the platform. Filter by role and sort by any column."
+                : tab === "activity"
+                  ? "Sign-ins, account changes and campus setup, newest first."
                 : "Create colleges and branches, assign HOD accounts and review who is using the platform."
         }
         actions={
@@ -510,6 +624,96 @@ export default function AdminPage() {
         </Card>
       ) : null}
 
+
+      {tab === "accounts" ? (
+        <Card>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-4">
+            <div>
+              <CardTitle>User accounts</CardTitle>
+              <CardDescription>
+                {accountRows.length} of {userList.length} accounts shown.
+              </CardDescription>
+            </div>
+            <div className="relative w-full max-w-xs">
+              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="pl-9"
+                placeholder="Search name, username, roll…"
+                value={accountSearch}
+                onChange={(event) => setAccountSearch(event.target.value)}
+              />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {[
+                { key: "all", label: "All" },
+                { key: "hod", label: "HOD" },
+                { key: "tg", label: "TG" },
+                { key: "cr", label: "CR" },
+                { key: "student", label: "Students" },
+                { key: "parent", label: "Parents" },
+              ].map((option) => {
+                const count =
+                  option.key === "all"
+                    ? userList.length
+                    : userList.filter((profile) => profile.role === option.key).length;
+                return (
+                  <Button
+                    key={option.key}
+                    size="sm"
+                    variant={accountFilter === option.key ? "default" : "outline"}
+                    onClick={() => setAccountFilter(option.key as typeof accountFilter)}
+                  >
+                    {option.label} ({count})
+                  </Button>
+                );
+              })}
+            </div>
+
+            {accountRows.length === 0 ? (
+              <EmptyState
+                icon={UserRound}
+                title="No accounts found"
+                description="Try a different role filter or search term."
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortHeader label="Name" field="name" active={accountSort === "name"} asc={accountSortAsc} onClick={changeSort} />
+                    <SortHeader label="Username / Roll" field="username" active={accountSort === "username"} asc={accountSortAsc} onClick={changeSort} />
+                    <SortHeader label="Role" field="role" active={accountSort === "role"} asc={accountSortAsc} onClick={changeSort} />
+                    <SortHeader label="Branch" field="branch" active={accountSort === "branch"} asc={accountSortAsc} onClick={changeSort} />
+                    <SortHeader label="Class / Section" field="section" active={accountSort === "section"} asc={accountSortAsc} onClick={changeSort} />
+                    <TableHead>Status</TableHead>
+                    <SortHeader label="Created" field="created" active={accountSort === "created"} asc={accountSortAsc} onClick={changeSort} />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {accountRows.map((profile) => (
+                    <TableRow key={profile.uid}>
+                      <TableCell className="font-medium">{profile.name}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {profile.rollNumber ?? profile.username}
+                      </TableCell>
+                      <TableCell><RoleBadge role={profile.role} /></TableCell>
+                      <TableCell className="text-muted-foreground">{profile.branchName ?? "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {profile.role === "student" ? classSectionLabel(profile) : "—"}
+                      </TableCell>
+                      <TableCell><StatusBadge status={profile.status} /></TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {profile.createdAt ? formatDate(profile.createdAt as Date) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {tab === "activity" ? (
         <Card>
