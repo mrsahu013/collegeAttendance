@@ -48,6 +48,7 @@ export function useOfflineAttendance() {
             sectionId: mark.sectionId,
             date: mark.date,
             periodId: mark.periodId,
+            queuedAt: mark.queuedAt,
             changes: mark.changes,
           }),
         });

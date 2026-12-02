@@ -31,6 +31,9 @@ server-side account management.
 ### One shared record per section
 
 - Attendance doc id: `sectionId_date`. One shared record per section per day.
+- CRs can mark **today only**, between **08:00 and 15:00** (Asia/Kolkata).
+  The UI shows a green “Time in” / red “Time out” status and the API enforces
+  the same rule.
 - Each student is `present`, `absent` or `late`. In reports, `present` and
   `late` both count as attended.
 - Minimum attendance is **60%**, students are flagged at **75%**, and 85%+ is

@@ -10,6 +10,7 @@ import {
 } from "@/lib/server/auth";
 import { getSectionContext } from "@/lib/server/org";
 import { syncSectionAlerts } from "@/lib/server/alerts";
+import { isAttendanceOpen, isWithinWindow, kolkataNow } from "@/lib/attendance-window";
 import type { AttendanceStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -33,6 +34,15 @@ export async function POST(request: Request) {
     const sectionId = assertText(body.sectionId, "Section");
     const date = assertText(body.date, "Date", 10);
     const periodId = body.periodId ? String(body.periodId).trim() : "";
+    const queuedAt = body.queuedAt ? String(body.queuedAt) : "";
+    const nowIST = kolkataNow();
+    if (date !== nowIST.date) {
+      throw new ApiError("Attendance can only be marked for today.");
+    }
+    const replayingOffline = Boolean(queuedAt) && isWithinWindow(queuedAt);
+    if (!replayingOffline && !isAttendanceOpen(nowIST)) {
+      throw new ApiError("Attendance can only be marked between 08:00 and 15:00.");
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new ApiError("Date must be in YYYY-MM-DD format.");
     }

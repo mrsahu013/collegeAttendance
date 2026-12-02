@@ -19,12 +19,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch } from "@/lib/api-client";
 import { formatISODate } from "@/lib/utils";
+import { isAttendanceOpen, kolkataNow } from "@/lib/attendance-window";
 import { studentRows } from "@/lib/hooks/analytics";
 import { useCrData } from "@/lib/hooks/use-cr";
 import { useOfflineAttendance } from "@/lib/hooks/use-offline-attendance";
 import { useAuth } from "@/lib/auth-context";
 import type { AttendanceStatus } from "@/lib/types";
-import { todayISO } from "@/lib/utils";
 
 const statusLabel: Record<AttendanceStatus, string> = {
   present: "Present",
@@ -39,7 +39,9 @@ export default function CrPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "attendance";
   const { user } = useAuth();
-  const [date, setDate] = React.useState(todayISO);
+  const [clock, setClock] = React.useState(() => kolkataNow());
+  const date = clock.date;
+  const windowOpen = isAttendanceOpen(clock);
   const [periodId, setPeriodId] = React.useState("");
   const { section, students, attendance, history, range, users, classes, periods, loading, error } =
     useCrData(user, date, periodId);
@@ -52,6 +54,11 @@ export default function CrPage() {
   } | null>(null);
   const { count: queuedCount, queue, flush } = useOfflineAttendance();
   const dirty = Object.keys(localMarks).length > 0;
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setClock(kolkataNow()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   React.useEffect(() => {
     void flush();
@@ -134,6 +141,10 @@ export default function CrPage() {
   }
 
   const save = async () => {
+    if (!windowOpen) {
+      toast.error("Attendance can only be marked between 08:00 and 15:00.");
+      return;
+    }
     const changes: Record<string, AttendanceStatus> = {};
     for (const student of students) {
       changes[student.id] = statusFor(student.id);
@@ -191,20 +202,23 @@ export default function CrPage() {
         actions={
           tab === "attendance" ? (
             <>
-              <input
-                type="date"
-                value={date}
-                max={todayISO()}
-                onChange={(event) => {
-                  if (!event.target.value) return;
-                  const nextDate = event.target.value;
-                  switchView("Change date", () => {
-                    setDate(nextDate);
-                    setLocalMarks({});
-                  });
-                }}
-                className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs"
-              />
+              <span className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+                {formatISODate(date)}
+              </span>
+              <span
+                className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${
+                  windowOpen
+                    ? "border-emerald-300 bg-emerald-500/10 text-emerald-700"
+                    : "border-rose-300 bg-rose-500/10 text-rose-700"
+                }`}
+              >
+                <span
+                  className={`size-2 rounded-full ${
+                    windowOpen ? "animate-pulse bg-emerald-500" : "bg-rose-500"
+                  }`}
+                />
+                {windowOpen ? `Time in · ${clock.time}` : `Time out · ${clock.time}`}
+              </span>
               {queuedCount > 0 ? (
                 <Button
                   variant="outline"
@@ -216,7 +230,7 @@ export default function CrPage() {
                   Sync {queuedCount}
                 </Button>
               ) : null}
-              <Button onClick={save} disabled={saving || !section}>
+              <Button onClick={save} disabled={saving || !section || !windowOpen}>
                 {saving ? <CalendarCheck className="size-4 animate-spin" /> : <CalendarCheck className="size-4" />}
                 Save attendance
               </Button>
@@ -261,13 +275,27 @@ export default function CrPage() {
                       {queuedCount} queued offline
                     </span>
                   ) : null}
-                  <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium text-emerald-600">
-                    <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-                    Live
+                  <span
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${
+                      windowOpen ? "text-emerald-600" : "text-rose-600"
+                    }`}
+                  >
+                    <span
+                      className={`size-2 rounded-full ${
+                        windowOpen ? "animate-pulse bg-emerald-500" : "bg-rose-500"
+                      }`}
+                    />
+                    {windowOpen ? "Live" : "Closed"}
                   </span>
                 </div>
               </CardHeader>
               <CardContent>
+                {!windowOpen ? (
+                  <div className="mb-3 rounded-lg border border-rose-300 bg-rose-500/10 px-3 py-2 text-xs text-rose-700">
+                    <strong>Time out · {clock.time}</strong> — attendance can only be marked between 08:00
+                    and 15:00 today. Marking is disabled.
+                  </div>
+                ) : null}
                 {dirty ? (
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
                     <span>
@@ -311,11 +339,11 @@ export default function CrPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2.5">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Bulk</span>
-                      <button type="button" disabled={saving || !students.length} onClick={() => markAll("present")}
+                      <button type="button" disabled={saving || !students.length || !windowOpen} onClick={() => markAll("present")}
                         className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-emerald-500/10 disabled:opacity-50">
                         Mark all present
                       </button>
-                      <button type="button" disabled={saving || !students.length} onClick={() => markAll("absent")}
+                      <button type="button" disabled={saving || !students.length || !windowOpen} onClick={() => markAll("absent")}
                         className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-rose-500/10 disabled:opacity-50">
                         Mark all absent
                       </button>
@@ -335,7 +363,7 @@ export default function CrPage() {
                               <button
                                 key={option}
                                 type="button"
-                                disabled={saving}
+                                disabled={saving || !windowOpen}
                                 onClick={() =>
                         setLocalMarks((current) => ({
                           ...current,
