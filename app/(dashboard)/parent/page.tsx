@@ -135,7 +135,8 @@ export default function ParentPage() {
                 {statuses.length === 0 ? (
                   <EmptyState icon={CalendarCheck} title="No records yet" description="Attendance will appear once the CR marks a session." />
                 ) : (
-                  <Table>
+                  <div className="w-full overflow-x-auto">
+                <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Date</TableHead>
@@ -151,6 +152,7 @@ export default function ParentPage() {
                       ))}
                     </TableBody>
                   </Table>
+                </div>
                 )}
               </CardContent>
             </Card>

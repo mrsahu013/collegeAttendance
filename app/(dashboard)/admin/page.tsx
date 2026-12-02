@@ -550,7 +550,7 @@ export default function AdminPage() {
               const collegeBranches = branchList.filter((branch) => branch.collegeId === college.id);
               return (
                 <Card key={college.id}>
-                  <CardHeader className="flex-row items-start justify-between">
+                  <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <CardTitle className="flex items-center gap-2">
                         {college.name}
@@ -601,7 +601,7 @@ export default function AdminPage() {
 
       {tab === "hods" ? (
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>HOD accounts</CardTitle>
               <CardDescription>Department heads can create TGs, CRs and students.</CardDescription>
@@ -623,7 +623,8 @@ export default function AdminPage() {
                 }
               />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -655,6 +656,7 @@ export default function AdminPage() {
                     ))}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -714,7 +716,8 @@ export default function AdminPage() {
                 description="Try a different role filter or search term."
               />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <SortHeader label="Name" field="name" active={accountSort === "name"} asc={accountSortAsc} onClick={changeSort} />
@@ -757,6 +760,7 @@ export default function AdminPage() {
                   ))}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -764,7 +768,7 @@ export default function AdminPage() {
 
       {tab === "activity" ? (
         <Card>
-          <CardHeader className="flex-row items-center justify-between gap-4">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>User activity</CardTitle>
               <CardDescription>

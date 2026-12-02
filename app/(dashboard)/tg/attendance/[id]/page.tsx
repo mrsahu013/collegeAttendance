@@ -116,7 +116,7 @@ export default function TgAttendanceDetailPage() {
       </div>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
               <CalendarCheck className="size-4" /> {sectionName} · {formatISODate(date)}

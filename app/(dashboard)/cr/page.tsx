@@ -233,7 +233,7 @@ export default function CrPage() {
 
           {section ? (
             <Card>
-              <CardHeader className="flex-row items-center justify-between">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle>
                     {section.name} · {formatISODate(date)}
@@ -323,7 +323,7 @@ export default function CrPage() {
                     {students.map((student) => {
                       const status = statusFor(student.id);
                       return (
-                        <div key={student.id} className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
+                        <div key={student.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 ${
                           status === "absent" ? "border-rose-300 bg-rose-500/5" : status === "present" ? "border-emerald-300 bg-emerald-500/5" : ""
                         }`}>
                           <div className="min-w-0">
@@ -388,7 +388,8 @@ export default function CrPage() {
             {students.length === 0 ? (
               <EmptyState icon={Users} title="No students yet" />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Roll number</TableHead>
@@ -411,6 +412,7 @@ export default function CrPage() {
                   ))}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -462,7 +464,8 @@ export default function CrPage() {
             {rows.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No data yet" description="Records will appear here once attendance is marked." />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Roll number</TableHead>
@@ -488,6 +491,7 @@ export default function CrPage() {
                   ))}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>

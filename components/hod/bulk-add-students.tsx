@@ -179,7 +179,8 @@ export function BulkAddStudentsDialog({
 
         {rows.length > 0 ? (
           <div className="max-h-64 overflow-y-auto rounded-lg border">
-            <Table>
+            <div className="w-full overflow-x-auto">
+                <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
@@ -205,6 +206,7 @@ export function BulkAddStudentsDialog({
                 ))}
               </TableBody>
             </Table>
+                </div>
           </div>
         ) : (
           <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">

@@ -491,7 +491,7 @@ const branchTgs = React.useMemo(
 
       {tab === "teachers" ? (
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Teachers & guardians</CardTitle>
               <CardDescription>Manage guardians and teacher accounts for your branch.</CardDescription>
@@ -674,7 +674,7 @@ const branchTgs = React.useMemo(
 
           {studentGroups.groups.map(({ section, cls, rows }) => (
             <Card key={section.id}>
-              <CardHeader className="flex-row items-center justify-between">
+              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle className="text-base">
                     {cls?.name ?? "Class"} · Sem {cls?.semester ?? "?"}
@@ -691,7 +691,8 @@ const branchTgs = React.useMemo(
                     No students in this section yet.
                   </p>
                 ) : (
-                  <Table>
+                  <div className="w-full overflow-x-auto">
+                <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Roll number</TableHead>
@@ -714,6 +715,7 @@ const branchTgs = React.useMemo(
                       ))}
                     </TableBody>
                   </Table>
+                </div>
                 )}
               </CardContent>
             </Card>
@@ -726,6 +728,7 @@ const branchTgs = React.useMemo(
                 <CardDescription>These students are not linked to any section.</CardDescription>
               </CardHeader>
               <CardContent>
+                <div className="w-full overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -749,6 +752,7 @@ const branchTgs = React.useMemo(
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               </CardContent>
             </Card>
           ) : null}
@@ -758,7 +762,7 @@ const branchTgs = React.useMemo(
       {tab === "reports" ? (
         <div className="space-y-4">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Weekly reports</CardTitle>
                 <CardDescription>
@@ -791,7 +795,7 @@ const branchTgs = React.useMemo(
           </Card>
 
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Branch attendance</CardTitle>
                 <CardDescription>Live records from {branch?.name ?? "your branch"}. Filter by section and date, then export exactly what you need.</CardDescription>
@@ -863,6 +867,7 @@ const branchTgs = React.useMemo(
               ) : filteredAttendance.length === 0 ? (
                 <EmptyState icon={CalendarCheck} title="No sessions match these filters" description="Try a different section or date range." />
               ) : (
+                <div className="w-full overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -887,6 +892,7 @@ const branchTgs = React.useMemo(
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>

@@ -157,7 +157,8 @@ export default function StudentPage() {
             {(attendance ?? []).length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No records yet" description="Marks will appear here after your first session." />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
@@ -173,6 +174,7 @@ export default function StudentPage() {
                   ))}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -213,7 +215,7 @@ function StudentCalendar({ statuses }: { statuses: Map<string, AttendanceStatus>
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>Attendance calendar</CardTitle>
           <CardDescription>{monthMatrixLabel(viewDate)}</CardDescription>

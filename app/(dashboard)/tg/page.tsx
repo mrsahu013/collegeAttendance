@@ -403,7 +403,7 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       {tab === "crs" ? (
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>CR accounts</CardTitle>
               <CardDescription>Class representatives of your assigned sections.</CardDescription>
@@ -462,7 +462,7 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       {tab === "students" ? (
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Students</CardTitle>
               <CardDescription>Students in your assigned sections.</CardDescription>
@@ -481,7 +481,8 @@ const [crOpen, setCrOpen] = React.useState(false);
             {students.length === 0 ? (
               <EmptyState icon={Users} title="No students yet" description="Add a student to one of your assigned sections." />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Roll number</TableHead>
@@ -515,6 +516,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                   })}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -522,7 +524,7 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       {tab === "attendance" ? (
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle>Report and export</CardTitle>
               <CardDescription>Live records from your assigned sections. Filter, review, then export.</CardDescription>
@@ -594,7 +596,8 @@ const [crOpen, setCrOpen] = React.useState(false);
             ) : filteredAttendance.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No sessions match these filters" description="Try a different section or date range." />
             ) : (
-              <Table>
+              <div className="w-full overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
@@ -618,6 +621,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                   ))}
                 </TableBody>
               </Table>
+                </div>
             )}
           </CardContent>
         </Card>
