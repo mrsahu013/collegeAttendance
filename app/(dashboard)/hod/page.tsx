@@ -24,7 +24,6 @@ import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { PeriodManager } from "@/components/timetable/period-manager";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -410,9 +409,7 @@ const branchTgs = React.useMemo(
             ? "Teachers & guardians"
             : tab === "classes"
               ? "Classes & sections"
-              : tab === "timetable"
-                ? "Timetable periods"
-                : tab === "students"
+              : tab === "students"
                   ? "Students"
                   : tab === "reports"
                     ? "Reports & analytics"
@@ -423,9 +420,7 @@ const branchTgs = React.useMemo(
             ? "Department teachers supervise the guardians and representatives."
             : tab === "classes"
               ? "Create classes and sections for your branch."
-              : tab === "timetable"
-                ? "Set up period names for each section so CRs can mark attendance period by period."
-                : tab === "students"
+              : tab === "students"
                   ? "Add, edit and review students under your care."
                 : tab === "reports"
                   ? "Attendance trends and per-section reports for your branch."
@@ -622,10 +617,6 @@ const branchTgs = React.useMemo(
             </div>
           </div>
         </div>
-      ) : null}
-
-      {tab === "timetable" ? (
-        <PeriodManager sections={sortedSections} />
       ) : null}
 
       {tab === "students" ? (

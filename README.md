@@ -30,8 +30,7 @@ server-side account management.
 
 ### One shared record per section
 
-- Attendance doc id: `sectionId_date` for the full day, or
-  `sectionId_date_periodId` for a configured timetable period.
+- Attendance doc id: `sectionId_date`. One shared record per section per day.
 - Each student is `present`, `absent` or `late`. In reports, `present` and
   `late` both count as attended.
 - Minimum attendance is **60%**, students are flagged at **75%**, and 85%+ is
@@ -62,11 +61,11 @@ CSV.
 ### HOD
 - **Department** → Overview
 - **People** → Teachers, Students
-- **Academics** → Classes & sections, Timetable
+- **Academics** → Classes & sections
 - **Attendance** → Reports & exports
 
 ### TG
-- **Teaching** → Overview, My classes, Timetable
+- **Teaching** → Overview, My classes
 - **People** → CR accounts, Students
 - **Attendance** → Report and export
 
@@ -119,8 +118,6 @@ CSV.
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
-- Per-period timetable attendance: HOD/TG define periods, CRs mark a shared
-  sheet per period, and full-day marking still works
 - CRs can mark offline; edits are queued and synced on reconnect
 - Low-attendance alerts (flag at 75%, minimum 60%) delivered as in-app
   notifications to the student, CR and TG

@@ -20,7 +20,6 @@ import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { PeriodManager } from "@/components/timetable/period-manager";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { toast } from "sonner";
 
@@ -251,10 +250,8 @@ const [crOpen, setCrOpen] = React.useState(false);
       ? "Your assigned classes"
       : tab === "classes"
         ? "My classes"
-        : tab === "timetable"
-          ? "Timetable periods"
-          : tab === "crs"
-            ? "CR accounts"
+        : tab === "crs"
+          ? "CR accounts"
         : tab === "students"
           ? "Students"
           : tab === "attendance"
@@ -395,10 +392,6 @@ const [crOpen, setCrOpen] = React.useState(false);
             )}
           </CardContent>
         </Card>
-      ) : null}
-
-      {tab === "timetable" ? (
-        <PeriodManager sections={sections} />
       ) : null}
 
       {tab === "crs" ? (
