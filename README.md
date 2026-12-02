@@ -38,6 +38,8 @@ server-side account management.
   shown as excellent. All three are configurable.
 - A CR edit writes `attendance_history` and a live activity entry in one
   Firestore transaction, so co-CRs never overwrite each other silently.
+- Marks stay as a local draft until the CR clicks **Save attendance**; changing
+  date/period or leaving the page warns about unsaved changes.
 - If a CR loses connection, marks are queued in the browser and synced on
   reconnect.
 

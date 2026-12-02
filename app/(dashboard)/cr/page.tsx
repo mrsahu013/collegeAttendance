@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/dashboard/page-header";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch } from "@/lib/api-client";
@@ -45,7 +46,12 @@ export default function CrPage() {
 
   const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
   const [saving, setSaving] = React.useState(false);
+  const [pendingSwitch, setPendingSwitch] = React.useState<{
+    label: string;
+    apply: () => void;
+  } | null>(null);
   const { count: queuedCount, queue, flush } = useOfflineAttendance();
+  const dirty = Object.keys(localMarks).length > 0;
 
   React.useEffect(() => {
     void flush();
@@ -56,6 +62,24 @@ export default function CrPage() {
     window.addEventListener("attendance-queue-synced", onSynced);
     return () => window.removeEventListener("attendance-queue-synced", onSynced);
   }, [flush]);
+
+  React.useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const switchView = (label: string, apply: () => void) => {
+    if (!dirty) {
+      apply();
+      return;
+    }
+    setPendingSwitch({ label, apply });
+  };
 
   const statusFor = (studentId: string): AttendanceStatus => {
     const recorded = attendance?.records[studentId];
@@ -173,8 +197,11 @@ export default function CrPage() {
                 max={todayISO()}
                 onChange={(event) => {
                   if (!event.target.value) return;
-                  setDate(event.target.value);
-                  setLocalMarks({});
+                  const nextDate = event.target.value;
+                  switchView("Change date", () => {
+                    setDate(nextDate);
+                    setLocalMarks({});
+                  });
                 }}
                 className="flex h-9 rounded-lg border border-input bg-transparent px-3 text-sm shadow-xs"
               />
@@ -217,6 +244,15 @@ export default function CrPage() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-3">
+                  <span
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                      dirty
+                        ? "border-amber-300 bg-amber-500/10 text-amber-700"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {dirty ? "Unsaved draft" : "No pending changes"}
+                  </span>
                   <span className="rounded-full border px-3 py-1 text-xs font-semibold">
                     Present {presentStudents.length} · Absent {absentStudents.length}
                   </span>
@@ -232,6 +268,17 @@ export default function CrPage() {
                 </div>
               </CardHeader>
               <CardContent>
+                {dirty ? (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
+                    <span>
+                      Changes are only a draft. Attendance is <strong>not marked</strong> until you click
+                      &ldquo;Save attendance&rdquo;.
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={() => setLocalMarks({})}>
+                      Discard changes
+                    </Button>
+                  </div>
+                ) : null}
                 {students.length === 0 ? (
                   <EmptyState icon={Users} title="No students in section" description="Ask your HOD to create the section roster." />
                 ) : (
@@ -246,8 +293,11 @@ export default function CrPage() {
                           key={option.id || "day"}
                           type="button"
                           onClick={() => {
-                            setPeriodId(option.id);
-                            setLocalMarks({});
+                            if (periodId === option.id) return;
+                            switchView(`Switch to ${option.label}`, () => {
+                              setPeriodId(option.id);
+                              setLocalMarks({});
+                            });
                           }}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                             periodId === option.id
@@ -442,6 +492,18 @@ export default function CrPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingSwitch)}
+        onOpenChange={(open) => (open ? undefined : setPendingSwitch(null))}
+        title={`${pendingSwitch?.label ?? "Discard draft?"}`}
+        description="You have unsaved attendance changes. They will be discarded if you continue."
+        confirmLabel="Discard and continue"
+        onConfirm={() => {
+          pendingSwitch?.apply();
+          setPendingSwitch(null);
+        }}
+      />
     </div>
   );
 }
