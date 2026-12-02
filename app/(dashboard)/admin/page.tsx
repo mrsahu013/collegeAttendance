@@ -295,6 +295,42 @@ export default function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userList, accountFilter, accountSearch, accountSort, accountSortAsc, sectionList, classList]);
 
+  const confirmDeleteAccount = (profile: UserProfile) => {
+    if (profile.uid === user?.uid) {
+      toast.error("You cannot delete your own account.");
+      return;
+    }
+    setPendingConfirm({
+      title: `Delete ${profile.name}?`,
+      description:
+        profile.role === "hod"
+          ? "The HOD, its TGs and their CRs will be removed."
+          : profile.role === "tg"
+            ? "CRs in this teacher's assigned sections will also be removed."
+            : "This account will lose access immediately. This cannot be undone.",
+      action: async () => {
+        try {
+          if (profile.role === "student") {
+            const studentId = `${profile.sectionId ?? ""}__${String(profile.username ?? "").toLowerCase()}`;
+            await apiFetch("/api/students", {
+              method: "DELETE",
+              body: JSON.stringify({ studentId }),
+            });
+          } else {
+            await apiFetch("/api/accounts", {
+              method: "DELETE",
+              body: JSON.stringify({ uid: profile.uid }),
+            });
+          }
+          toast.success("Account deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete account.");
+          throw error;
+        }
+      },
+    });
+  };
+
   const changeSort = (field: AccountSortField) => {
     if (field === accountSort) setAccountSortAsc((value) => !value);
     else {
@@ -688,6 +724,7 @@ export default function AdminPage() {
                     <SortHeader label="Class / Section" field="section" active={accountSort === "section"} asc={accountSortAsc} onClick={changeSort} />
                     <TableHead>Status</TableHead>
                     <SortHeader label="Created" field="created" active={accountSort === "created"} asc={accountSortAsc} onClick={changeSort} />
+                    <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -705,6 +742,16 @@ export default function AdminPage() {
                       <TableCell><StatusBadge status={profile.status} /></TableCell>
                       <TableCell className="text-muted-foreground">
                         {profile.createdAt ? formatDate(profile.createdAt as Date) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={profile.uid === user?.uid}
+                          onClick={() => confirmDeleteAccount(profile)}
+                        >
+                          Delete
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
