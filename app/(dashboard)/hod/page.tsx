@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Loader2,
   Plus,
+  Search,
   Upload,
   UserCog,
   Users,
@@ -78,6 +79,7 @@ export default function HodPage() {
   const [reportSectionId, setReportSectionId] = React.useState("all");
   const [reportFrom, setReportFrom] = React.useState("");
   const [reportTo, setReportTo] = React.useState("");
+  const [studentSearch, setStudentSearch] = React.useState("");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
@@ -295,6 +297,27 @@ const branchTgs = React.useMemo(
 
   const hasReportFilter =
     reportSectionId !== "all" || Boolean(reportFrom) || Boolean(reportTo);
+
+  const studentGroups = React.useMemo(() => {
+    const query = studentSearch.trim().toLowerCase();
+    const matching = students.filter((student) => {
+      if (!query) return true;
+      return [student.name, student.rollNumber]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(query));
+    });
+    const groups = sortedSections
+      .map((section) => ({
+        section,
+        cls: classes.find((item) => item.id === section.classId),
+        rows: matching.filter((student) => student.sectionId === section.id),
+      }))
+      .filter((group) => group.rows.length > 0 || !query);
+    const unassigned = matching.filter(
+      (student) => !sections.some((section) => section.id === student.sectionId),
+    );
+    return { groups, unassigned, total: matching.length };
+  }, [students, studentSearch, sortedSections, classes, sections]);
 
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
@@ -606,58 +629,130 @@ const branchTgs = React.useMemo(
       ) : null}
 
       {tab === "students" ? (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <div>
-              <CardTitle>Students</CardTitle>
-              <CardDescription>Students added from your branch.</CardDescription>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
-                <Upload className="size-3.5" />
-                Bulk add
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setParentOpen(true)}>
-                Add parent
-              </Button>
-              <Button size="sm" onClick={() => setStudentOpen(true)}>
-                <Plus className="size-3.5" />
-                Add student
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {students.length === 0 ? (
-              <EmptyState icon={Users} title="No students yet" description="Add the first student from your branch." />
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Roll number</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Section</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {students.map((student: Student) => (
-                    <TableRow key={student.id}>
-                      <TableCell className="font-medium">{student.rollNumber}</TableCell>
-                      <TableCell>{student.name}</TableCell>
-                      <TableCell>{(() => { const sec = sections.find((entry) => entry.id === student.sectionId); const cls = classes.find((c) => c.id === (sec?.classId ?? student.classId)); return `${cls?.name ?? "Class"} · ${sec?.name ?? student.sectionId} · Sem ${cls?.semester ?? "?"}`; })()}</TableCell>
-                      <TableCell><StatusBadge status={student.status} /></TableCell>
-                      <TableCell className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
-                        <Button variant="outline" size="sm" onClick={() => deleteStudent(student)}>Delete</Button>
-                      </TableCell>
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-4">
+              <div>
+                <CardTitle>Students</CardTitle>
+                <CardDescription>
+                  {studentGroups.total} students grouped by class, semester and section.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-full max-w-xs">
+                  <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    className="h-9 pl-9"
+                    placeholder="Search name or roll…"
+                    value={studentSearch}
+                    onChange={(event) => setStudentSearch(event.target.value)}
+                  />
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+                  <Upload className="size-3.5" />
+                  Bulk add
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setParentOpen(true)}>
+                  Add parent
+                </Button>
+                <Button size="sm" onClick={() => setStudentOpen(true)}>
+                  <Plus className="size-3.5" />
+                  Add student
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {students.length === 0 ? (
+                <EmptyState icon={Users} title="No students yet" description="Add the first student from your branch." />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Use the cards below to find students section by section.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {studentGroups.groups.map(({ section, cls, rows }) => (
+            <Card key={section.id}>
+              <CardHeader className="flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">
+                    {cls?.name ?? "Class"} · Sem {cls?.semester ?? "?"}
+                  </CardTitle>
+                  <CardDescription>
+                    Section {section.name} · {rows.length} student{rows.length === 1 ? "" : "s"} ·{" "}
+                    {section.crUids.length} CR · {section.tgUids.length} TG
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {rows.length === 0 ? (
+                  <p className="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
+                    No students in this section yet.
+                  </p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Roll number</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((student) => (
+                        <TableRow key={student.id}>
+                          <TableCell className="font-medium">{student.rollNumber}</TableCell>
+                          <TableCell>{student.name}</TableCell>
+                          <TableCell><StatusBadge status={student.status} /></TableCell>
+                          <TableCell className="flex gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
+                            <Button variant="outline" size="sm" onClick={() => deleteStudent(student)}>Delete</Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+
+          {studentGroups.unassigned.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Without a section</CardTitle>
+                <CardDescription>These students are not linked to any section.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Roll number</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead></TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {studentGroups.unassigned.map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell className="font-medium">{student.rollNumber}</TableCell>
+                        <TableCell>{student.name}</TableCell>
+                        <TableCell><StatusBadge status={student.status} /></TableCell>
+                        <TableCell className="flex gap-2">
+                          <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
+                          <Button variant="outline" size="sm" onClick={() => deleteStudent(student)}>Delete</Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
       ) : null}
 
       {tab === "reports" ? (
