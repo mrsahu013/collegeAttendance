@@ -51,7 +51,7 @@ Navigation is grouped by the question each role is answering: set up → manage
 people → mark attendance → read reports.
 
 ### Super Admin
-- **Command centre** → Overview, User activity, All accounts
+- **Command centre** → Overview, User activity, All accounts, Danger zone
 - **Campus setup** → Colleges & branches, HOD accounts
 
 Attendance analytics is intentionally **not** part of the Super Admin

@@ -13,6 +13,7 @@ import {
   Plus,
   School,
   Search,
+  Trash2,
   UserCog,
   UserRound,
   Users,
@@ -145,6 +146,8 @@ export default function AdminPage() {
   const [accountSearch, setAccountSearch] = React.useState("");
   const [accountSort, setAccountSort] = React.useState<AccountSortField>("name");
   const [accountSortAsc, setAccountSortAsc] = React.useState(true);
+  const [resetText, setResetText] = React.useState("");
+  const [resetting, setResetting] = React.useState(false);
 
   const { user } = useAuth();
 
@@ -428,7 +431,9 @@ export default function AdminPage() {
               ? "HOD accounts"
               : tab === "accounts"
                 ? "All accounts"
-                : tab === "activity"
+                : tab === "reset"
+                  ? "Danger zone"
+                  : tab === "activity"
                   ? "User activity"
                   : `Welcome, ${user?.name ?? "admin"}`
         }
@@ -439,7 +444,9 @@ export default function AdminPage() {
               ? "Create department heads and assign them to a branch."
               : tab === "accounts"
                 ? "Every account on the platform. Filter by role and sort by any column."
-                : tab === "activity"
+                : tab === "reset"
+                  ? "Permanently remove every account and record except this Super Admin account."
+                  : tab === "activity"
                   ? "Sign-ins, account changes and campus setup, newest first."
                 : "Create colleges and branches, assign HOD accounts and review who is using the platform."
         }
@@ -662,6 +669,64 @@ export default function AdminPage() {
         </Card>
       ) : null}
 
+
+      {tab === "reset" ? (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="size-4" />
+              Reset workspace
+            </CardTitle>
+            <CardDescription>
+              This deletes all HOD, TG, CR, student and parent accounts, their login
+              mappings, students, attendance, history, reports, notifications and all
+              colleges/branches/classes/sections. Your Super Admin account stays.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
+              <p className="font-semibold">This cannot be undone.</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Firebase Auth users are deleted too. Only this admin login and the platform
+                configuration remain.
+              </p>
+            </div>
+            <div className="max-w-sm space-y-2">
+              <Label htmlFor="reset-confirm">
+                Type <span className="font-mono font-semibold">DELETE ALL DATA</span> to confirm
+              </Label>
+              <Input
+                id="reset-confirm"
+                value={resetText}
+                onChange={(event) => setResetText(event.target.value)}
+                placeholder="DELETE ALL DATA"
+              />
+            </div>
+            <Button
+              variant="destructive"
+              disabled={resetting || resetText !== "DELETE ALL DATA"}
+              onClick={async () => {
+                setResetting(true);
+                try {
+                  const result = await apiFetch<{ removedAccounts: number }>(
+                    "/api/admin/reset-data",
+                    { method: "DELETE", body: JSON.stringify({ confirm: "DELETE ALL DATA" }) },
+                  );
+                  toast.success(`${result.removedAccounts} accounts removed. Workspace reset.`);
+                  setResetText("");
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Could not reset workspace.");
+                } finally {
+                  setResetting(false);
+                }
+              }}
+            >
+              {resetting ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+              Delete all data except admin
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {tab === "accounts" ? (
         <Card>
