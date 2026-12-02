@@ -32,7 +32,7 @@ const statusLabel: Record<AttendanceStatus, string> = {
   unmarked: "Unmarked",
 };
 
-const DEFAULT_ATTENDANCE: AttendanceStatus = "unmarked";
+const DEFAULT_ATTENDANCE: AttendanceStatus = "present";
 
 export default function CrPage() {
   const searchParams = useSearchParams();
@@ -59,21 +59,15 @@ export default function CrPage() {
 
   const statusFor = (studentId: string): AttendanceStatus => {
     const recorded = attendance?.records[studentId];
-    // Default: show every student as PRESENT until explicitly changed.
+    // CR sheets are present/absent only. Legacy "unmarked" or "late" records
+    // are shown as present so every student starts with a definite mark.
     const base: AttendanceStatus =
-      recorded === "present" || recorded === "absent" || recorded === "late" || recorded === "unmarked"
-        ? recorded
-        : DEFAULT_ATTENDANCE;
+      recorded === "absent" ? "absent" : DEFAULT_ATTENDANCE;
     return localMarks[studentId] ?? base;
   };
 
-  const markedStudents = students.filter((student) => statusFor(student.id) !== "unmarked");
-
-  const markAll = (status: AttendanceStatus) => {
+  const markAll = (status: "present" | "absent") => {
     setLocalMarks(Object.fromEntries(students.map((student) => [student.id, status])));
-  };
-  const unmarkAll = () => {
-    setLocalMarks(Object.fromEntries(students.map((student) => [student.id, "unmarked" as AttendanceStatus])));
   };
 
   const presentStudents = students.filter((student) => statusFor(student.id) === "present");
@@ -118,11 +112,10 @@ export default function CrPage() {
   const save = async () => {
     const changes: Record<string, AttendanceStatus> = {};
     for (const student of students) {
-      const status = statusFor(student.id);
-      if (status !== "unmarked") changes[student.id] = status;
+      changes[student.id] = statusFor(student.id);
     }
     if (Object.keys(changes).length === 0) {
-      toast.info("Nothing to save — all students are unmarked.");
+      toast.info("No students in this section to mark.");
       return;
     }
 
@@ -224,7 +217,9 @@ export default function CrPage() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="rounded-full border px-3 py-1 text-xs font-semibold">Marked {markedStudents.length}/{students.length}</span>
+                  <span className="rounded-full border px-3 py-1 text-xs font-semibold">
+                    Present {presentStudents.length} · Absent {absentStudents.length}
+                  </span>
                   {queuedCount > 0 ? (
                     <span className="rounded-full border border-amber-300 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700">
                       {queuedCount} queued offline
@@ -274,14 +269,9 @@ export default function CrPage() {
                         className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-rose-500/10 disabled:opacity-50">
                         Mark all absent
                       </button>
-                      <button type="button" disabled={saving || !students.length} onClick={unmarkAll}
-                        className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold hover:bg-accent disabled:opacity-50">
-                        Unmark all
-                      </button>
                     </div>
                     {students.map((student) => {
                       const status = statusFor(student.id);
-                      const isMarked = status !== "unmarked";
                       return (
                         <div key={student.id} className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
                           status === "absent" ? "border-rose-300 bg-rose-500/5" : status === "present" ? "border-emerald-300 bg-emerald-500/5" : ""
@@ -299,12 +289,12 @@ export default function CrPage() {
                                 onClick={() =>
                         setLocalMarks((current) => ({
                           ...current,
-                          // Toggle off resets to UNMARKED; clicking a non-active option selects it.
-                          [student.id]: status === option ? "unmarked" : option,
+                          // No unmarked state: clicking the active option switches to the other one.
+                          [student.id]: status === "present" ? "absent" : "present",
                         }))
                       }
                                 className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
-                                  isMarked && status === option
+                                  status === option
                                     ? option === "present"
                                       ? "border-emerald-400 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                       : "border-rose-400 bg-rose-500/15 text-rose-700 dark:text-rose-300"
