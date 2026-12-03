@@ -14,7 +14,7 @@ import {
   requireRole,
 } from "./auth";
 import { getBranchContext, getSectionContext } from "./org";
-import { generateUsername } from "./generated-username";
+import { counterUpdate, getNextUsername } from "./generated-username";
 
 export function studentInitialPassword(username: string) {
   return username.length >= 6 ? username : username.padStart(6, "0");
@@ -126,6 +126,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   let username = "";
   let password = "";
   let initialPassword: string | undefined;
+  let usernameInfo: { username: string; prefix: string; sequence: number } | null = null;
 
   if (role === "student") {
     rollNumber = assertText(body.rollNumber, "Roll number", 30);
@@ -147,11 +148,12 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
         );
       }
     } else {
-      username = await generateUsername({
+      usernameInfo = await getNextUsername({
         collegeId,
         role: role as "hod" | "tg" | "cr" | "parent",
         sectionId: sectionId || sectionIds[0] || undefined,
       });
+      username = usernameInfo.username;
     }
     password = String(body.password ?? "");
     assertPassword(password);
@@ -225,6 +227,13 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
         createdAt: now,
       });
       transaction.set(db.doc(`users/${uid}`), profile);
+      if (usernameInfo) {
+        transaction.set(
+          db.doc(`usernameCounters/${usernameInfo.prefix}`),
+          counterUpdate(usernameInfo.prefix, usernameInfo.sequence),
+          { merge: true },
+        );
+      }
 
       if (role === "hod") {
         transaction.update(db.doc(`branches/${branchId}`), {

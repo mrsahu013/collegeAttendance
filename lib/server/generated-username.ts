@@ -30,44 +30,32 @@ async function resolvePrefix(input: UsernameInput) {
 }
 
 /**
- * Reserves the next username by advancing the counter immediately.
- * Used when a create dialog opens so two dialogs can never show the same value.
+ * Read-only: shows the next free candidate without consuming the counter.
+ * 001–999 only; no 4-digit usernames.
  */
-export async function reserveGeneratedUsername(input: UsernameInput) {
-  return generateUsername(input);
-}
-
-/**
- * Generates usernames like 0133T03001 from a server-side counter.
- * Same names / branches never collide: the 3-digit part always advances.
- */
-export async function generateUsername(input: UsernameInput) {
+export async function getNextUsername(input: UsernameInput) {
   const prefix = await resolvePrefix(input);
   const db = adminDb();
-  const counterRef = db.doc(`usernameCounters/${prefix}`);
+  const snap = await db.doc(`usernameCounters/${prefix}`).get();
+  let sequence = Number(snap.data()?.next ?? 1);
 
-  return db.runTransaction(async (transaction) => {
-    const snap = await transaction.get(counterRef);
-    let next = Number(snap.data()?.next ?? 1);
-
-    for (;;) {
-      if (next > 9999) {
-        throw new ApiError("Username sequence is full for this role. Contact admin.");
-      }
-      const username = formatGeneratedUsername(prefix, next);
-      const existing = await transaction.get(db.doc(`usernames/${username}`));
-      if (!existing.exists) {
-        transaction.set(
-          counterRef,
-          { next: next + 1, updatedAt: new Date() },
-          { merge: true },
-        );
-        return username.toLowerCase();
-      }
-      next += 1;
-      if (next > 9999) {
-        throw new ApiError("Username sequence is full for this role. Contact admin.");
-      }
+  for (;;) {
+    if (sequence > 999) {
+      throw new ApiError("Username limit (999) reached for this role. Contact admin.");
     }
-  });
+    const username = formatGeneratedUsername(prefix, sequence).toLowerCase();
+    const existing = await db.doc(`usernames/${username}`).get();
+    if (!existing.exists) {
+      return { username, prefix, sequence };
+    }
+    sequence += 1;
+  }
+}
+
+/** Call inside the account-creation transaction so the number advances only on success. */
+export function counterUpdate(prefix: string, sequence: number) {
+  return {
+    next: sequence + 1,
+    updatedAt: new Date(),
+  };
 }

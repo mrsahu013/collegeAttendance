@@ -9,9 +9,9 @@ import { apiFetch } from "@/lib/api-client";
 import type { GeneratedRole } from "@/lib/generated-username";
 
 /**
- * Reserves a unique username when the create dialog opens and shows it in a
- * locked input. Each open reserves the next counter value, so two dialogs can
- * never show the same username.
+ * Shows the next candidate username in a locked input. The counter advances
+ * only when the account is actually created, so simply opening the dialog
+ * never consumes a number.
  */
 export function AutoUsernameField({
   active,
@@ -33,7 +33,7 @@ export function AutoUsernameField({
   React.useEffect(() => {
     if (!active || (!collegeId && !sectionId)) return;
     let cancelled = false;
-    apiFetch<{ username: string }>("/api/usernames/reserve", {
+    apiFetch<{ username: string }>("/api/usernames/preview", {
       method: "POST",
       body: JSON.stringify({ role, collegeId, sectionId }),
     })
@@ -70,8 +70,8 @@ export function AutoUsernameField({
         </span>
       </div>
       <p className="text-[10px] text-muted-foreground">
-        This username is reserved for this account. Password is filled from it and can
-        be edited below.
+        Final username is assigned when the account is created (001–999). Opening this
+        dialog does not consume a number. Password is filled from it and can be edited.
       </p>
     </div>
   );
