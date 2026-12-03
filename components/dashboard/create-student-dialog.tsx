@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
+import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
 import type { Section } from "@/lib/types";
 
 export function CreateStudentDialog({
@@ -180,6 +181,11 @@ export function CreateCrDialog({
               <Label htmlFor="cr-username">Username (optional)</Label>
               <Input id="cr-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
               <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133CCSA001.</p>
+              <GeneratedUsernamePreview
+                role="cr"
+                sectionId={sectionId}
+                customUsername={form.username || undefined}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="cr-password">Password</Label>

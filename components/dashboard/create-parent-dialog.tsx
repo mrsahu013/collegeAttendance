@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
+import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
 import type { Student } from "@/lib/types";
 
 /** Creates a read-only login linked to one student. */
@@ -106,6 +107,11 @@ export function CreateParentDialog({
                 onChange={(event) => setForm({ ...form, username: event.target.value })}
               />
               <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate.</p>
+              <GeneratedUsernamePreview
+                role="parent"
+                sectionId={students.find((student) => student.id === studentId)?.sectionId}
+                customUsername={form.username || undefined}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="parent-password">Password</Label>

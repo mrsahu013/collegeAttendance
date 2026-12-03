@@ -22,7 +22,14 @@ export function usernamePrefix(input: {
   role: GeneratedRole;
   sectionName?: string;
 }) {
-  const section = input.role === "hod" ? "0" : clean(input.sectionName, 1);
+  const section =
+    input.role === "hod"
+      ? "0"
+      : (String(input.sectionName ?? "")
+          .toUpperCase()
+          .split(/[^A-Z0-9]+/)
+          .filter(Boolean)
+          .pop()?.[0] ?? "0");
   return `${clean(input.collegeCode, 4)}${ROLE_CODE[input.role]}${clean(input.branchCode, 2)}${section}`;
 }
 

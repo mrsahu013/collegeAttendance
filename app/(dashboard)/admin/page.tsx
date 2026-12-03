@@ -26,6 +26,7 @@ import { activityCategoryLabel, isUserActivity } from "@/lib/activity";
 
 import { RoleBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
+import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { HowItWorks } from "@/components/dashboard/how-it-works";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -1288,6 +1289,12 @@ function CreateHodDialog({
               <Label htmlFor="hod-username">Username (optional)</Label>
               <Input id="hod-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
               <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133HCS001.</p>
+              <GeneratedUsernamePreview
+                role="hod"
+                collegeId={collegeId}
+                branchId={form.branchId}
+                customUsername={form.username || undefined}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="hod-password">Password</Label>

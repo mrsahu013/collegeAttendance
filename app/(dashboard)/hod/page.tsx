@@ -22,6 +22,7 @@ import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/b
 import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
+import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
 import { DeleteSemesterDialog } from "@/components/hod/delete-semester-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -994,6 +995,8 @@ const branchTgs = React.useMemo(
         onOpenChange={setTgOpen}
         sections={sortedSections}
         classes={classes}
+        collegeId={user?.collegeId}
+        branchId={user?.branchId}
       />
       {editingStudent ? (
         <EditStudentDialog
@@ -1280,11 +1283,15 @@ function CreateTgDialog({
   onOpenChange,
   sections,
   classes,
+  collegeId,
+  branchId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: Section[];
   classes: ClassRoom[];
+  collegeId?: string;
+  branchId?: string;
 }) {
   const [form, setForm] = React.useState({ name: "", username: "", password: "", sectionIds: [] as string[] });
   const [submitting, setSubmitting] = React.useState(false);
@@ -1333,6 +1340,13 @@ function CreateTgDialog({
               <Label htmlFor="tg-username">Username (optional)</Label>
               <Input id="tg-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
               <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133TCSA001.</p>
+              <GeneratedUsernamePreview
+                role="tg"
+                collegeId={collegeId}
+                branchId={branchId}
+                sectionId={form.sectionIds[0]}
+                customUsername={form.username || undefined}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="tg-password">Password</Label>
