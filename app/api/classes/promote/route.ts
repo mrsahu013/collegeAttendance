@@ -59,6 +59,35 @@ export async function POST(request: Request) {
     }
     if (operations > 0) await batch.commit();
 
+    // Promote starts a clean semester: archive is kept, live marks are removed.
+    batch = db.batch();
+    operations = 0;
+    for (const doc of docs.docs) {
+      batch.delete(doc.ref);
+      operations += 1;
+      if (operations >= 450) {
+        await batch.commit();
+        batch = db.batch();
+        operations = 0;
+      }
+    }
+    if (operations > 0) await batch.commit();
+
+    const sections = await db.collection("sections").where("classId", "==", id).get();
+    for (const section of sections.docs) {
+      for (;;) {
+        const history = await db
+          .collection("attendance_history")
+          .where("sectionId", "==", section.id)
+          .limit(400)
+          .get();
+        if (history.empty) break;
+        const historyBatch = db.batch();
+        history.docs.forEach((doc) => historyBatch.delete(doc.ref));
+        await historyBatch.commit();
+      }
+    }
+
     const next = current + 1;
     await db.doc(`classes/${id}`).update({
       semester: next,
@@ -77,7 +106,7 @@ export async function POST(request: Request) {
       branchId: String(cls.branchId ?? ""),
     });
 
-    return NextResponse.json({ ok: true, semester: next, archived: docs.size });
+    return NextResponse.json({ ok: true, semester: next, archived: docs.size, deleted: docs.size });
   } catch (error) {
     return handleApiError(error);
   }

@@ -151,6 +151,7 @@ export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
     collegeId: data.collegeId ? String(data.collegeId) : undefined,
     branchId: data.branchId ? String(data.branchId) : undefined,
     classId: data.classId ? String(data.classId) : undefined,
+    semester: data.semester ? Number(data.semester) : undefined,
     periodId: data.periodId ? String(data.periodId) : undefined,
     periodName: data.periodName ? String(data.periodName) : undefined,
     date: String(data.date ?? ""),

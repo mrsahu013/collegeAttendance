@@ -47,6 +47,7 @@ export async function GET(request: Request) {
           const marked = (summary.present ?? 0) + (summary.late ?? 0) + (summary.absent ?? 0);
           return {
             Date: formatISODate(String(data.date ?? "")),
+            Semester: Number(data.semester ?? 1),
             Section: sectionNames.get(String(data.sectionId ?? "")) ?? String(data.sectionId ?? ""),
             Present: summary.present ?? 0,
             Late: summary.late ?? 0,

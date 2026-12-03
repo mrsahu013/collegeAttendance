@@ -12,7 +12,7 @@ import {
 
 import { db } from "@/lib/firebase/client";
 import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
-import type { SessionUser } from "@/lib/types";
+import type { AttendanceDoc, SessionUser } from "@/lib/types";
 import {
   mapAttendance,
   mapClass,
@@ -115,13 +115,25 @@ export function useCrData(user: SessionUser | null, date: string, periodId = "")
     (snap) => snap.docs.map((d) => mapClass(d.id, d.data())),
   );
 
+  const currentSemester = useMemo(() => {
+    const cls = classesLive.data?.find(
+      (item) => item.id === sectionLive.data?.classId,
+    );
+    return cls?.semester ?? 1;
+  }, [classesLive.data, sectionLive.data]);
+
+  const inSemester = (doc: AttendanceDoc) =>
+    (doc.semester ?? currentSemester) === currentSemester;
+
   return {
     section: sectionLive.data,
     periods: periodsLive.data ?? [],
     students: studentsLive.data ?? [],
-    attendance: attendanceLive.data,
+    attendance: attendanceLive.data && inSemester(attendanceLive.data)
+      ? attendanceLive.data
+      : null,
     history: historyLive.data ?? [],
-    range: rangeLive.data ?? [],
+    range: (rangeLive.data ?? []).filter(inSemester),
     users: usersLive.data ?? [],
     classes: classesLive.data ?? [],
     loading:

@@ -28,6 +28,20 @@ export function useParentData(user: SessionUser | null) {
     snap.exists() ? mapSection(snap.id, snap.data()) : null,
   );
 
+  const classRef = useMemo(
+    () =>
+      sectionLive.data?.classId
+        ? doc(db, "classes", sectionLive.data.classId)
+        : null,
+    [sectionLive.data],
+  );
+  const classLive = useLiveDoc(classRef, (snap) =>
+    snap.exists()
+      ? { id: snap.id, semester: Number(snap.data().semester ?? 1) }
+      : null,
+  );
+  const currentSemester = classLive.data?.semester ?? 1;
+
   const attendanceQuery = useMemo(
     () =>
       sectionId
@@ -38,14 +52,15 @@ export function useParentData(user: SessionUser | null) {
   const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
     snap.docs
       .map((d) => mapAttendance(d.id, d.data()))
-      .sort((a, b) => b.date.localeCompare(a.date)),
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .filter((doc) => (doc.semester ?? currentSemester) === currentSemester),
   );
 
   return {
     student: studentLive.data,
     section: sectionLive.data,
     attendance: attendanceLive.data ?? [],
-    loading: studentLive.loading || sectionLive.loading || attendanceLive.loading,
-    error: studentLive.error || sectionLive.error || attendanceLive.error,
+    loading: studentLive.loading || sectionLive.loading || classLive.loading || attendanceLive.loading,
+    error: studentLive.error || sectionLive.error || classLive.error || attendanceLive.error,
   };
 }

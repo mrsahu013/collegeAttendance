@@ -8,7 +8,7 @@ import {
   handleApiError,
   requireUser,
 } from "@/lib/server/auth";
-import { getSectionContext } from "@/lib/server/org";
+import { getSectionContext, getClass } from "@/lib/server/org";
 import { syncSectionAlerts } from "@/lib/server/alerts";
 import { isAttendanceOpen, isWithinWindow, kolkataNow } from "@/lib/attendance-window";
 import type { AttendanceStatus } from "@/lib/types";
@@ -73,6 +73,8 @@ export async function POST(request: Request) {
       }
       periodName = String(periodSnap.data()?.name ?? periodId);
     }
+    const classDoc = await getClass(context.classId);
+    const semester = Number(classDoc.semester ?? 1);
 
     const role = caller.profile.role;
     const allowed =
@@ -144,6 +146,7 @@ export async function POST(request: Request) {
           collegeId: context.collegeId,
           branchId: context.branchId,
           classId: context.classId,
+          semester,
           sectionId,
           date,
           ...(periodId ? { periodId, periodName } : {}),
@@ -163,6 +166,7 @@ export async function POST(request: Request) {
         sectionId,
         collegeId: context.collegeId,
         branchId: context.branchId,
+        semester,
         date,
         ...(periodId ? { periodId, periodName } : {}),
         actorUid: caller.uid,

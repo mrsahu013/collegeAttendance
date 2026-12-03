@@ -79,6 +79,7 @@ export default function TgAttendanceDetailPage() {
         "Roll number": student.rollNumber,
         Name: student.name,
         Date: formatISODate(date),
+        Semester: attendance?.semester ?? 1,
         Section: sectionName,
         Period: attendance?.periodName ?? "Full day",
         Status: status === "unmarked" ? "unmarked" : status,

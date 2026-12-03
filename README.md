@@ -122,6 +122,9 @@ CSV.
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
+- Semester rollover archives and clears live attendance; reports can be filtered
+  by semester, and HOD can delete completed-semester data (archive kept).
+- Students and parents see only the current semester's attendance.
 - CRs can mark offline; edits are queued and synced on reconnect
 - Low-attendance alerts (flag at 75%, minimum 60%) delivered as in-app
   notifications to the student, CR and TG

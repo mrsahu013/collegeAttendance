@@ -6,7 +6,7 @@ import { collection, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useLiveQueries, useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
-import { mapAttendance, mapSection, mapStudent, mapUser } from "./mappers";
+import { mapAttendance, mapClass, mapSection, mapStudent, mapUser } from "./mappers";
 
 // Firestore allows at most 30 values in an "in" filter. A teacher with more
 // sections is rare today, but chunking keeps the dashboard correct as the
@@ -59,6 +59,18 @@ export function useTgData(user: SessionUser | null) {
     snap.docs.map((d) => mapUser(d.id, d.data())),
   );
 
+  const branchId = user?.branchId ?? null;
+  const classesQuery = useMemo(
+    () =>
+      branchId
+        ? query(collection(db, "classes"), where("branchId", "==", branchId))
+        : null,
+    [branchId],
+  );
+  const classesLive = useLiveQuery(classesQuery, (snap) =>
+    snap.docs.map((d) => mapClass(d.id, d.data())),
+  );
+
   const attendanceQueries = useMemo(
     () =>
       sectionChunks.map((ids) =>
@@ -90,6 +102,7 @@ export function useTgData(user: SessionUser | null) {
 
   return {
     sections,
+    classes: classesLive.data ?? [],
     students,
     users: usersLive.data ?? [],
     crs: (usersLive.data ?? []).filter((account) => account.role === "cr"),
@@ -98,11 +111,13 @@ export function useTgData(user: SessionUser | null) {
       sectionsLive.loading ||
       studentsLive.loading ||
       usersLive.loading ||
-      attendanceLive.loading,
+      attendanceLive.loading ||
+      classesLive.loading,
     error:
       sectionsLive.error ||
       studentsLive.error ||
       usersLive.error ||
-      attendanceLive.error,
+      attendanceLive.error ||
+      classesLive.error,
   };
 }

@@ -22,6 +22,7 @@ import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/b
 import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
+import { DeleteSemesterDialog } from "@/components/hod/delete-semester-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -44,6 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, apiFetchBlob } from "@/lib/api-client";
 import { formatISODate } from "@/lib/utils";
+import { semesterOfDoc } from "@/lib/semester";
 import { useHodData, useWeeklyReports } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
@@ -80,6 +82,8 @@ export default function HodPage() {
   const [reportFrom, setReportFrom] = React.useState("");
   const [reportTo, setReportTo] = React.useState("");
   const [studentSearch, setStudentSearch] = React.useState("");
+  const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
+  const [deletingSemester, setDeletingSemester] = React.useState<number | null>(null);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [editingUsername, setEditingUsername] = React.useState<UserProfile | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
@@ -107,6 +111,23 @@ export default function HodPage() {
   const sortedClasses = React.useMemo(
     () => [...classes].sort((a, b) => a.semester - b.semester || a.name.localeCompare(b.name)),
     [classes],
+  );
+
+  const semesterOptions = React.useMemo(
+    () => [...new Set(classes.map((item) => item.semester))].sort((a, b) => b - a),
+    [classes],
+  );
+  const currentSemester = semesterOptions[0] ?? 1;
+  const pastSemesters = semesterOptions.filter((semester) => semester < currentSemester);
+
+  const visibleAttendance = React.useMemo(
+    () =>
+      hodSemester === "all"
+        ? attendance
+        : attendance.filter(
+            (doc) => semesterOfDoc(doc, sections, classes) === hodSemester,
+          ),
+    [attendance, hodSemester, sections, classes],
   );
 
 const branchTgs = React.useMemo(
@@ -259,7 +280,7 @@ const branchTgs = React.useMemo(
 
   const totals = React.useMemo(
     () =>
-      attendance.reduce(
+      visibleAttendance.reduce(
         (acc, doc) => ({
           present: acc.present + doc.summary.present,
           absent: acc.absent + doc.summary.absent,
@@ -268,7 +289,7 @@ const branchTgs = React.useMemo(
         }),
         { present: 0, absent: 0, late: 0, total: 0 },
       ),
-    [attendance],
+    [visibleAttendance],
   );
 
   const average = React.useMemo(() => {
@@ -279,13 +300,13 @@ const branchTgs = React.useMemo(
 
   const filteredAttendance = React.useMemo(
     () =>
-      attendance.filter(
+      visibleAttendance.filter(
         (doc) =>
           (reportSectionId === "all" || doc.sectionId === reportSectionId) &&
           (!reportFrom || doc.date >= reportFrom) &&
           (!reportTo || doc.date <= reportTo),
       ),
-    [attendance, reportSectionId, reportFrom, reportTo],
+    [visibleAttendance, reportSectionId, reportFrom, reportTo],
   );
 
   const filteredStudents = React.useMemo(
@@ -327,6 +348,7 @@ const branchTgs = React.useMemo(
       return {
         Date: formatISODate(doc.date),
         Section: sectionName(doc.sectionId),
+        Semester: semesterOfDoc(doc, sections, classes),
         Present: doc.summary.present,
         Late: doc.summary.late,
         Absent: doc.summary.absent,
@@ -348,6 +370,7 @@ const branchTgs = React.useMemo(
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(attendanceRows), "Attendance");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perStudent), "Per-student");
     const suffix = [
+      hodSemester === "all" ? "" : `Sem${hodSemester}`,
       reportSectionId === "all" ? "" : sectionName(reportSectionId),
       reportFrom ? formatISODate(reportFrom).replace(/\//g, "-") : "",
       reportTo ? formatISODate(reportTo).replace(/\//g, "-") : "",
@@ -379,13 +402,13 @@ const branchTgs = React.useMemo(
     // DAY-WISE (not monthly): one bucket per day, last 14 days
     const buckets: Array<{ month: string; attendance: number; target: number }> = [];
     for (const key of lastNDates(14)) {
-      const inDay = attendance.filter((doc) => doc.date === key);
+      const inDay = visibleAttendance.filter((doc) => doc.date === key);
       const marked = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent, 0);
       const present = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late, 0);
       buckets.push({ month: formatISODate(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
     }
     return buckets;
-  }, [attendance]);
+  }, [visibleAttendance]);
 
   if (loading) {
     return (
@@ -430,6 +453,24 @@ const branchTgs = React.useMemo(
         }
         actions={
           <>
+            <Select
+              value={hodSemester === "all" ? "all" : String(hodSemester)}
+              onValueChange={(value) =>
+                setHodSemester(value === "all" ? "all" : Number(value))
+              }
+            >
+              <SelectTrigger className="h-9 w-40">
+                <SelectValue placeholder="Semester" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All semesters</SelectItem>
+                {semesterOptions.map((semester) => (
+                  <SelectItem key={semester} value={String(semester)}>
+                    Semester {semester}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {tab === "classes" ? (
               <>
                 <Button variant="outline" onClick={() => setSectionOpen(true)}>
@@ -479,7 +520,7 @@ const branchTgs = React.useMemo(
 
           <LowAttendanceList
             students={students}
-            attendance={attendance}
+            attendance={visibleAttendance}
             sections={sections}
             classes={classes}
           />
@@ -789,6 +830,36 @@ const branchTgs = React.useMemo(
           </Card>
 
           <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Past semester data</CardTitle>
+              <CardDescription>
+                Delete completed semester attendance for your branch. The data is first
+                copied to the archive, then removed from live reports.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {pastSemesters.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No completed semester data.</p>
+              ) : (
+                <ul className="divide-y">
+                  {pastSemesters.map((semester) => (
+                    <li key={semester} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <span className="text-sm font-medium">Semester {semester}</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDeletingSemester(semester)}
+                      >
+                        Delete data
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Branch attendance</CardTitle>
@@ -852,11 +923,11 @@ const branchTgs = React.useMemo(
                   </Button>
                 ) : null}
                 <span className="ml-auto self-center text-xs text-muted-foreground">
-                  {filteredAttendance.length} of {attendance.length} sessions
+                  {filteredAttendance.length} of {visibleAttendance.length} sessions
                 </span>
               </div>
 
-              {attendance.length === 0 ? (
+              {visibleAttendance.length === 0 ? (
                 <EmptyState icon={CalendarCheck} title="No sessions yet" description="Attendance marked by the CRs of your sections will appear here." />
               ) : filteredAttendance.length === 0 ? (
                 <EmptyState icon={CalendarCheck} title="No sessions match these filters" description="Try a different section or date range." />
@@ -866,6 +937,7 @@ const branchTgs = React.useMemo(
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date</TableHead>
+                      <TableHead>Semester</TableHead>
                       <TableHead>Section</TableHead>
                       <TableHead>Present</TableHead>
                       <TableHead>Late</TableHead>
@@ -877,6 +949,7 @@ const branchTgs = React.useMemo(
                     {filteredAttendance.slice(0, 50).map((doc) => (
                       <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/attendance/${encodeURIComponent(doc.id)}`)}>
                         <TableCell>{formatISODate(doc.date)}</TableCell>
+                        <TableCell>Sem {semesterOfDoc(doc, sections, classes)}</TableCell>
                         <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
                         <TableCell>{doc.summary.present}</TableCell>
                         <TableCell>{doc.summary.late}</TableCell>
@@ -972,6 +1045,11 @@ const branchTgs = React.useMemo(
         confirmLabel={pendingConfirm?.confirmLabel}
         tone={pendingConfirm?.tone}
         onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
+      />
+      <DeleteSemesterDialog
+        key={deletingSemester}
+        semester={deletingSemester}
+        onOpenChange={(open) => (open ? undefined : setDeletingSemester(null))}
       />
     </div>
   );

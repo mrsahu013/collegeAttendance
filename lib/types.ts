@@ -122,6 +122,7 @@ export interface AttendanceDoc {
   collegeId?: string;
   branchId?: string;
   classId?: string;
+  semester?: number;
   periodId?: string;
   periodName?: string;
   date: string;

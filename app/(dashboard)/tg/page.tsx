@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
 import { formatISODate } from "@/lib/utils";
+import { semesterOfDoc } from "@/lib/semester";
 import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,36 +55,45 @@ export default function TgPage() {
   const tab = searchParams.get("tab") ?? "overview";
   const router = useRouter();
   const { user } = useAuth();
-  const { sections, students, users, attendance, loading, error } = useTgData(user);
+  const { sections, classes, students, users, attendance, loading, error } = useTgData(user);
+
+  const currentSemester = classes.reduce((max, item) => Math.max(max, item.semester), 1);
+  const visibleAttendance = React.useMemo(
+    () =>
+      attendance.filter(
+        (doc) => semesterOfDoc(doc, sections, classes) === currentSemester,
+      ),
+    [attendance, sections, classes, currentSemester],
+  );
 
   const crs = React.useMemo(() => users.filter((entry) => entry.role === "cr"), [users]);
 
   const average = React.useMemo(() => {
-    const marked = attendance.reduce(
+    const marked = visibleAttendance.reduce(
       (sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent,
       0,
     );
-    const present = attendance.reduce(
+    const present = visibleAttendance.reduce(
       (sum, doc) => sum + doc.summary.present + doc.summary.late,
       0,
     );
     if (!marked) return 0;
     return Math.round((present / marked) * 100);
-  }, [attendance]);
+  }, [visibleAttendance]);
 
   const trend = React.useMemo(() => {
     // DAY-WISE (not monthly): one bucket per day, last 14 days
     const buckets: Array<{ month: string; attendance: number; target: number }> = [];
     for (const key of lastNDates(14)) {
-      const inDay = attendance.filter((doc) => doc.date === key);
+      const inDay = visibleAttendance.filter((doc) => doc.date === key);
       const marked = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late + doc.summary.absent, 0);
       const present = inDay.reduce((sum, doc) => sum + doc.summary.present + doc.summary.late, 0);
       buckets.push({ month: formatISODate(key), attendance: marked ? Math.round((present / marked) * 100) : 0, target: 85 });
     }
     return buckets;
-  }, [attendance]);
+  }, [visibleAttendance]);
 
-  const perStudentRows = studentRows(students, attendance);
+  const perStudentRows = studentRows(students, visibleAttendance);
 
   const [reportSectionId, setReportSectionId] = React.useState("all");
   const [reportFrom, setReportFrom] = React.useState("");
@@ -91,13 +101,13 @@ export default function TgPage() {
 
   const filteredAttendance = React.useMemo(
     () =>
-      attendance.filter(
+      visibleAttendance.filter(
         (doc) =>
           (reportSectionId === "all" || doc.sectionId === reportSectionId) &&
           (!reportFrom || doc.date >= reportFrom) &&
           (!reportTo || doc.date <= reportTo),
       ),
-    [attendance, reportSectionId, reportFrom, reportTo],
+    [visibleAttendance, reportSectionId, reportFrom, reportTo],
   );
   const filteredStudents = React.useMemo(
     () =>
@@ -123,6 +133,7 @@ export default function TgPage() {
       : 0;
 
     const overallRow = [{
+      Semester: currentSemester,
       "Date range": reportFrom || reportTo
         ? `${reportFrom ? formatISODate(reportFrom) : "start"} → ${reportTo ? formatISODate(reportTo) : "today"}`
         : "All dates",
@@ -169,6 +180,7 @@ export default function TgPage() {
         const marked = entry.present + entry.absent;
         return {
           Date: formatISODate(date),
+          Semester: currentSemester,
           Sessions: entry.sessions,
           Present: entry.present,
           Absent: entry.absent,
@@ -182,6 +194,7 @@ export default function TgPage() {
       return {
         Date: formatISODate(doc.date),
         Section: sectionName(doc.sectionId),
+        Semester: semesterOfDoc(doc, sections, classes),
         Period: doc.periodName ?? "Full day",
         Present: doc.summary.present,
         Late: doc.summary.late,
@@ -213,7 +226,7 @@ export default function TgPage() {
     ].filter(Boolean).join("_");
     XLSX.writeFile(
       wb,
-      `tg-report${suffix ? `_${suffix}` : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"),
+      `tg-report-Sem${currentSemester}${suffix ? `_${suffix}` : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`.replace(/[^\w.-]+/g, "_"),
     );
     toast.success("Report downloaded");
   };
@@ -365,7 +378,7 @@ const [crOpen, setCrOpen] = React.useState(false);
 
           <LowAttendanceList
             students={students}
-            attendance={attendance}
+            attendance={visibleAttendance}
             sections={sections}
           />
         </>
@@ -580,11 +593,11 @@ const [crOpen, setCrOpen] = React.useState(false);
                 </Button>
               ) : null}
               <span className="ml-auto self-center text-xs text-muted-foreground">
-                {filteredAttendance.length} of {attendance.length} sessions
+                {filteredAttendance.length} of {visibleAttendance.length} sessions
               </span>
             </div>
 
-            {attendance.length === 0 ? (
+            {visibleAttendance.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No attendance yet" description="Marked by the CRs of your assigned sections." />
             ) : filteredAttendance.length === 0 ? (
               <EmptyState icon={CalendarCheck} title="No sessions match these filters" description="Try a different section or date range." />
@@ -594,6 +607,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
+                    <TableHead>Semester</TableHead>
                     <TableHead>Section</TableHead>
                     <TableHead>Present</TableHead>
                     <TableHead>Late</TableHead>
@@ -605,6 +619,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                   {filteredAttendance.slice(0, 50).map((doc) => (
                     <TableRow key={doc.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/tg/attendance/${encodeURIComponent(doc.id)}`)}>
                       <TableCell>{formatISODate(doc.date)}</TableCell>
+                      <TableCell>Sem {semesterOfDoc(doc, sections, classes)}</TableCell>
                       <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
                       <TableCell>{doc.summary.present}</TableCell>
                       <TableCell>{doc.summary.late}</TableCell>
