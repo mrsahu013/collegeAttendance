@@ -23,7 +23,6 @@ import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog"
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
-import { makeInitialPassword } from "@/lib/initial-password";
 import { DeleteSemesterDialog } from "@/components/hod/delete-semester-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -1294,14 +1293,23 @@ function CreateTgDialog({
   const [form, setForm] = React.useState({
     name: "",
     username: "",
-    password: makeInitialPassword(),
+    password: "",
     sectionIds: [] as string[],
   });
   const [submitting, setSubmitting] = React.useState(false);
-  const handleUsername = React.useCallback(
-    (username: string) => setForm((current) => ({ ...current, username })),
-    [],
-  );
+  const generatedUsernameRef = React.useRef("");
+  const handleUsername = React.useCallback((username: string) => {
+    const previous = generatedUsernameRef.current;
+    generatedUsernameRef.current = username;
+    setForm((current) => ({
+      ...current,
+      username,
+      password:
+        !current.password || current.password === previous
+          ? username
+          : current.password,
+    }));
+  }, []);
 
   const toggleSection = (sectionId: string) => {
     setForm((current) => ({
@@ -1321,7 +1329,7 @@ function CreateTgDialog({
         body: JSON.stringify({ ...form, role: "tg" }),
       });
       toast.success("TG created and assigned");
-      setForm({ name: "", username: "", password: makeInitialPassword(), sectionIds: [] });
+      setForm({ name: "", username: "", password: "", sectionIds: [] });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create TG.");

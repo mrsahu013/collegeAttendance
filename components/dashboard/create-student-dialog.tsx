@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
-import { makeInitialPassword } from "@/lib/initial-password";
 import type { Section } from "@/lib/types";
 
 export function CreateStudentDialog({
@@ -123,14 +122,23 @@ export function CreateCrDialog({
     sectionId: "",
     name: "",
     username: "",
-    password: makeInitialPassword(),
+    password: "",
     rollNumber: "",
   });
   const [submitting, setSubmitting] = React.useState(false);
-  const handleUsername = React.useCallback(
-    (username: string) => setForm((current) => ({ ...current, username })),
-    [],
-  );
+  const generatedUsernameRef = React.useRef("");
+  const handleUsername = React.useCallback((username: string) => {
+    const previous = generatedUsernameRef.current;
+    generatedUsernameRef.current = username;
+    setForm((current) => ({
+      ...current,
+      username,
+      password:
+        !current.password || current.password === previous
+          ? username
+          : current.password,
+    }));
+  }, []);
   const sectionId = form.sectionId || sections[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
@@ -149,7 +157,7 @@ export function CreateCrDialog({
         }),
       });
       toast.success(`CR created with username ${result.username}`);
-      setForm({ sectionId: "", name: "", username: "", password: makeInitialPassword(), rollNumber: "" });
+      setForm({ sectionId: "", name: "", username: "", password: "", rollNumber: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create CR.");

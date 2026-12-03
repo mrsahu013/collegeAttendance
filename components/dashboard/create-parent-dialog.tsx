@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
-import { makeInitialPassword } from "@/lib/initial-password";
 import type { Student } from "@/lib/types";
 
 /** Creates a read-only login linked to one student. */
@@ -41,13 +40,22 @@ export function CreateParentDialog({
     linkedStudentId: "",
     name: "",
     username: "",
-    password: makeInitialPassword(),
+    password: "",
   });
   const [submitting, setSubmitting] = React.useState(false);
-  const handleUsername = React.useCallback(
-    (username: string) => setForm((current) => ({ ...current, username })),
-    [],
-  );
+  const generatedUsernameRef = React.useRef("");
+  const handleUsername = React.useCallback((username: string) => {
+    const previous = generatedUsernameRef.current;
+    generatedUsernameRef.current = username;
+    setForm((current) => ({
+      ...current,
+      username,
+      password:
+        !current.password || current.password === previous
+          ? username
+          : current.password,
+    }));
+  }, []);
   const studentId = form.linkedStudentId || students[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
@@ -59,7 +67,7 @@ export function CreateParentDialog({
         body: JSON.stringify({ ...form, linkedStudentId: studentId, role: "parent" }),
       });
       toast.success(`Parent account created · username ${result.username}`);
-      setForm({ linkedStudentId: "", name: "", username: "", password: makeInitialPassword() });
+      setForm({ linkedStudentId: "", name: "", username: "", password: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create parent account.");

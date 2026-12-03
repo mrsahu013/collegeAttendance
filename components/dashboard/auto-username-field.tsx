@@ -66,7 +66,8 @@ export function AutoUsernameField({
         </span>
       </div>
       <p className="text-[10px] text-muted-foreground">
-        Username is fixed while creating this account. You can edit the password below.
+        Username is fixed while creating this account. Password is filled from the
+        username — you can still edit it below.
       </p>
     </div>
   );

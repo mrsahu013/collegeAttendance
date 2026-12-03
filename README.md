@@ -120,7 +120,9 @@ CSV.
 - All accounts table with role filters, search, sorting, email editing and account deletion
 - Admin can change HOD usernames; HOD can change TG usernames — login follows the new username
 - New staff accounts get auto-generated usernames like `0133T03001`
-  (`college + role code + server-side 3-digit counter`), so no manual naming is needed
+  (`college + role code + server-side 3-digit counter`), so no manual naming is needed.
+  The create dialog locks the username and prefills the password with the same value
+  (editable).
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
