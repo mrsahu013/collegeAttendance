@@ -1339,7 +1339,7 @@ function CreateTgDialog({
             <div className="space-y-2">
               <Label htmlFor="tg-username">Username (optional)</Label>
               <Input id="tg-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133TCSA001.</p>
+              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133T03001.</p>
               <GeneratedUsernamePreview
                 role="tg"
                 collegeId={collegeId}

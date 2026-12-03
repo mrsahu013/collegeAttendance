@@ -1,36 +1,24 @@
-/** Structured username format: <college><role><branch><section><nnn>. */
+/** Structured username format: <college><role-code><3-digit counter>. */
 export type GeneratedRole = "hod" | "tg" | "cr" | "parent";
 
 const ROLE_CODE: Record<GeneratedRole, string> = {
-  hod: "H",
-  tg: "T",
-  cr: "C",
-  parent: "P",
+  hod: "H02",
+  tg: "T03",
+  cr: "C04",
+  parent: "P05",
 };
 
-function clean(value: unknown, max: number, fallback = "0") {
+function cleanCollege(value: unknown) {
   const text = String(value ?? "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .slice(0, max);
-  return text || fallback;
+    .slice(0, 4);
+  return text || "COL";
 }
 
-export function usernamePrefix(input: {
-  collegeCode: string;
-  branchCode: string;
-  role: GeneratedRole;
-  sectionName?: string;
-}) {
-  const section =
-    input.role === "hod"
-      ? "0"
-      : (String(input.sectionName ?? "")
-          .toUpperCase()
-          .split(/[^A-Z0-9]+/)
-          .filter(Boolean)
-          .pop()?.[0] ?? "0");
-  return `${clean(input.collegeCode, 4)}${ROLE_CODE[input.role]}${clean(input.branchCode, 2)}${section}`;
+/** e.g. 0133 + T03 = 0133T03 prefix; final username: 0133T03001 */
+export function usernamePrefix(input: { collegeCode: string; role: GeneratedRole }) {
+  return `${cleanCollege(input.collegeCode)}${ROLE_CODE[input.role] ?? "C04"}`;
 }
 
 export function formatGeneratedUsername(prefix: string, sequence: number) {

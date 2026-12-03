@@ -149,7 +149,6 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     } else {
       username = await generateUsername({
         collegeId,
-        branchId,
         role: role as "hod" | "tg" | "cr" | "parent",
         sectionId: sectionId || sectionIds[0] || undefined,
       });

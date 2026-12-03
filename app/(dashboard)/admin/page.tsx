@@ -1288,7 +1288,7 @@ function CreateHodDialog({
             <div className="space-y-2">
               <Label htmlFor="hod-username">Username (optional)</Label>
               <Input id="hod-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133HCS001.</p>
+              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133H02001.</p>
               <GeneratedUsernamePreview
                 role="hod"
                 collegeId={collegeId}

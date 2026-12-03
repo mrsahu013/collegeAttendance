@@ -18,7 +18,6 @@ export async function POST(request: Request) {
       : "cr";
     const result = await previewGeneratedUsername({
       collegeId: body.collegeId ? String(body.collegeId) : undefined,
-      branchId: body.branchId ? String(body.branchId) : undefined,
       sectionId: body.sectionId ? String(body.sectionId) : undefined,
       role,
     });
