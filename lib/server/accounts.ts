@@ -338,6 +338,86 @@ async function deleteCrUser(crUid: string) {
   await adminAuth().deleteUser(crUid).catch(() => {});
 }
 
+export async function updateAccountUsername(
+  caller: UserProfile,
+  body: Record<string, unknown>,
+) {
+  const uid = assertText(body.uid, "Account");
+  const username = normalizeUsername(body.username);
+  if (!isValidUsername(username)) {
+    throw new ApiError(
+      "Username must be 2–30 characters: letters, numbers, dots, dashes or underscores.",
+    );
+  }
+
+  const db = adminDb();
+  const snap = await db.doc(`users/${uid}`).get();
+  if (!snap.exists) throw new ApiError("Account not found.", 404);
+  const target = { uid, ...snap.data() } as UserProfile;
+
+  if (target.role === "hod") requireRole(caller, ["admin"]);
+  else if (target.role === "tg") requireRole(caller, ["hod"]);
+  else throw new ApiError("Username editing is only available for HOD and TG accounts.");
+  if (!canManageTarget(caller, target)) {
+    throw new ApiError("You do not have permission for this account.", 403);
+  }
+
+  const oldUsername = String(target.username ?? "").toLowerCase();
+  const newUsername = username.toLowerCase();
+  if (newUsername === oldUsername) return { ok: true, username: target.username };
+  if (newUsername === "admin") throw new ApiError("That username is reserved.", 409);
+  if ((await db.doc(`usernames/${newUsername}`).get()).exists) {
+    throw new ApiError("That username is already taken.", 409);
+  }
+
+  const oldEmail = String(target.email ?? "");
+  const domain = oldEmail.includes("@")
+    ? oldEmail.slice(oldEmail.indexOf("@"))
+    : "@sahu.invalid";
+  const newEmail = `${username}${domain}`;
+
+  try {
+    const clash = await adminAuth().getUserByEmail(newEmail);
+    if (clash.uid !== uid) throw new ApiError("That email is already in use.", 409);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if ((error as { code?: string }).code !== "auth/user-not-found") throw error;
+  }
+
+  await adminAuth().updateUser(uid, { email: newEmail });
+  await db.doc(`users/${uid}`).update({
+    username,
+    email: newEmail,
+    updatedAt: new Date(),
+  });
+
+  const oldRef = db.doc(`usernames/${oldUsername}`);
+  const oldSnap = await oldRef.get();
+  const mapping = {
+    ...(oldSnap.exists ? oldSnap.data() ?? {} : {}),
+    uid,
+    role: target.role,
+    username,
+    email: newEmail,
+    usernameLower: newUsername,
+  };
+  await oldRef.delete().catch(() => undefined);
+  await db.doc(`usernames/${newUsername}`).set(mapping);
+
+  await logActivity({
+    actorUid: caller.uid,
+    actorName: caller.name,
+    role: caller.role,
+    action: "changed username",
+    target: `${oldUsername} → ${username}`,
+    category: "user",
+    collegeId: target.collegeId,
+    branchId: target.branchId,
+  });
+
+  return { ok: true, username };
+}
+
 export async function updateAccountEmail(
   caller: UserProfile,
   body: Record<string, unknown>,

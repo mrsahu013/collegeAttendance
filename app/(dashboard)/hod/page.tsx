@@ -21,6 +21,7 @@ import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
 import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
+import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -80,6 +81,7 @@ export default function HodPage() {
   const [reportTo, setReportTo] = React.useState("");
   const [studentSearch, setStudentSearch] = React.useState("");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
+  const [editingUsername, setEditingUsername] = React.useState<UserProfile | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
   const [pendingConfirm, setPendingConfirm] = React.useState<{
@@ -556,6 +558,7 @@ const branchTgs = React.useMemo(
                       <Button variant="outline" size="sm" onClick={() => updateTgStatus(teacher.uid, teacher.status === "inactive" ? "active" : "inactive")}>
                         {teacher.status === "inactive" ? "Activate" : "Deactivate"}
                       </Button>
+                      <Button variant="outline" size="sm" onClick={() => setEditingUsername(teacher)}>Edit username</Button>
                       <Button variant="outline" size="sm" onClick={() => setResetTarget(teacher)}>Reset password</Button>
                       <Button variant="outline" size="sm" onClick={() => deleteTg(teacher)}>Delete</Button>
                     </div>
@@ -931,6 +934,14 @@ const branchTgs = React.useMemo(
           key={editingClass.id}
           classDoc={editingClass}
           onOpenChange={(open) => (open ? undefined : setEditingClass(null))}
+        />
+      ) : null}
+      {editingUsername ? (
+        <EditUsernameDialog
+          key={editingUsername.uid}
+          account={editingUsername}
+          roleLabel="Teacher Guardian"
+          onOpenChange={(open) => (open ? undefined : setEditingUsername(null))}
         />
       ) : null}
       {resetTarget ? (

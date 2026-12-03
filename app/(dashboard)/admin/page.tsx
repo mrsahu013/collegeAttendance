@@ -25,6 +25,7 @@ import { useAuth } from "@/lib/auth-context";
 import { activityCategoryLabel, isUserActivity } from "@/lib/activity";
 
 import { RoleBadge, StatusBadge } from "@/components/dashboard/badges";
+import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { HowItWorks } from "@/components/dashboard/how-it-works";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -147,6 +148,7 @@ export default function AdminPage() {
   const [accountSort, setAccountSort] = React.useState<AccountSortField>("name");
   const [accountSortAsc, setAccountSortAsc] = React.useState(true);
   const [editingEmail, setEditingEmail] = React.useState<UserProfile | null>(null);
+  const [editingUsername, setEditingUsername] = React.useState<UserProfile | null>(null);
   const [resetText, setResetText] = React.useState("");
   const [resetting, setResetting] = React.useState(false);
 
@@ -657,6 +659,7 @@ export default function AdminPage() {
                         </TableCell>
                         <TableCell className="flex flex-wrap gap-2">
                           <Button variant="outline" size="sm" onClick={() => updateHodStatus(user.uid, user.status === "inactive" ? "active" : "inactive")}>{user.status === "inactive" ? "Activate" : "Deactivate"}</Button>
+                          <Button variant="outline" size="sm" onClick={() => setEditingUsername(user)}>Edit username</Button>
                           <Button variant="outline" size="sm" onClick={() => setResetTarget(user)}>Reset password</Button>
                           <Button variant="outline" size="sm" onClick={() => deleteHod(user)}>Delete</Button>
                         </TableCell>
@@ -993,6 +996,14 @@ export default function AdminPage() {
           key={editingEmail.uid}
           profile={editingEmail}
           onOpenChange={(open) => (open ? undefined : setEditingEmail(null))}
+        />
+      ) : null}
+      {editingUsername ? (
+        <EditUsernameDialog
+          key={editingUsername.uid}
+          account={editingUsername}
+          roleLabel="Head of Department"
+          onOpenChange={(open) => (open ? undefined : setEditingUsername(null))}
         />
       ) : null}
     </div>
