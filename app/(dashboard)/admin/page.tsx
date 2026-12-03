@@ -26,7 +26,8 @@ import { activityCategoryLabel, isUserActivity } from "@/lib/activity";
 
 import { RoleBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
-import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
+import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
+import { makeInitialPassword } from "@/lib/initial-password";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { HowItWorks } from "@/components/dashboard/how-it-works";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -1244,11 +1245,15 @@ function CreateHodDialog({
   const [form, setForm] = React.useState({
     name: "",
     username: "",
-    password: "",
+    password: makeInitialPassword(),
     collegeId: "",
     branchId: "",
   });
   const [submitting, setSubmitting] = React.useState(false);
+  const handleUsername = React.useCallback(
+    (username: string) => setForm((current) => ({ ...current, username })),
+    [],
+  );
 
   const collegeId = form.collegeId || colleges[0]?.id || "";
 
@@ -1263,7 +1268,7 @@ function CreateHodDialog({
         body: JSON.stringify({ ...form, collegeId, role: "hod" }),
       });
       toast.success("HOD account created");
-      setForm({ name: "", username: "", password: "", collegeId, branchId: "" });
+      setForm({ name: "", username: "", password: makeInitialPassword(), collegeId, branchId: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create HOD.");
@@ -1286,14 +1291,12 @@ function CreateHodDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="hod-username">Username (optional)</Label>
-              <Input id="hod-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133H02001.</p>
-              <GeneratedUsernamePreview
+              <AutoUsernameField
                 role="hod"
                 collegeId={collegeId}
-                branchId={form.branchId}
-                customUsername={form.username || undefined}
+                sectionId={undefined}
+                value={form.username}
+                onValueChange={handleUsername}
               />
             </div>
             <div className="space-y-2">
@@ -1330,7 +1333,7 @@ function CreateHodDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.branchId}>
+            <Button type="submit" disabled={submitting || !form.branchId || !form.username}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create HOD
             </Button>

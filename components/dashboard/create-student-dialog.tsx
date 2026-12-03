@@ -23,7 +23,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
-import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
+import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
+import { makeInitialPassword } from "@/lib/initial-password";
 import type { Section } from "@/lib/types";
 
 export function CreateStudentDialog({
@@ -118,8 +119,18 @@ export function CreateCrDialog({
   onOpenChange: (open: boolean) => void;
   sections: Section[];
 }) {
-  const [form, setForm] = React.useState({ sectionId: "", name: "", username: "", password: "", rollNumber: "" });
+  const [form, setForm] = React.useState({
+    sectionId: "",
+    name: "",
+    username: "",
+    password: makeInitialPassword(),
+    rollNumber: "",
+  });
   const [submitting, setSubmitting] = React.useState(false);
+  const handleUsername = React.useCallback(
+    (username: string) => setForm((current) => ({ ...current, username })),
+    [],
+  );
   const sectionId = form.sectionId || sections[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
@@ -138,7 +149,7 @@ export function CreateCrDialog({
         }),
       });
       toast.success(`CR created with username ${result.username}`);
-      setForm({ sectionId: "", name: "", username: "", password: "", rollNumber: "" });
+      setForm({ sectionId: "", name: "", username: "", password: makeInitialPassword(), rollNumber: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create CR.");
@@ -178,13 +189,11 @@ export function CreateCrDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="cr-username">Username (optional)</Label>
-              <Input id="cr-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133C04001.</p>
-              <GeneratedUsernamePreview
+              <AutoUsernameField
                 role="cr"
                 sectionId={sectionId}
-                customUsername={form.username || undefined}
+                value={form.username}
+                onValueChange={handleUsername}
               />
             </div>
             <div className="space-y-2">
@@ -194,7 +203,7 @@ export function CreateCrDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber || !form.password}>
+            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber || !form.username || !form.password}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create CR
             </Button>

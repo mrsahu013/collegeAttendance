@@ -22,7 +22,8 @@ import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/b
 import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
-import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
+import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
+import { makeInitialPassword } from "@/lib/initial-password";
 import { DeleteSemesterDialog } from "@/components/hod/delete-semester-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -996,7 +997,6 @@ const branchTgs = React.useMemo(
         sections={sortedSections}
         classes={classes}
         collegeId={user?.collegeId}
-        branchId={user?.branchId}
       />
       {editingStudent ? (
         <EditStudentDialog
@@ -1284,17 +1284,24 @@ function CreateTgDialog({
   sections,
   classes,
   collegeId,
-  branchId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: Section[];
   classes: ClassRoom[];
   collegeId?: string;
-  branchId?: string;
 }) {
-  const [form, setForm] = React.useState({ name: "", username: "", password: "", sectionIds: [] as string[] });
+  const [form, setForm] = React.useState({
+    name: "",
+    username: "",
+    password: makeInitialPassword(),
+    sectionIds: [] as string[],
+  });
   const [submitting, setSubmitting] = React.useState(false);
+  const handleUsername = React.useCallback(
+    (username: string) => setForm((current) => ({ ...current, username })),
+    [],
+  );
 
   const toggleSection = (sectionId: string) => {
     setForm((current) => ({
@@ -1314,7 +1321,7 @@ function CreateTgDialog({
         body: JSON.stringify({ ...form, role: "tg" }),
       });
       toast.success("TG created and assigned");
-      setForm({ name: "", username: "", password: "", sectionIds: [] });
+      setForm({ name: "", username: "", password: makeInitialPassword(), sectionIds: [] });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create TG.");
@@ -1337,15 +1344,12 @@ function CreateTgDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="tg-username">Username (optional)</Label>
-              <Input id="tg-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133T03001.</p>
-              <GeneratedUsernamePreview
+              <AutoUsernameField
                 role="tg"
                 collegeId={collegeId}
-                branchId={branchId}
                 sectionId={form.sectionIds[0]}
-                customUsername={form.username || undefined}
+                value={form.username}
+                onValueChange={handleUsername}
               />
             </div>
             <div className="space-y-2">
@@ -1373,7 +1377,7 @@ function CreateTgDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.name || !form.password || form.sectionIds.length === 0}>
+            <Button type="submit" disabled={submitting || !form.name || !form.password || !form.username || form.sectionIds.length === 0}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create TG
             </Button>

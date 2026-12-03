@@ -23,7 +23,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
-import { GeneratedUsernamePreview } from "@/components/dashboard/generated-username-preview";
+import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
+import { makeInitialPassword } from "@/lib/initial-password";
 import type { Student } from "@/lib/types";
 
 /** Creates a read-only login linked to one student. */
@@ -40,9 +41,13 @@ export function CreateParentDialog({
     linkedStudentId: "",
     name: "",
     username: "",
-    password: "",
+    password: makeInitialPassword(),
   });
   const [submitting, setSubmitting] = React.useState(false);
+  const handleUsername = React.useCallback(
+    (username: string) => setForm((current) => ({ ...current, username })),
+    [],
+  );
   const studentId = form.linkedStudentId || students[0]?.id || "";
 
   const submit = async (event: React.FormEvent) => {
@@ -54,7 +59,7 @@ export function CreateParentDialog({
         body: JSON.stringify({ ...form, linkedStudentId: studentId, role: "parent" }),
       });
       toast.success(`Parent account created · username ${result.username}`);
-      setForm({ linkedStudentId: "", name: "", username: "", password: "" });
+      setForm({ linkedStudentId: "", name: "", username: "", password: makeInitialPassword() });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create parent account.");
@@ -100,17 +105,11 @@ export function CreateParentDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="parent-username">Username (optional)</Label>
-              <Input
-                id="parent-username"
-                value={form.username}
-                onChange={(event) => setForm({ ...form, username: event.target.value })}
-              />
-              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate.</p>
-              <GeneratedUsernamePreview
+              <AutoUsernameField
                 role="parent"
                 sectionId={students.find((student) => student.id === studentId)?.sectionId}
-                customUsername={form.username || undefined}
+                value={form.username}
+                onValueChange={handleUsername}
               />
             </div>
             <div className="space-y-2">
@@ -129,7 +128,7 @@ export function CreateParentDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting || !studentId}>
+            <Button type="submit" disabled={submitting || !studentId || !form.username}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create parent account
             </Button>
