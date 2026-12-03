@@ -51,6 +51,9 @@ export async function generateUsername(input: UsernameInput) {
     let next = Number(snap.data()?.next ?? 1);
 
     for (;;) {
+      if (next > 9999) {
+        throw new ApiError("Username sequence is full for this role. Contact admin.");
+      }
       const username = formatGeneratedUsername(prefix, next);
       const existing = await transaction.get(db.doc(`usernames/${username}`));
       if (!existing.exists) {
@@ -62,7 +65,7 @@ export async function generateUsername(input: UsernameInput) {
         return username.toLowerCase();
       }
       next += 1;
-      if (next > 999) {
+      if (next > 9999) {
         throw new ApiError("Username sequence is full for this role. Contact admin.");
       }
     }

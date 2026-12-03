@@ -122,7 +122,7 @@ CSV.
 - New staff accounts get auto-generated usernames like `0133T03001`
   (`college + role code + server-side 3-digit counter`), so no manual naming is needed.
   The create dialog locks the username and prefills the password with the same value
-  (editable).
+  (editable). The counter advances to the next free number (9999 is the hard limit).
 - Attendance activity is separated from account/setup activity for admins
 - Sign-in events, account changes and campus-setup changes appear in the Super
   Admin user-activity feed, with CSV export
