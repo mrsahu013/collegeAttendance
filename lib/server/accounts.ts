@@ -373,7 +373,7 @@ export async function updateAccountUsername(
   const oldEmail = String(target.email ?? "");
   const domain = oldEmail.includes("@")
     ? oldEmail.slice(oldEmail.indexOf("@"))
-    : "@sahu.invalid";
+    : `@${(process.env.LOGIN_EMAIL_DOMAIN ?? "sahu.invalid").trim().replace(/^@/, "")}`;
   const newEmail = `${username}${domain}`;
 
   try {

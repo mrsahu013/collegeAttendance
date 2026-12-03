@@ -168,6 +168,9 @@ NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
 # Server-only Admin SDK credentials
 FIREBASE_SERVICE_ACCOUNT={...service account json...}
 
+# Domain used for generated account emails (default: sahu.invalid)
+LOGIN_EMAIL_DOMAIN=sirt.in
+
 # Protects the daily and weekly cron endpoints
 CRON_SECRET=change-me
 

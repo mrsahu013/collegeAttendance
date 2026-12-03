@@ -10,6 +10,7 @@ import {
   handleApiError,
   isValidUsername,
   logActivity,
+  loginEmailFor,
   normalizeUsername,
   requireUser,
 } from "@/lib/server/auth";
@@ -75,7 +76,7 @@ export async function PATCH(request: Request) {
         rollChanged = true;
         const clash = await db.doc(`usernames/${newLower}`).get();
         if (clash.exists) throw new ApiError("That roll number (username) is already taken.", 409);
-        newEmail = `${username}@sahu.invalid`;
+        newEmail = loginEmailFor(username);
       }
     }
 

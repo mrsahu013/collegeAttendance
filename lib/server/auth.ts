@@ -37,7 +37,8 @@ export function isValidUsername(username: string) {
 }
 
 export function loginEmailFor(username: string) {
-  return `${username}@sahu.invalid`;
+  const domain = (process.env.LOGIN_EMAIL_DOMAIN ?? "sahu.invalid").trim().replace(/^@/, "");
+  return `${username}@${domain}`;
 }
 
 export function assertPassword(password: string) {
