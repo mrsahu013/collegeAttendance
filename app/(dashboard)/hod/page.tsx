@@ -1330,8 +1330,9 @@ function CreateTgDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="tg-username">Username</Label>
-              <Input id="tg-username" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+              <Label htmlFor="tg-username">Username (optional)</Label>
+              <Input id="tg-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133TCSA001.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="tg-password">Password</Label>
@@ -1358,7 +1359,7 @@ function CreateTgDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !form.name || !form.username || !form.password || form.sectionIds.length === 0}>
+            <Button type="submit" disabled={submitting || !form.name || !form.password || form.sectionIds.length === 0}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create TG
             </Button>

@@ -177,8 +177,9 @@ export function CreateCrDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="cr-username">Username</Label>
-              <Input id="cr-username" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+              <Label htmlFor="cr-username">Username (optional)</Label>
+              <Input id="cr-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133CCSA001.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="cr-password">Password</Label>
@@ -187,7 +188,7 @@ export function CreateCrDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber || !form.username || !form.password}>
+            <Button type="submit" disabled={submitting || !sectionId || !form.name || !form.rollNumber || !form.password}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               Create CR
             </Button>

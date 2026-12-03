@@ -99,13 +99,13 @@ export function CreateParentDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="parent-username">Username</Label>
+              <Label htmlFor="parent-username">Username (optional)</Label>
               <Input
                 id="parent-username"
-                required
                 value={form.username}
                 onChange={(event) => setForm({ ...form, username: event.target.value })}
               />
+              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="parent-password">Password</Label>

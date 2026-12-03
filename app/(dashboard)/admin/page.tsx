@@ -1285,8 +1285,9 @@ function CreateHodDialog({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="hod-username">Username</Label>
-              <Input id="hod-username" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+              <Label htmlFor="hod-username">Username (optional)</Label>
+              <Input id="hod-username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
+              <p className="text-[10px] text-muted-foreground">Leave blank to auto-generate, e.g. 0133HCS001.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="hod-password">Password</Label>

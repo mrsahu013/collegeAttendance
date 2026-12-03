@@ -14,6 +14,7 @@ import {
   requireRole,
 } from "./auth";
 import { getBranchContext, getSectionContext } from "./org";
+import { generateUsername } from "./generated-username";
 
 export function studentInitialPassword(username: string) {
   return username.length >= 6 ? username : username.padStart(6, "0");
@@ -137,11 +138,21 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     password = studentInitialPassword(username);
     initialPassword = password;
   } else {
-    username = normalizeUsername(body.username);
-    if (!isValidUsername(username)) {
-      throw new ApiError(
-        "Username must be 2–30 characters: letters, numbers, dots, dashes or underscores.",
-      );
+    const requested = normalizeUsername(body.username);
+    if (requested) {
+      username = requested;
+      if (!isValidUsername(username)) {
+        throw new ApiError(
+          "Username must be 2–30 characters: letters, numbers, dots, dashes or underscores.",
+        );
+      }
+    } else {
+      username = await generateUsername({
+        collegeId,
+        branchId,
+        role: role as "hod" | "tg" | "cr" | "parent",
+        sectionId: sectionId || sectionIds[0] || undefined,
+      });
     }
     password = String(body.password ?? "");
     assertPassword(password);
