@@ -1353,6 +1353,7 @@ function CreateTgDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <AutoUsernameField
+                active={open}
                 role="tg"
                 collegeId={collegeId}
                 sectionId={form.sectionIds[0]}

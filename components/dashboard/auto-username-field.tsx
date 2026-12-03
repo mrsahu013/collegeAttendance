@@ -9,27 +9,31 @@ import { apiFetch } from "@/lib/api-client";
 import type { GeneratedRole } from "@/lib/generated-username";
 
 /**
- * Fetches the server-generated username and shows it directly in a locked input.
- * The parent fills it into the form; only the password stays editable.
+ * Reserves a unique username when the create dialog opens and shows it in a
+ * locked input. Each open reserves the next counter value, so two dialogs can
+ * never show the same username.
  */
 export function AutoUsernameField({
+  active,
   role,
   collegeId,
   sectionId,
   value,
   onValueChange,
 }: {
+  active: boolean;
   role: GeneratedRole;
   collegeId?: string;
   sectionId?: string;
   value: string;
   onValueChange: (username: string) => void;
 }) {
-  const [loading, setLoading] = React.useState(true);
+  const [loading, setLoading] = React.useState(false);
 
   React.useEffect(() => {
+    if (!active || (!collegeId && !sectionId)) return;
     let cancelled = false;
-    apiFetch<{ username: string }>("/api/usernames/preview", {
+    apiFetch<{ username: string }>("/api/usernames/reserve", {
       method: "POST",
       body: JSON.stringify({ role, collegeId, sectionId }),
     })
@@ -45,7 +49,7 @@ export function AutoUsernameField({
     return () => {
       cancelled = true;
     };
-  }, [role, collegeId, sectionId, onValueChange]);
+  }, [active, role, collegeId, sectionId, onValueChange]);
 
   return (
     <div className="space-y-2">
@@ -66,8 +70,8 @@ export function AutoUsernameField({
         </span>
       </div>
       <p className="text-[10px] text-muted-foreground">
-        Username is fixed while creating this account. Password is filled from the
-        username — you can still edit it below.
+        This username is reserved for this account. Password is filled from it and can
+        be edited below.
       </p>
     </div>
   );

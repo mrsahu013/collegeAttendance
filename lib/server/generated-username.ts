@@ -29,12 +29,12 @@ async function resolvePrefix(input: UsernameInput) {
   });
 }
 
-/** Read-only preview: does not consume the counter. */
-export async function previewGeneratedUsername(input: UsernameInput) {
-  const prefix = await resolvePrefix(input);
-  const snap = await adminDb().doc(`usernameCounters/${prefix}`).get();
-  const next = Number(snap.data()?.next ?? 1);
-  return { username: formatGeneratedUsername(prefix, next).toLowerCase(), prefix, next };
+/**
+ * Reserves the next username by advancing the counter immediately.
+ * Used when a create dialog opens so two dialogs can never show the same value.
+ */
+export async function reserveGeneratedUsername(input: UsernameInput) {
+  return generateUsername(input);
 }
 
 /**

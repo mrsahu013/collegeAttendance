@@ -114,6 +114,7 @@ export function CreateParentDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <AutoUsernameField
+                active={open}
                 role="parent"
                 sectionId={students.find((student) => student.id === studentId)?.sectionId}
                 value={form.username}
