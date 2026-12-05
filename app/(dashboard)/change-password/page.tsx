@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
 import { roleHome } from "@/lib/auth-context";
+import { apiFetch } from "@/lib/api-client";
 
 export default function ChangePasswordPage() {
   const { user, refreshProfile } = useAuth();
@@ -25,13 +26,10 @@ export default function ChangePasswordPage() {
     }
     setSaving(true);
     try {
-      const response = await fetch("/api/account/password", {
+      await apiFetch<{ ok: boolean }>("/api/account/password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(String(body.error ?? "Could not update password."));
       await refreshProfile();
       toast.success("Password updated. Welcome to COLLEGE ATTENDANCE.");
       router.replace(user ? roleHome[user.role] : "/login");
@@ -62,7 +60,7 @@ export default function ChangePasswordPage() {
           <form onSubmit={submit} className="mt-6 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="new-password">New password</Label>
-              <Input id="new-password" type="text" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
+              <Input id="new-password" type="password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
             </div>
             <Button type="submit" className="w-full" disabled={saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : null}

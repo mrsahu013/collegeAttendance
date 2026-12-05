@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
+import { apiFetch } from "@/lib/api-client";
 import { useTheme } from "next-themes";
 
 export default function SettingsPage() {
@@ -28,13 +29,10 @@ export default function SettingsPage() {
     }
     setSaving(true);
     try {
-      const result = await fetch("/api/account/password", {
+      await apiFetch<{ ok: boolean }>("/api/account/password", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const body = await result.json();
-      if (!result.ok) throw new Error(String(body.error ?? "Could not update password."));
       await refreshProfile();
       setPassword("");
       toast.success("Password updated. Sign in with it next time.");
@@ -86,7 +84,7 @@ export default function SettingsPage() {
           <form onSubmit={changePassword} className="max-w-sm space-y-4">
             <div className="space-y-2">
               <Label htmlFor="new-password">New password</Label>
-              <Input id="new-password" type="text" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
+              <Input id="new-password" type="password" required minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} />
             </div>
             <Button type="submit" disabled={saving}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
