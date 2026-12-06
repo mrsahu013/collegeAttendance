@@ -44,6 +44,17 @@ export function formatISODate(value?: string | null) {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+/** Collapse stored "D - D" style labels so a repeated class/section shows once. */
+export function cleanSectionLabel(value?: string | null): string {
+  const parts = String(value ?? "")
+    .split(/\s+[·-]\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length
+    ? parts.filter((part, index) => parts.indexOf(part) === index).join(" · ")
+    : "—";
+}
+
 export function toISODate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

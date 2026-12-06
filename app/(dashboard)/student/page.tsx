@@ -34,7 +34,7 @@ export default function StudentPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
   const { user } = useAuth();
-  const { student, section, attendance, loading, error } = useStudentData(user);
+  const { student, section, branchCode, attendance, loading, error } = useStudentData(user);
 
   const myStatuses = React.useMemo(() => {
     const map = new Map<string, AttendanceStatus>();
@@ -118,7 +118,12 @@ export default function StudentPage() {
             <>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Roll number" value={student.rollNumber} icon={FileText} />
-                <StatCard label="Section" value={section?.name ?? "—"} icon={CalendarDays} tone="sky" />
+                <StatCard
+                  label="Section"
+                  value={section?.name ? (branchCode ? `${branchCode}-${section.name}` : section.name) : "—"}
+                  icon={CalendarDays}
+                  tone="sky"
+                />
                 <StatCard label="Overall attendance" value={percentageValue ? `${percentageValue}%` : "—"} icon={TrendingUp} tone={percentageValue >= ATTENDANCE_EXCELLENT ? "success" : percentageValue >= ATTENDANCE_ALERT ? "warning" : "danger"} />
                 <StatCard label="Sessions marked" value={String((attendance ?? []).length)} icon={CalendarCheck} tone="violet" />
               </div>

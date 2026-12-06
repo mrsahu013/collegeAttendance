@@ -1,6 +1,7 @@
 import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 
 import type { Role, SessionUser, UserProfile } from "@/lib/types";
+import { cleanSectionLabel } from "@/lib/utils";
 
 export function toDate(value: unknown): Date | null {
   if (!value) return null;
@@ -46,7 +47,7 @@ export function formatTime(value: unknown): string {
 
 export function roleTitle(role: Role, profile: Partial<UserProfile>): string {
   const section = profile.sectionName
-    ? ` · ${profile.sectionName}`
+    ? ` · ${cleanSectionLabel(profile.sectionName)}`
     : profile.rollNumber
       ? ` · Roll ${profile.rollNumber}`
       : "";

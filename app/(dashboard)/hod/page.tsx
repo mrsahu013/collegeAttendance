@@ -4,6 +4,8 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
+  ChevronDown,
+  ChevronUp,
   Download,
   FileText,
   GraduationCap,
@@ -72,6 +74,7 @@ export default function HodPage() {
     error,
   } = useHodData(user);
   const weeklyReports = useWeeklyReports(user?.branchId ?? null);
+  const branchCode = branch?.code ?? "";
 
   const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
@@ -83,6 +86,8 @@ export default function HodPage() {
   const [reportFrom, setReportFrom] = React.useState("");
   const [reportTo, setReportTo] = React.useState("");
   const [studentSearch, setStudentSearch] = React.useState("");
+  const [studentSemester, setStudentSemester] = React.useState<number | "all">("all");
+  const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({});
   const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
   const [deletingSemester, setDeletingSemester] = React.useState<number | null>(null);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
@@ -324,6 +329,11 @@ const branchTgs = React.useMemo(
   const studentGroups = React.useMemo(() => {
     const query = studentSearch.trim().toLowerCase();
     const matching = students.filter((student) => {
+      if (studentSemester !== "all") {
+        const section = sections.find((item) => item.id === student.sectionId);
+        const semester = classes.find((item) => item.id === section?.classId)?.semester;
+        if (semester !== studentSemester) return false;
+      }
       if (!query) return true;
       return [student.name, student.rollNumber]
         .filter(Boolean)
@@ -340,7 +350,7 @@ const branchTgs = React.useMemo(
       (student) => !sections.some((section) => section.id === student.sectionId),
     );
     return { groups, unassigned, total: matching.length };
-  }, [students, studentSearch, sortedSections, classes, sections]);
+  }, [students, studentSearch, studentSemester, sortedSections, classes, sections]);
 
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
@@ -675,6 +685,24 @@ const branchTgs = React.useMemo(
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={studentSemester === "all" ? "all" : String(studentSemester)}
+                  onValueChange={(value) =>
+                    setStudentSemester(value === "all" ? "all" : Number(value))
+                  }
+                >
+                  <SelectTrigger className="h-9 w-36">
+                    <SelectValue placeholder="Semester" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All semesters</SelectItem>
+                    {semesterOptions.map((semester) => (
+                      <SelectItem key={semester} value={String(semester)}>
+                        Semester {semester}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <div className="relative w-full max-w-xs">
                   <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -708,54 +736,77 @@ const branchTgs = React.useMemo(
             </CardContent>
           </Card>
 
-          {studentGroups.groups.map(({ section, cls, rows }) => (
-            <Card key={section.id}>
-              <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle className="text-base">
-                    {cls?.name ?? "Class"} · Sem {cls?.semester ?? "?"}
-                  </CardTitle>
-                  <CardDescription>
-                    Section {section.name} · {rows.length} student{rows.length === 1 ? "" : "s"} ·{" "}
-                    {section.crUids.length} CR · {section.tgUids.length} TG
-                  </CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {rows.length === 0 ? (
-                  <p className="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
-                    No students in this section yet.
-                  </p>
-                ) : (
-                  <div className="w-full overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Roll number</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell className="font-medium">{student.rollNumber}</TableCell>
-                          <TableCell>{student.name}</TableCell>
-                          <TableCell><StatusBadge status={student.status} /></TableCell>
-                          <TableCell className="flex gap-2">
-                            <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
-                            <Button variant="outline" size="sm" onClick={() => deleteStudent(student)}>Delete</Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+          {studentGroups.groups.map(({ section, cls, rows }) => {
+            const expanded = Boolean(expandedSections[section.id]);
+            const toggle = () =>
+              setExpandedSections((current) => ({ ...current, [section.id]: !expanded }));
+            return (
+              <Card
+                key={section.id}
+                className="cursor-pointer select-none transition-colors hover:bg-accent/40"
+                onClick={toggle}
+              >
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <CardTitle className="text-base">
+                      {branchCode ? `${branchCode}-` : ""}{cls?.name ?? "Class"} · Sem {cls?.semester ?? "?"}
+                    </CardTitle>
+                    <CardDescription>
+                      Section {branchCode ? `${branchCode}-${section.name}` : section.name} · {rows.length} student{rows.length === 1 ? "" : "s"} ·{" "}
+                      {section.crUids.length} CR · {section.tgUids.length} TG
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={expanded ? "Minimize" : "Maximize"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggle();
+                    }}
+                  >
+                    {expanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+                  </Button>
+                </CardHeader>
+                {expanded ? (
+                  <CardContent onClick={(event) => event.stopPropagation()}>
+                    {rows.length === 0 ? (
+                      <p className="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
+                        No students in this section yet.
+                      </p>
+                    ) : (
+                      <div className="w-full overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Roll number</TableHead>
+                              <TableHead>Name</TableHead>
+                              <TableHead>Status</TableHead>
+                              <TableHead></TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {rows.map((student) => (
+                              <TableRow key={student.id}>
+                                <TableCell className="font-medium">{student.rollNumber}</TableCell>
+                                <TableCell>{student.name}</TableCell>
+                                <TableCell><StatusBadge status={student.status} /></TableCell>
+                                <TableCell className="flex gap-2">
+                                  <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
+                                  <Button variant="outline" size="sm" onClick={() => deleteStudent(student)}>Delete</Button>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                  </CardContent>
+                ) : null}
+              </Card>
+            );
+          })}
 
           {studentGroups.unassigned.length > 0 ? (
             <Card>

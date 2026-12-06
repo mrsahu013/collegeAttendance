@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { collection, limit, query, where } from "firebase/firestore";
+import { collection, doc, limit, query, where } from "firebase/firestore";
 
 import { db } from "@/lib/firebase/client";
-import { useLiveQueries, useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveDoc, useLiveQueries, useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
 import { mapAttendance, mapClass, mapSection, mapStudent, mapUser } from "./mappers";
 
@@ -60,6 +60,15 @@ export function useTgData(user: SessionUser | null) {
   );
 
   const branchId = user?.branchId ?? null;
+  const branchRef = useMemo(
+    () => (branchId ? doc(db, "branches", branchId) : null),
+    [branchId],
+  );
+  const branchLive = useLiveDoc(branchRef, (snap) =>
+    snap.exists() ? String(snap.data().code ?? "") : "",
+  );
+  const branchCode = branchLive.data ?? "";
+
   const classesQuery = useMemo(
     () =>
       branchId
@@ -102,6 +111,7 @@ export function useTgData(user: SessionUser | null) {
 
   return {
     sections,
+    branchCode,
     classes: classesLive.data ?? [],
     students,
     users: usersLive.data ?? [],
@@ -112,12 +122,14 @@ export function useTgData(user: SessionUser | null) {
       studentsLive.loading ||
       usersLive.loading ||
       attendanceLive.loading ||
-      classesLive.loading,
+      classesLive.loading ||
+      branchLive.loading,
     error:
       sectionsLive.error ||
       studentsLive.error ||
       usersLive.error ||
       attendanceLive.error ||
-      classesLive.error,
+      classesLive.error ||
+      branchLive.error,
   };
 }

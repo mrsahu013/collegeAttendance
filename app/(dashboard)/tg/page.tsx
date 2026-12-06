@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
-import { formatISODate } from "@/lib/utils";
+import { cleanSectionLabel, formatISODate } from "@/lib/utils";
 import { semesterOfDoc } from "@/lib/semester";
 import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
@@ -55,7 +55,7 @@ export default function TgPage() {
   const tab = searchParams.get("tab") ?? "overview";
   const router = useRouter();
   const { user } = useAuth();
-  const { sections, classes, students, users, attendance, loading, error } = useTgData(user);
+  const { sections, branchCode, classes, students, users, attendance, loading, error } = useTgData(user);
 
   const currentSemester = classes.reduce((max, item) => Math.max(max, item.semester), 1);
   const visibleAttendance = React.useMemo(
@@ -67,6 +67,13 @@ export default function TgPage() {
   );
 
   const crs = React.useMemo(() => users.filter((entry) => entry.role === "cr"), [users]);
+
+  const sectionWithBranch = (name?: string | null) => {
+    const label = name ? cleanSectionLabel(name) : "";
+    if (!branchCode) return label;
+    if (!label || label === "—") return branchCode;
+    return `${branchCode}-${label}`;
+  };
 
   const average = React.useMemo(() => {
     const marked = visibleAttendance.reduce(
@@ -397,7 +404,7 @@ const [crOpen, setCrOpen] = React.useState(false);
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {sections.map((section) => (
                   <div key={section.id} className="rounded-lg border p-3">
-                    <p className="text-sm font-medium">{section.name}</p>
+                    <p className="text-sm font-medium">{sectionWithBranch(section.name)}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">{section.studentCount} students · {section.crUids.length} CRs</p>
                   </div>
                 ))}
@@ -450,7 +457,11 @@ const [crOpen, setCrOpen] = React.useState(false);
                       <StatusBadge status={cr.status} />
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{cr.username}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">{cr.sectionName ?? cr.branchName ?? "Assigned section"}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {cr.sectionName || cr.branchName
+                        ? sectionWithBranch(cr.sectionName ?? cr.branchName)
+                        : "Assigned section"}
+                    </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => updateCrStatus(cr.uid, cr.status === "inactive" ? "active" : "inactive")}>
                         {cr.status === "inactive" ? "Activate" : "Deactivate"}
@@ -507,7 +518,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                     <TableRow key={student.id}>
                       <TableCell className="font-medium">{student.rollNumber}</TableCell>
                       <TableCell>{student.name}</TableCell>
-                      <TableCell>{sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId}</TableCell>
+                      <TableCell>{sectionWithBranch(sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId)}</TableCell>
                       {(() => { const stat = perStudentRows.find((r) => r.student.id === student.id); return (
                         <>
                           <TableCell><AttendanceBadge value={stat?.percent ?? 0} showLabel /></TableCell>

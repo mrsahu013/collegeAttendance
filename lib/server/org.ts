@@ -47,15 +47,20 @@ export async function getSectionContext(sectionId: string): Promise<OrgContext> 
     getCollege(String(section.collegeId)),
   ]);
 
+  const className = String(classDoc.name ?? "Class");
+  const sectionLabel = String(section.name ?? "");
+  // Classes and sections often share a letter (e.g. "D"); avoid "D - D".
+  const sectionName = className === sectionLabel ? className : `${className} - ${sectionLabel}`;
+
   return {
     collegeId: String(section.collegeId),
     collegeName: String(college.name ?? ""),
     branchId: String(section.branchId),
     branchName: String(branch.name ?? ""),
     classId: String(section.classId),
-    className: String(classDoc.name ?? ""),
+    className,
     sectionId,
-    sectionName: `${classDoc.name ?? "Class"} - ${section.name ?? ""}`,
+    sectionName,
     section,
   };
 }

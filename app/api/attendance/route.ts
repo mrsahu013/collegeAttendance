@@ -11,6 +11,7 @@ import {
 import { getSectionContext, getClass } from "@/lib/server/org";
 import { syncSectionAlerts } from "@/lib/server/alerts";
 import { isAttendanceOpen, isWithinWindow, kolkataNow } from "@/lib/attendance-window";
+import { cleanSectionLabel } from "@/lib/utils";
 import type { AttendanceStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -181,7 +182,7 @@ export async function POST(request: Request) {
         actorName: caller.profile.name,
         role,
         action: snap.exists ? "updated attendance" : "marked attendance",
-        target: `${context.sectionName}${periodName ? ` · ${periodName}` : ""} · ${date}`,
+        target: `${cleanSectionLabel(context.sectionName)}${periodName ? ` · ${periodName}` : ""} · ${date}`,
         category: "attendance",
         collegeId: context.collegeId,
         branchId: context.branchId,

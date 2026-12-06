@@ -5,6 +5,7 @@ import { Mail, UserRound } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
+import { cleanSectionLabel } from "@/lib/utils";
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -17,6 +18,8 @@ export default function ProfilePage() {
     );
   }
 
+  const sectionDisplay = cleanSectionLabel(user.sectionName);
+
   const details = [
     { label: "Full name", value: user.name },
     { label: "Username", value: user.username || "—" },
@@ -25,15 +28,18 @@ export default function ProfilePage() {
     { label: "Status", value: user.status === "active" ? "Active" : "Inactive" },
     { label: "College", value: user.collegeName ?? "—" },
     { label: "Branch", value: user.branchName ?? "—" },
-    { label: "Class / section", value: user.sectionName ?? "—" },
+    { label: "Class / section", value: sectionDisplay },
     { label: "Roll number", value: user.rollNumber ?? "—" },
   ];
 
-  // TG (Teacher Guardian): hide class/section + roll number
-  const visibleDetails =
-    user.role === "tg" || user.role === "hod"
-      ? details.filter((d) => d.label !== "Class / section" && d.label !== "Roll number")
-      : details;
+  // Admin has no college/branch/class attached; TG and HOD have no class/roll.
+  const hiddenLabels =
+    user.role === "admin"
+      ? ["College", "Branch", "Class / section", "Roll number"]
+      : user.role === "tg" || user.role === "hod"
+        ? ["Class / section", "Roll number"]
+        : [];
+  const visibleDetails = details.filter((detail) => !hiddenLabels.includes(detail.label));
 
   return (
     <div className="space-y-6">

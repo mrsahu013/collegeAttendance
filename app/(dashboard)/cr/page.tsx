@@ -48,12 +48,15 @@ export default function CrPage() {
 
   const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
   const [saving, setSaving] = React.useState(false);
+  const [sharedSaved, setSharedSaved] = React.useState(false);
   const [pendingSwitch, setPendingSwitch] = React.useState<{
     label: string;
     apply: () => void;
   } | null>(null);
   const { count: queuedCount, queue, flush } = useOfflineAttendance();
   const dirty = Object.keys(localMarks).length > 0;
+  // Share tools unlock only after this section has a saved attendance record.
+  const canShare = sharedSaved || Boolean(attendance);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setClock(kolkataNow()), 30_000);
@@ -104,13 +107,19 @@ export default function CrPage() {
   const presentStudents = students.filter((student) => statusFor(student.id) === "present");
   const absentStudents = students.filter((student) => statusFor(student.id) === "absent");
   const className = section ? (classes.find((c) => c.id === section.classId)?.name ?? "Class") : "Class";
-  const classWithSection = `${className} · ${section?.name ?? "Section"}`;
+  const sectionName = section?.name ?? "Section";
+  // Class and section can share the same name (e.g. "D"); show it only once.
+  const classWithSection = [className, sectionName]
+    .filter((value, index, all) => Boolean(value) && all.indexOf(value) === index)
+    .join(" · ");
+  const branchName = user?.branchName ?? "";
   const tgName =
     (section?.tgUids ?? [])
       .map((uid) => users.find((u) => u.uid === uid)?.name)
       .filter(Boolean)
       .join(", ") || "—";
   const attendanceExportData = {
+    branchName,
     classWithSection,
     date,
     presentCount: presentStudents.length,
@@ -167,10 +176,12 @@ export default function CrPage() {
       });
       toast.success(`Saved ${result.changed} attendance updates`);
       setLocalMarks({});
+      setSharedSaved(true);
     } catch (error) {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         queue({ sectionId: section?.id ?? user?.sectionId ?? "", date, periodId, changes });
         setLocalMarks({});
+        setSharedSaved(true);
         toast.warning("Saved offline — will sync automatically when you are back online.");
       } else {
         toast.error(error instanceof Error ? error.message : "Could not save attendance.");
@@ -394,7 +405,7 @@ export default function CrPage() {
           ) : (
             <EmptyState icon={CalendarCheck} title="No section assigned" description="Your account is not attached to a section yet." />
           )}
-          {section ? (
+          {section && canShare ? (
             <div className="rounded-xl border bg-card p-4">
               <div className="mb-3">
                 <p className="text-sm font-semibold">Share attendance</p>

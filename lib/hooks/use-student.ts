@@ -54,6 +54,16 @@ export function useStudentData(user: SessionUser | null) {
       : null,
   );
 
+  const branchId = user?.branchId ?? null;
+  const branchRef = useMemo(
+    () => (branchId ? doc(db, "branches", branchId) : null),
+    [branchId],
+  );
+  const branchLive = useLiveDoc(branchRef, (snap) =>
+    snap.exists() ? String(snap.data().code ?? "") : "",
+  );
+  const branchCode = branchLive.data ?? "";
+
   const currentSemester = classLive.data?.semester ?? 1;
   const attendanceQuery = useMemo(
     () =>
@@ -71,12 +81,19 @@ export function useStudentData(user: SessionUser | null) {
   return {
     student,
     section: sectionLive.data,
+    branchCode,
     attendance: attendanceLive.data ?? [],
     loading:
       studentLive.loading ||
       sectionLive.loading ||
       classLive.loading ||
+      branchLive.loading ||
       attendanceLive.loading,
-    error: studentLive.error || sectionLive.error || classLive.error || attendanceLive.error,
+    error:
+      studentLive.error ||
+      sectionLive.error ||
+      classLive.error ||
+      branchLive.error ||
+      attendanceLive.error,
   };
 }
