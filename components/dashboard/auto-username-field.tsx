@@ -31,8 +31,16 @@ export function AutoUsernameField({
   const [loading, setLoading] = React.useState(false);
 
   React.useEffect(() => {
-    if (!active || (!collegeId && !sectionId)) return;
+    if (!active || (!collegeId && !sectionId)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
+    // Show the spinner immediately so the user knows a username is being
+    // generated and can wait instead of seeing an empty locked field.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
     apiFetch<{ username: string }>("/api/usernames/preview", {
       method: "POST",
       body: JSON.stringify({ role, collegeId, sectionId }),
@@ -59,6 +67,8 @@ export function AutoUsernameField({
           value={value}
           readOnly
           aria-label="Generated username"
+          aria-busy={loading}
+          placeholder={loading ? "Generating username…" : ""}
           className="pr-9 font-mono"
         />
         <span className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground">
