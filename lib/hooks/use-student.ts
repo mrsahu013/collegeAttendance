@@ -73,16 +73,24 @@ export function useStudentData(user: SessionUser | null) {
     [sectionId],
   );
   const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
-    snap.docs
-      .map((d) => mapAttendance(d.id, d.data()))
-      .filter((doc) => (doc.semester ?? currentSemester) === currentSemester),
+    snap.docs.map((d) => mapAttendance(d.id, d.data())),
+  );
+  // Keep the semester filter outside the snapshot mapper: the query only depends on
+  // sectionId, so a mapper that closes over currentSemester would keep filtering with
+  // the initial default (1) even after the class document loads the real semester.
+  const attendance = useMemo(
+    () =>
+      (attendanceLive.data ?? []).filter(
+        (doc) => (doc.semester ?? currentSemester) === currentSemester,
+      ),
+    [attendanceLive.data, currentSemester],
   );
 
   return {
     student,
     section: sectionLive.data,
     branchCode,
-    attendance: attendanceLive.data ?? [],
+    attendance,
     loading:
       studentLive.loading ||
       sectionLive.loading ||

@@ -52,14 +52,23 @@ export function useParentData(user: SessionUser | null) {
   const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
     snap.docs
       .map((d) => mapAttendance(d.id, d.data()))
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .filter((doc) => (doc.semester ?? currentSemester) === currentSemester),
+      .sort((a, b) => b.date.localeCompare(a.date)),
+  );
+  // currentSemester arrives from the class document after the attendance query has
+  // already subscribed. Filtering inside the mapper would freeze the first (default)
+  // semester value, so recompute here whenever either input changes.
+  const attendance = useMemo(
+    () =>
+      attendanceLive.data?.filter(
+        (doc) => (doc.semester ?? currentSemester) === currentSemester,
+      ) ?? [],
+    [attendanceLive.data, currentSemester],
   );
 
   return {
     student: studentLive.data,
     section: sectionLive.data,
-    attendance: attendanceLive.data ?? [],
+    attendance,
     loading: studentLive.loading || sectionLive.loading || classLive.loading || attendanceLive.loading,
     error: studentLive.error || sectionLive.error || classLive.error || attendanceLive.error,
   };
