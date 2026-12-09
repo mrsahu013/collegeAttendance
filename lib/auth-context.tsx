@@ -85,36 +85,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: "Enter your username and password." };
     }
 
-    let email = "";
-    try {
+    const loginDomain = process.env.NEXT_PUBLIC_LOGIN_EMAIL_DOMAIN ?? "";
+    const resolveEmail = async () => {
       const response = await fetch("/api/auth/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: handle }),
       });
-      if (!response.ok) {
+      if (!response.ok) return "";
+      const resolved = (await response.json()) as { email?: string };
+      return resolved.email ?? "";
+    };
+
+    let email = "";
+    if (handle.includes("@")) {
+      email = handle;
+    } else if (loginDomain && handle !== "admin") {
+      // Accounts use <normalized username>@<login domain>. Building it here
+      // removes one network round trip from every normal login.
+      email = `${handle}@${loginDomain.replace(/^@/, "")}`;
+    } else {
+      // Admin email can be changed independently, and older deployments may not
+      // expose the domain, so keep the server-side mapping lookup for these.
+      try {
+        email = await resolveEmail();
+      } catch {
+        return { ok: false, error: "Could not reach the sign-in service." };
+      }
+      if (!email) {
         return { ok: false, error: "Invalid username or password." };
       }
-      const resolved = (await response.json()) as { email?: string };
-      email = resolved.email ?? "";
-    } catch {
-      return { ok: false, error: "Could not reach the sign-in service." };
     }
 
-    if (!email) {
-      return { ok: false, error: "Invalid username or password." };
-    }
+    const trySignIn = async (candidate: string) => {
+      for (const attempt of [password, password.toLowerCase()]) {
+        try {
+          await signInWithEmailAndPassword(auth, candidate, attempt);
+          return true;
+        } catch {
+          // Firebase passwords are case-sensitive; student initial passwords are
+          // lowercase roll numbers, so the second attempt handles uppercase input.
+        }
+      }
+      return false;
+    };
 
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
-    } catch {
-      // Retry with lowercased password: student initial passwords are lowercase
-      // roll numbers, and Firebase passwords are case-sensitive. This lets a
-      // student type the roll in any case while still allowing custom passwords
-      // (first attempt above runs first).
-      try {
-        await signInWithEmailAndPassword(auth, email, password.toLowerCase());
-      } catch {
+    if (await trySignIn(email)) {
+      // Fast path — the common case needs no extra network call.
+    } else {
+      // A non-admin account may have had its email changed by an admin. Only in
+      // that failure case do we pay for the server-side username lookup.
+      let mapped = "";
+      if (loginDomain && !handle.includes("@") && handle !== "admin") {
+        try {
+          mapped = await resolveEmail();
+        } catch {
+          mapped = "";
+        }
+      }
+      const recovered = mapped ? await trySignIn(mapped) : false;
+      if (!recovered && !(await trySignIn(email))) {
         return { ok: false, error: "Invalid username or password." };
       }
     }

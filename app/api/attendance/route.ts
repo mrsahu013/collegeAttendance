@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { DocumentData } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
@@ -8,7 +8,7 @@ import {
   handleApiError,
   requireUser,
 } from "@/lib/server/auth";
-import { getSectionContext, getClass } from "@/lib/server/org";
+import { getSectionContext } from "@/lib/server/org";
 import { syncSectionAlerts } from "@/lib/server/alerts";
 import { isAttendanceOpen, isWithinWindow, kolkataNow } from "@/lib/attendance-window";
 import { cleanSectionLabel } from "@/lib/utils";
@@ -74,8 +74,8 @@ export async function POST(request: Request) {
       }
       periodName = String(periodSnap.data()?.name ?? periodId);
     }
-    const classDoc = await getClass(context.classId);
-    const semester = Number(classDoc.semester ?? 1);
+    // getSectionContext already read the class document — reuse it.
+    const semester = Number(context.classDoc.semester ?? 1);
 
     const role = caller.profile.role;
     const allowed =
@@ -192,12 +192,16 @@ export async function POST(request: Request) {
       return { changed: historyChanges.length, version };
     });
 
-    // Refresh low-attendance alerts without failing the attendance save.
-    try {
-      await syncSectionAlerts(sectionId);
-    } catch (error) {
-      console.error("Could not refresh attendance alerts.", error);
-    }
+    // Alert refresh scans up to 1000 attendance docs and writes one notification
+    // per student. Run it AFTER the response is sent so Save feels instant, while
+    // Next.js still keeps the serverless function alive to finish the work.
+    after(async () => {
+      try {
+        await syncSectionAlerts(sectionId);
+      } catch (error) {
+        console.error("Could not refresh attendance alerts.", error);
+      }
+    });
 
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
