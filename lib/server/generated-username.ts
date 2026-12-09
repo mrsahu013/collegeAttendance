@@ -31,7 +31,9 @@ async function resolvePrefix(input: UsernameInput) {
 
 /**
  * Read-only: shows the next free candidate without consuming the counter.
- * 001–999 only; no 4-digit usernames.
+ * 001–999 only; no 4-digit usernames. When the counter has passed 999 we try
+ * random numbers, checking `usernames/{username}` first, until a deleted/free
+ * number is found. The counter is never changed by that fallback.
  */
 export async function getNextUsername(input: UsernameInput) {
   const prefix = await resolvePrefix(input);
@@ -41,12 +43,26 @@ export async function getNextUsername(input: UsernameInput) {
 
   for (;;) {
     if (sequence > 999) {
+      // Counter exhausted: suggest a random, currently unused 3-digit number.
+      // `reused: true` tells the caller NOT to advance the counter.
+      const tried = new Set<number>();
+      while (tried.size < 999) {
+        const candidate = Math.floor(Math.random() * 999) + 1;
+        if (tried.has(candidate)) continue;
+        tried.add(candidate);
+
+        const username = formatGeneratedUsername(prefix, candidate).toLowerCase();
+        const existing = await db.doc(`usernames/${username}`).get();
+        if (!existing.exists) {
+          return { username, prefix, sequence: candidate, reused: true };
+        }
+      }
       throw new ApiError("Username limit (999) reached for this role. Contact admin.");
     }
     const username = formatGeneratedUsername(prefix, sequence).toLowerCase();
     const existing = await db.doc(`usernames/${username}`).get();
     if (!existing.exists) {
-      return { username, prefix, sequence };
+      return { username, prefix, sequence, reused: false };
     }
     sequence += 1;
   }

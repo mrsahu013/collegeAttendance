@@ -126,7 +126,12 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   let username = "";
   let password = "";
   let initialPassword: string | undefined;
-  let usernameInfo: { username: string; prefix: string; sequence: number } | null = null;
+  let usernameInfo: {
+    username: string;
+    prefix: string;
+    sequence: number;
+    reused: boolean;
+  } | null = null;
 
   if (role === "student") {
     rollNumber = assertText(body.rollNumber, "Roll number", 30);
@@ -227,7 +232,9 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
         createdAt: now,
       });
       transaction.set(db.doc(`users/${uid}`), profile);
-      if (usernameInfo) {
+      // A recycled random number must not move the counter: skip the counter
+      // write entirely so `next` stays at its exhausted value.
+      if (usernameInfo && !usernameInfo.reused) {
         transaction.set(
           db.doc(`usernameCounters/${usernameInfo.prefix}`),
           counterUpdate(usernameInfo.prefix, usernameInfo.sequence),
