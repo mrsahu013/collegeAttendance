@@ -1348,7 +1348,7 @@ const branchTgs = React.useMemo(
               <div>
                 <CardTitle>Archived attendance</CardTitle>
                 <CardDescription>
-                  Sessions copied to the archive when a class was promoted. Nothing here is deleted or editable.
+                  Sessions copied to the archive when a class was promoted. View details or delete a group from the server.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
