@@ -147,7 +147,15 @@ export const navGroups: Record<Role, NavGroup[]> = {
     },
     {
       label: "Attendance",
-      items: [{ label: "Reports & exports", href: "/hod?tab=reports", icon: FileText, tab: "reports" }],
+      items: [
+        {
+          label: "Student attendance",
+          href: "/hod?tab=student-attendance",
+          icon: ClipboardCheck,
+          tab: "student-attendance",
+        },
+        { label: "Reports & exports", href: "/hod?tab=reports", icon: FileText, tab: "reports" },
+      ],
     },
   ],
   tg: [
