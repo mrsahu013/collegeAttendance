@@ -144,9 +144,54 @@ export default function HodPage() {
     [attendance, hodSemester, sections, classes],
   );
 
+  // A single effective scope for the whole page: the header semester controls
+  // classes, sections, students, teachers and attendance — not just the report.
+  const semesterOfSection = React.useCallback(
+    (sectionId: string) => {
+      const section = sections.find((item) => item.id === sectionId);
+      return classes.find((item) => item.id === section?.classId)?.semester ?? 1;
+    },
+    [sections, classes],
+  );
+  const scopedSections = React.useMemo(
+    () =>
+      hodSemester === "all"
+        ? sections
+        : sections.filter((section) => semesterOfSection(section.id) === hodSemester),
+    [sections, hodSemester, semesterOfSection],
+  );
+  const scopedClasses = React.useMemo(
+    () => (hodSemester === "all" ? classes : classes.filter((item) => item.semester === hodSemester)),
+    [classes, hodSemester],
+  );
+  const scopedStudents = React.useMemo(
+    () =>
+      hodSemester === "all"
+        ? students
+        : students.filter((student) => semesterOfSection(student.sectionId) === hodSemester),
+    [students, hodSemester, semesterOfSection],
+  );
+  const visibleSections = React.useMemo(
+    () => sortedSections.filter((section) => scopedSections.some((item) => item.id === section.id)),
+    [sortedSections, scopedSections],
+  );
+  const visibleClasses = React.useMemo(
+    () => sortedClasses.filter((item) => scopedClasses.some((cls) => cls.id === item.id)),
+    [sortedClasses, scopedClasses],
+  );
+
 const branchTgs = React.useMemo(
     () => users.filter((entry) => entry.role === "tg" && entry.branchId === user?.branchId),
     [users, user?.branchId],
+  );
+  const scopedTgs = React.useMemo(
+    () =>
+      hodSemester === "all"
+        ? branchTgs
+        : branchTgs.filter((teacher) =>
+            scopedSections.some((section) => (section.tgUids ?? []).includes(teacher.uid)),
+          ),
+    [branchTgs, scopedSections, hodSemester],
   );
 
   const assignTg = async (sectionId: string, uid: string) => {
@@ -326,9 +371,9 @@ const branchTgs = React.useMemo(
   const filteredStudents = React.useMemo(
     () =>
       reportSectionId === "all"
-        ? students
-        : students.filter((student) => student.sectionId === reportSectionId),
-    [students, reportSectionId],
+        ? scopedStudents
+        : scopedStudents.filter((student) => student.sectionId === reportSectionId),
+    [scopedStudents, reportSectionId],
   );
 
   const hasReportFilter =
@@ -336,29 +381,24 @@ const branchTgs = React.useMemo(
 
   const studentGroups = React.useMemo(() => {
     const query = studentSearch.trim().toLowerCase();
-    const matching = students.filter((student) => {
-      if (hodSemester !== "all") {
-        const section = sections.find((item) => item.id === student.sectionId);
-        const semester = classes.find((item) => item.id === section?.classId)?.semester;
-        if (semester !== hodSemester) return false;
-      }
+    const matching = scopedStudents.filter((student) => {
       if (!query) return true;
       return [student.name, student.rollNumber]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
-    const groups = sortedSections
+    const groups = visibleSections
       .map((section) => ({
         section,
-        cls: classes.find((item) => item.id === section.classId),
+        cls: scopedClasses.find((item) => item.id === section.classId),
         rows: matching.filter((student) => student.sectionId === section.id),
       }))
       .filter((group) => group.rows.length > 0 || !query);
     const unassigned = matching.filter(
-      (student) => !sections.some((section) => section.id === student.sectionId),
+      (student) => !scopedSections.some((section) => section.id === student.sectionId),
     );
     return { groups, unassigned, total: matching.length };
-  }, [students, studentSearch, hodSemester, sortedSections, classes, sections]);
+  }, [scopedStudents, studentSearch, visibleSections, scopedClasses, scopedSections]);
 
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
@@ -434,16 +474,9 @@ const branchTgs = React.useMemo(
   // Latest saved session per section -> how many students are present out of the
   // enrolled total, scoped by the semester selected in the page header.
   const sectionStrength = React.useMemo(() => {
-    const scopedStudents = students.filter((student) => {
-      if (hodSemester === "all") return true;
-      const section = sections.find((item) => item.id === student.sectionId);
-      return classes.find((item) => item.id === section?.classId)?.semester === hodSemester;
-    });
-
-    return sortedSections
+    return visibleSections
       .map((section) => {
-        const cls = classes.find((item) => item.id === section.classId);
-        if (hodSemester !== "all" && cls?.semester !== hodSemester) return null;
+        const cls = scopedClasses.find((item) => item.id === section.classId);
         const roster = scopedStudents.filter((student) => student.sectionId === section.id);
         const sessions = visibleAttendance
           .filter((doc) => doc.sectionId === section.id)
@@ -470,7 +503,7 @@ const branchTgs = React.useMemo(
         };
       })
       .filter((row): row is NonNullable<typeof row> => Boolean(row));
-  }, [students, sections, classes, sortedSections, visibleAttendance, hodSemester, branchCode, branch?.name]);
+  }, [visibleSections, scopedClasses, scopedStudents, visibleAttendance, branchCode, branch?.name]);
 
   if (loading) {
     return (
@@ -558,9 +591,9 @@ const branchTgs = React.useMemo(
       {tab === "overview" ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Teachers" value={branchTgs.length} icon={UserCog} tone="violet" hint="in your branch" />
-            <StatCard label="Sections" value={sections.length} icon={GraduationCap} tone="sky" hint={`${classes.length} classes`} />
-            <StatCard label="Students" value={students.length} icon={Users} hint="in your branch" />
+            <StatCard label="Teachers" value={scopedTgs.length} icon={UserCog} tone="violet" hint={hodSemester === "all" ? "in your branch" : `Semester ${hodSemester}`} />
+            <StatCard label="Sections" value={scopedSections.length} icon={GraduationCap} tone="sky" hint={`${scopedClasses.length} classes`} />
+            <StatCard label="Students" value={scopedStudents.length} icon={Users} hint={hodSemester === "all" ? "in your branch" : `Semester ${hodSemester}`} />
             <StatCard
               label="Average attendance"
               value={average ? `${average}%` : "—"}
@@ -624,10 +657,10 @@ const branchTgs = React.useMemo(
           </Card>
 
           <LowAttendanceList
-            students={students}
+            students={scopedStudents}
             attendance={visibleAttendance}
-            sections={sections}
-            classes={classes}
+            sections={scopedSections}
+            classes={scopedClasses}
           />
         </>
       ) : null}
@@ -650,11 +683,11 @@ const branchTgs = React.useMemo(
               onAction={bulkTgAction}
               onClear={() => setSelectedTgs([])}
             />
-            {branchTgs.length === 0 ? (
-              <EmptyState icon={UserCog} title="No teachers yet" description="Create a Teacher Guardian account for your branch." />
+            {scopedTgs.length === 0 ? (
+              <EmptyState icon={UserCog} title="No teachers for this semester" description={hodSemester === "all" ? "Create a Teacher Guardian account for your branch." : "Choose another semester or create one."} />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {branchTgs.map((teacher) => (
+                {scopedTgs.map((teacher) => (
                   <div key={teacher.uid} className="rounded-lg border p-3">
                     <div className="flex items-center gap-2">
                       <input
@@ -678,13 +711,13 @@ const branchTgs = React.useMemo(
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.branchName}</p>
                     <div className="mt-2 rounded-lg border border-dashed p-2">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Assigned sections</p>
-                      {sortedSections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).length === 0 ? (
+                      {visibleSections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).length === 0 ? (
                         <p className="mt-1 text-[11px] text-muted-foreground">No sections assigned.</p>
                       ) : (
                         <div className="mt-1 flex flex-wrap gap-1.5">
-                          {sortedSections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
+                          {visibleSections.filter((sec) => (sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
                             <span key={sec.id} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]">
-                              {sectionLabel(sec, classes)}
+                              {sectionLabel(sec, scopedClasses)}
                               <button type="button" title="Unassign" onClick={() => unassignTg(sec.id, teacher.uid)} className="text-rose-600 hover:text-rose-700">×</button>
                             </span>
                           ))}
@@ -694,8 +727,8 @@ const branchTgs = React.useMemo(
                         <Select onValueChange={(sectionId) => assignTg(sectionId, teacher.uid)}>
                           <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Add section…" /></SelectTrigger>
                           <SelectContent>
-                            {sortedSections.filter((sec) => !(sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
-                              <SelectItem key={sec.id} value={sec.id}>{sectionLabel(sec, classes)}</SelectItem>
+                            {visibleSections.filter((sec) => !(sec.tgUids ?? []).includes(teacher.uid)).map((sec) => (
+                              <SelectItem key={sec.id} value={sec.id}>{sectionLabel(sec, scopedClasses)}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -719,7 +752,7 @@ const branchTgs = React.useMemo(
 
       {tab === "classes" ? (
         <div className="space-y-4">
-          {sections.length === 0 && classes.length === 0 ? (
+          {scopedSections.length === 0 && scopedClasses.length === 0 ? (
             <EmptyState
               icon={GraduationCap}
               title="No classes yet"
@@ -727,12 +760,12 @@ const branchTgs = React.useMemo(
             />
           ) : null}
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sortedSections.map((section) => (
+            {visibleSections.map((section) => (
               <Card key={section.id} className="cursor-pointer hover:bg-accent" onClick={() => router.push(`/hod/sections/${section.id}`)}>
                 <CardHeader>
                   <CardTitle>{branch?.name ? `${branch.name} · ` : ""}{section.name}</CardTitle>
                   <CardDescription>
-                    {classLabel(classes.find((c) => c.id === section.classId))} · Section {section.name}
+                    {classLabel(scopedClasses.find((c) => c.id === section.classId))} · Section {section.name}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-xs text-muted-foreground">
@@ -749,10 +782,10 @@ const branchTgs = React.useMemo(
           <div className="mt-4 space-y-2">
             <h3 className="text-sm font-semibold">Classes</h3>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {sortedClasses.map((classDoc) => (
+              {visibleClasses.map((classDoc) => (
                 <Card key={classDoc.id} className="p-3">
                   <CardTitle className="text-sm">{classLabel(classDoc)}</CardTitle>
-                  <CardDescription>{sections.filter((s) => s.classId === classDoc.id).length} section{sections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
+                  <CardDescription>{scopedSections.filter((s) => s.classId === classDoc.id).length} section{scopedSections.filter((s) => s.classId === classDoc.id).length === 1 ? "" : "s"}</CardDescription>
                   <div className="mt-2 flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => setEditingClass(classDoc)}>Edit class</Button>
                     {classDoc.semester < 8 ? (
@@ -821,7 +854,7 @@ const branchTgs = React.useMemo(
               </div>
             </CardHeader>
             <CardContent>
-              {students.length === 0 ? (
+              {scopedStudents.length === 0 ? (
                 <EmptyState icon={Users} title="No students yet" description="Add the first student from your branch." />
               ) : (
                 <p className="text-xs text-muted-foreground">
@@ -996,8 +1029,8 @@ const branchTgs = React.useMemo(
                     <SelectTrigger className="h-9 w-52"><SelectValue placeholder="All sections" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All sections</SelectItem>
-                      {sortedSections.map((section) => (
-                        <SelectItem key={section.id} value={section.id}>{sectionLabel(section, classes)}</SelectItem>
+                      {visibleSections.map((section) => (
+                        <SelectItem key={section.id} value={section.id}>{sectionLabel(section, scopedClasses)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -1094,25 +1127,25 @@ const branchTgs = React.useMemo(
       <CreateStudentDialog
         open={studentOpen}
         onOpenChange={setStudentOpen}
-        sections={sortedSections}
-        classes={classes}
+        sections={visibleSections}
+        classes={scopedClasses}
       />
       <BulkAddStudentsDialog
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        sections={sortedSections}
-        classes={classes}
+        sections={visibleSections}
+        classes={scopedClasses}
       />
       <CreateParentDialog
         open={parentOpen}
         onOpenChange={setParentOpen}
-        students={students}
+        students={scopedStudents}
       />
       <CreateTgDialog
         open={tgOpen}
         onOpenChange={setTgOpen}
-        sections={sortedSections}
-        classes={classes}
+        sections={visibleSections}
+        classes={scopedClasses}
         collegeId={user?.collegeId}
         batchOptions={batchOptions}
       />
