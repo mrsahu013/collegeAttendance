@@ -7,6 +7,7 @@ export interface AttendanceStudentEntry {
 
 export interface AttendanceImageData {
   branchName: string;
+  batch?: string;
   classWithSection: string;
   date: string;
   presentCount: number;
@@ -26,6 +27,7 @@ export function last3Digits(rollNumber: string): string {
 export function attendanceSummaryText(data: AttendanceImageData): string {
   const lines: string[] = [
     `BRANCH: ${data.branchName?.trim() || "—"}`,
+    `BATCH: ${data.batch?.trim() || "—"}`,
     `CLASS · SECTION: ${data.classWithSection}`,
     `DATE: ${formatISODate(data.date)}`,
     `TG NAME: ${data.tgName}`,
@@ -102,7 +104,7 @@ export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promi
   ctx.fillText(`CLASS · SECTION: ${data.classWithSection}`, pad, 62);
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "24px sans-serif";
-  ctx.fillText(`BRANCH: ${data.branchName?.trim() || "—"}`, pad, 106);
+  ctx.fillText(`BRANCH: ${data.branchName?.trim() || "—"}   ·   BATCH: ${data.batch?.trim() || "—"}`, pad, 106);
   ctx.fillText(`DATE: ${formatISODate(data.date)}   ·   TG NAME: ${data.tgName}`, pad, 142);
 
   let y = headerH + sectionGap;

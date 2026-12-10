@@ -8,6 +8,8 @@ export interface OrgContext {
   collegeName: string;
   branchId: string;
   branchName: string;
+  branchCode: string;
+  batch: string;
   classId: string;
   className: string;
   classDoc: DocumentData;
@@ -58,6 +60,8 @@ export async function getSectionContext(sectionId: string): Promise<OrgContext> 
     collegeName: String(college.name ?? ""),
     branchId: String(section.branchId),
     branchName: String(branch.name ?? ""),
+    branchCode: String(branch.code ?? ""),
+    batch: String(section.batch ?? ""),
     classId: String(section.classId),
     className,
     // Reused by attendance saves so they do not read the class document twice.

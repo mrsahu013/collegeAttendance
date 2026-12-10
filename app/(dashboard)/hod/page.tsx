@@ -47,7 +47,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiFetch, apiFetchBlob } from "@/lib/api-client";
-import { formatISODate } from "@/lib/utils";
+import { batchContextLabel, formatISODate } from "@/lib/utils";
 import { semesterOfDoc } from "@/lib/semester";
 import { useHodData, useWeeklyReports } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
@@ -86,7 +86,6 @@ export default function HodPage() {
   const [reportFrom, setReportFrom] = React.useState("");
   const [reportTo, setReportTo] = React.useState("");
   const [studentSearch, setStudentSearch] = React.useState("");
-  const [studentSemester, setStudentSemester] = React.useState<number | "all">("all");
   const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({});
   const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
   const [deletingSemester, setDeletingSemester] = React.useState<number | null>(null);
@@ -329,10 +328,10 @@ const branchTgs = React.useMemo(
   const studentGroups = React.useMemo(() => {
     const query = studentSearch.trim().toLowerCase();
     const matching = students.filter((student) => {
-      if (studentSemester !== "all") {
+      if (hodSemester !== "all") {
         const section = sections.find((item) => item.id === student.sectionId);
         const semester = classes.find((item) => item.id === section?.classId)?.semester;
-        if (semester !== studentSemester) return false;
+        if (semester !== hodSemester) return false;
       }
       if (!query) return true;
       return [student.name, student.rollNumber]
@@ -350,7 +349,7 @@ const branchTgs = React.useMemo(
       (student) => !sections.some((section) => section.id === student.sectionId),
     );
     return { groups, unassigned, total: matching.length };
-  }, [students, studentSearch, studentSemester, sortedSections, classes, sections]);
+  }, [students, studentSearch, hodSemester, sortedSections, classes, sections]);
 
   const downloadExcel = () => {
     const sectionName = (id: string) => sections.find((s) => s.id === id)?.name ?? id;
@@ -358,6 +357,7 @@ const branchTgs = React.useMemo(
       const marked = doc.summary.present + doc.summary.late + doc.summary.absent;
       return {
         Date: formatISODate(doc.date),
+        Batch: doc.batch ?? "",
         Section: sectionName(doc.sectionId),
         Semester: semesterOfDoc(doc, sections, classes),
         Present: doc.summary.present,
@@ -371,6 +371,7 @@ const branchTgs = React.useMemo(
     const perStudent = studentRows(filteredStudents, filteredAttendance).map((r) => ({
       "Roll number": r.student.rollNumber,
       Name: r.student.name,
+      Batch: r.student.batch ?? "",
       Section: sectionName(r.student.sectionId),
       Present: r.present + r.late,
       Absent: r.absent,
@@ -420,6 +421,47 @@ const branchTgs = React.useMemo(
     }
     return buckets;
   }, [visibleAttendance]);
+
+  // Latest saved session per section -> how many students are present out of the
+  // enrolled total, scoped by the semester selected in the page header.
+  const sectionStrength = React.useMemo(() => {
+    const scopedStudents = students.filter((student) => {
+      if (hodSemester === "all") return true;
+      const section = sections.find((item) => item.id === student.sectionId);
+      return classes.find((item) => item.id === section?.classId)?.semester === hodSemester;
+    });
+
+    return sortedSections
+      .map((section) => {
+        const cls = classes.find((item) => item.id === section.classId);
+        if (hodSemester !== "all" && cls?.semester !== hodSemester) return null;
+        const roster = scopedStudents.filter((student) => student.sectionId === section.id);
+        const sessions = visibleAttendance
+          .filter((doc) => doc.sectionId === section.id)
+          .sort((a, b) => b.date.localeCompare(a.date));
+        const latest = sessions[0];
+        const presentIds = new Set(
+          Object.entries(latest?.records ?? {})
+            .filter(([, status]) => status === "present" || status === "late")
+            .map(([studentId]) => studentId),
+        );
+        const present = roster.filter((student) => presentIds.has(student.id)).length;
+        return {
+          section,
+          cls,
+          total: roster.length,
+          present,
+          label: batchContextLabel({
+            batch: section.batch,
+            branchCode,
+            branchName: branch?.name,
+            semester: cls?.semester,
+            sectionName: section.name,
+          }),
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => Boolean(row));
+  }, [students, sections, classes, sortedSections, visibleAttendance, hodSemester, branchCode, branch?.name]);
 
   if (loading) {
     return (
@@ -518,6 +560,49 @@ const branchTgs = React.useMemo(
               hint={`${totals.total} marks recorded`}
             />
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Semester & section strength</CardTitle>
+              <CardDescription>
+                Present students out of total enrolled, from each section's latest saved session
+                {hodSemester === "all" ? " (all semesters)" : ` (Semester ${hodSemester})`}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {sectionStrength.length === 0 ? (
+                <EmptyState icon={GraduationCap} title="No sections for this semester" description="Choose another semester or create a section." />
+              ) : (
+                <div className="w-full overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Batch · Branch · Sem · Section</TableHead>
+                        <TableHead>Present</TableHead>
+                        <TableHead>Total students</TableHead>
+                        <TableHead>Attendance</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sectionStrength.map((row) => {
+                        const percent = row.total ? Math.round((row.present / row.total) * 100) : 0;
+                        return (
+                          <TableRow key={row.section.id}>
+                            <TableCell className="font-medium">{row.label || "—"}</TableCell>
+                            <TableCell>{row.present}</TableCell>
+                            <TableCell>{row.total}</TableCell>
+                            <TableCell>
+                              <AttendanceBadge value={percent} showLabel />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
@@ -686,9 +771,9 @@ const branchTgs = React.useMemo(
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Select
-                  value={studentSemester === "all" ? "all" : String(studentSemester)}
+                  value={hodSemester === "all" ? "all" : String(hodSemester)}
                   onValueChange={(value) =>
-                    setStudentSemester(value === "all" ? "all" : Number(value))
+                    setHodSemester(value === "all" ? "all" : Number(value))
                   }
                 >
                   <SelectTrigger className="h-9 w-36">
@@ -752,7 +837,7 @@ const branchTgs = React.useMemo(
                       {branchCode ? `${branchCode}-` : ""}{cls?.name ?? "Class"} · Sem {cls?.semester ?? "?"}
                     </CardTitle>
                     <CardDescription>
-                      Section {branchCode ? `${branchCode}-${section.name}` : section.name} · {rows.length} student{rows.length === 1 ? "" : "s"} ·{" "}
+                      Section {branchCode ? `${branchCode}-${section.name}` : section.name} · Batch {section.batch ?? "—"} · {rows.length} student{rows.length === 1 ? "" : "s"} ·{" "}
                       {section.crUids.length} CR · {section.tgUids.length} TG
                     </CardDescription>
                   </div>
@@ -782,6 +867,7 @@ const branchTgs = React.useMemo(
                             <TableRow>
                               <TableHead>Roll number</TableHead>
                               <TableHead>Name</TableHead>
+                              <TableHead>Batch</TableHead>
                               <TableHead>Status</TableHead>
                               <TableHead></TableHead>
                             </TableRow>
@@ -791,6 +877,7 @@ const branchTgs = React.useMemo(
                               <TableRow key={student.id}>
                                 <TableCell className="font-medium">{student.rollNumber}</TableCell>
                                 <TableCell>{student.name}</TableCell>
+                                <TableCell>{student.batch ?? "—"}</TableCell>
                                 <TableCell><StatusBadge status={student.status} /></TableCell>
                                 <TableCell className="flex gap-2">
                                   <Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button>
@@ -1253,7 +1340,7 @@ function CreateStudentDialog({
   sections: Section[];
   classes: ClassRoom[];
 }) {
-  const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
+  const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "", batch: "" });
   const [submitting, setSubmitting] = React.useState(false);
 
   const sectionId = form.sectionId || sections[0]?.id || "";
@@ -1274,10 +1361,11 @@ function CreateStudentDialog({
           sectionId,
           name: form.name,
           rollNumber: form.rollNumber,
+          batch: form.batch,
         }),
       });
       toast.success(`Student created with username ${result.username}`);
-      setForm({ sectionId: "", name: "", rollNumber: "" });
+      setForm({ sectionId: "", name: "", rollNumber: "", batch: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create student.");
@@ -1313,6 +1401,10 @@ function CreateStudentDialog({
             <div className="space-y-2">
               <Label htmlFor="student-roll">Roll number</Label>
               <Input id="student-roll" required value={form.rollNumber} onChange={(event) => setForm({ ...form, rollNumber: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="student-batch">Batch</Label>
+              <Input id="student-batch" placeholder="e.g. 2025" value={form.batch} onChange={(event) => setForm({ ...form, batch: event.target.value })} />
             </div>
           </div>
           <DialogFooter>

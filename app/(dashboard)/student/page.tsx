@@ -116,8 +116,9 @@ export default function StudentPage() {
             <EmptyState icon={CalendarCheck} title="No student profile found" description="Ask your HOD or CR to add you to a section." />
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <StatCard label="Roll number" value={student.rollNumber} icon={FileText} />
+                <StatCard label="Batch" value={student.batch ?? "—"} icon={CalendarDays} tone="violet" />
                 <StatCard
                   label="Section"
                   value={section?.name ? (branchCode ? `${branchCode}-${section.name}` : section.name) : "—"}

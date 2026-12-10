@@ -63,6 +63,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   let sectionIds: string[] = [];
   let linkedStudentId = "";
   let linkedStudentName = "";
+  const batch = String(body.batch ?? "").trim().slice(0, 20);
 
   if (role === "hod") {
     collegeId = assertText(body.collegeId, "College");
@@ -219,6 +220,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   if (linkedStudentName) profile.linkedStudentName = linkedStudentName;
   if (rollNumber) profile.rollNumber = rollNumber;
   if (body.rollNumber && role === "cr") profile.rollNumber = String(body.rollNumber);
+  if (batch) profile.batch = batch;
 
   try {
     await db.runTransaction(async (transaction) => {
@@ -291,6 +293,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
           branchId,
           collegeId,
           userId: uid,
+          batch,
           status: "active",
           createdAt: now,
           updatedAt: now,
@@ -298,6 +301,7 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
         transaction.update(db.doc(`sections/${sectionId}`), {
           studentUids: FieldValue.arrayUnion(uid),
           studentCount: FieldValue.increment(1),
+          ...(batch ? { batch } : {}),
           updatedAt: now,
         });
       }

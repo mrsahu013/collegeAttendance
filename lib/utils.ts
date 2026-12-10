@@ -55,6 +55,24 @@ export function cleanSectionLabel(value?: string | null): string {
     : "—";
 }
 
+/** e.g. "2025 · CSIT · Sem 3 · D" — used on attendance and reports. */
+export function batchContextLabel(input: {
+  batch?: string | null;
+  branchCode?: string | null;
+  branchName?: string | null;
+  semester?: number | null;
+  sectionName?: string | null;
+}) {
+  return [
+    String(input.batch ?? "").trim() || null,
+    String(input.branchCode ?? "").trim() || String(input.branchName ?? "").trim() || null,
+    input.semester ? `Sem ${input.semester}` : null,
+    cleanSectionLabel(input.sectionName),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function toISODate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

@@ -88,9 +88,10 @@ export default function ParentPage() {
         <>
           {tab === "overview" ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <StatCard label="Child" value={student.name} icon={Users} />
                 <StatCard label="Roll number" value={student.rollNumber} icon={FileText} tone="sky" />
+                <StatCard label="Batch" value={student.batch ?? "—"} icon={CalendarDays} tone="violet" />
                 <StatCard label="Section" value={section?.name ?? "—"} icon={CalendarDays} tone="violet" />
                 <StatCard label="Attendance" value={`${percent}%`} icon={TrendingUp} tone={needsAttention(percent) ? "danger" : "success"} />
               </div>

@@ -120,6 +120,7 @@ export default function CrPage() {
       .join(", ") || "—";
   const attendanceExportData = {
     branchName,
+    batch: section?.batch ?? user?.batch ?? "",
     classWithSection,
     date,
     presentCount: presentStudents.length,
@@ -265,7 +266,7 @@ export default function CrPage() {
                     {periodId ? ` · ${periods.find((period) => period.id === periodId)?.name ?? periodId}` : " · Full day"}
                   </CardTitle>
                   <CardDescription>
-                    Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
+                    {section?.batch ? `Batch ${section.batch} · ` : ""}Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-3">
@@ -433,6 +434,7 @@ export default function CrPage() {
                   <TableRow>
                     <TableHead>Roll number</TableHead>
                     <TableHead>Name</TableHead>
+                    <TableHead>Batch</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -441,6 +443,7 @@ export default function CrPage() {
                     <TableRow key={row.student.id}>
                       <TableCell className="font-medium">{row.student.rollNumber}</TableCell>
                       <TableCell>{row.student.name}</TableCell>
+                      <TableCell>{row.student.batch ?? "—"}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <AttendanceBadge value={row.percent} showLabel />
@@ -509,6 +512,7 @@ export default function CrPage() {
                   <TableRow>
                     <TableHead>Roll number</TableHead>
                     <TableHead>Name</TableHead>
+                    <TableHead>Batch</TableHead>
                     <TableHead>Present</TableHead>
                     <TableHead>Late</TableHead>
                     <TableHead>Absent</TableHead>
@@ -520,6 +524,7 @@ export default function CrPage() {
                     <TableRow key={row.student.id}>
                       <TableCell className="font-medium">{row.student.rollNumber}</TableCell>
                       <TableCell>{row.student.name}</TableCell>
+                      <TableCell>{row.student.batch ?? "—"}</TableCell>
                       <TableCell>{row.present}</TableCell>
                       <TableCell>{row.late}</TableCell>
                       <TableCell>{row.absent}</TableCell>

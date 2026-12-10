@@ -123,7 +123,7 @@ export default function HodAttendanceDetailPage() {
               <CalendarCheck className="size-4" /> {sectionName} · {formatISODate(date)}
             </CardTitle>
             <CardDescription>
-              All students marked for this session · v{attendance?.version ?? 1} · {attendance?.updatedByName ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
+              {attendance?.label ? `${attendance.label} · ` : attendance?.batch ? `Batch ${attendance.batch} · ` : ""}All students marked for this session · v{attendance?.version ?? 1} · {attendance?.updatedByName ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
             </CardDescription>
           </div>
           <AttendanceBadge value={students.length ? Math.round((present.length / students.length) * 100) : 0} showLabel />

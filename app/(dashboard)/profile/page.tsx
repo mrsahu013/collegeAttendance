@@ -30,14 +30,15 @@ export default function ProfilePage() {
     { label: "Branch", value: user.branchName ?? "—" },
     { label: "Class / section", value: sectionDisplay },
     { label: "Roll number", value: user.rollNumber ?? "—" },
+    { label: "Batch", value: user.batch ?? "—" },
   ];
 
   // Admin has no college/branch/class attached; TG and HOD have no class/roll.
   const hiddenLabels =
     user.role === "admin"
-      ? ["College", "Branch", "Class / section", "Roll number"]
+      ? ["College", "Branch", "Class / section", "Roll number", "Batch"]
       : user.role === "tg" || user.role === "hod"
-        ? ["Class / section", "Roll number"]
+        ? ["Class / section", "Roll number", "Batch"]
         : [];
   const visibleDetails = details.filter((detail) => !hiddenLabels.includes(detail.label));
 

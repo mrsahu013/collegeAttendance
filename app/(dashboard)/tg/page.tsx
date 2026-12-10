@@ -214,6 +214,7 @@ export default function TgPage() {
     const studentExport = studentRows(filteredStudents, filteredAttendance).map((row) => ({
       "Roll number": row.student.rollNumber,
       Name: row.student.name,
+      Batch: row.student.batch ?? "",
       Section: sectionName(row.student.sectionId),
       Present: row.present + row.late,
       Absent: row.absent,
@@ -504,6 +505,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                   <TableRow>
                     <TableHead>Roll number</TableHead>
                     <TableHead>Name</TableHead>
+                    <TableHead>Batch</TableHead>
                     <TableHead>Section</TableHead>
                     <TableHead>Present %</TableHead>
                     <TableHead>Present</TableHead>
@@ -518,6 +520,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                     <TableRow key={student.id}>
                       <TableCell className="font-medium">{student.rollNumber}</TableCell>
                       <TableCell>{student.name}</TableCell>
+                      <TableCell>{student.batch ?? "—"}</TableCell>
                       <TableCell>{sectionWithBranch(sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId)}</TableCell>
                       {(() => { const stat = perStudentRows.find((r) => r.student.id === student.id); return (
                         <>

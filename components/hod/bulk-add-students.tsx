@@ -55,6 +55,7 @@ export function BulkAddStudentsDialog({
   classes: ClassRoom[];
 }) {
   const [sectionId, setSectionId] = React.useState("");
+  const [batch, setBatch] = React.useState("");
   const [rows, setRows] = React.useState<StudentRow[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
   const [mode, setMode] = React.useState<"manual" | "file">("manual");
@@ -120,6 +121,7 @@ export function BulkAddStudentsDialog({
             sectionId: effectiveSectionId,
             name: row.name.trim(),
             rollNumber: row.rollNumber.trim(),
+            batch: batch.trim(),
           }),
         });
         created += 1;
@@ -154,6 +156,17 @@ export function BulkAddStudentsDialog({
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="bulk-batch">Batch</Label>
+          <Input
+            id="bulk-batch"
+            placeholder="e.g. 2025"
+            value={batch}
+            onChange={(event) => setBatch(event.target.value)}
+          />
+          <p className="text-[11px] text-muted-foreground">Applied to every student in this upload.</p>
         </div>
 
         <div className="flex gap-2">

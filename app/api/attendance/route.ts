@@ -11,7 +11,7 @@ import {
 import { getSectionContext } from "@/lib/server/org";
 import { syncSectionAlerts } from "@/lib/server/alerts";
 import { isAttendanceOpen, isWithinWindow, kolkataNow } from "@/lib/attendance-window";
-import { cleanSectionLabel } from "@/lib/utils";
+import { batchContextLabel } from "@/lib/utils";
 import type { AttendanceStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -76,6 +76,13 @@ export async function POST(request: Request) {
     }
     // getSectionContext already read the class document — reuse it.
     const semester = Number(context.classDoc.semester ?? 1);
+    const contextLabel = batchContextLabel({
+      batch: context.batch,
+      branchCode: context.branchCode,
+      branchName: context.branchName,
+      semester,
+      sectionName: context.sectionName,
+    });
 
     const role = caller.profile.role;
     const allowed =
@@ -148,6 +155,8 @@ export async function POST(request: Request) {
           branchId: context.branchId,
           classId: context.classId,
           semester,
+          batch: context.batch,
+          label: contextLabel,
           sectionId,
           date,
           ...(periodId ? { periodId, periodName } : {}),
@@ -168,6 +177,7 @@ export async function POST(request: Request) {
         collegeId: context.collegeId,
         branchId: context.branchId,
         semester,
+        batch: context.batch,
         date,
         ...(periodId ? { periodId, periodName } : {}),
         actorUid: caller.uid,
@@ -182,7 +192,7 @@ export async function POST(request: Request) {
         actorName: caller.profile.name,
         role,
         action: snap.exists ? "updated attendance" : "marked attendance",
-        target: `${cleanSectionLabel(context.sectionName)}${periodName ? ` · ${periodName}` : ""} · ${date}`,
+        target: `${contextLabel}${periodName ? ` · ${periodName}` : ""} · ${date}`,
         category: "attendance",
         collegeId: context.collegeId,
         branchId: context.branchId,

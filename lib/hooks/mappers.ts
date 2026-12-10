@@ -83,6 +83,7 @@ export function mapSection(id: string, data: DocumentData): Section {
     crUids: Array.isArray(data.crUids) ? data.crUids.map(String) : [],
     studentUids: Array.isArray(data.studentUids) ? data.studentUids.map(String) : [],
     studentCount: Number(data.studentCount ?? 0),
+    batch: data.batch ? String(data.batch) : undefined,
     status: data.status === "inactive" ? "inactive" : "active",
     createdAt: toDate(data.createdAt),
   };
@@ -114,6 +115,7 @@ export function mapStudent(id: string, data: DocumentData): Student {
     collegeId: String(data.collegeId ?? ""),
     userId: String(data.userId ?? ""),
     semester: data.semester ? Number(data.semester) : undefined,
+    batch: data.batch ? String(data.batch) : undefined,
     status: data.status === "inactive" ? "inactive" : "active",
     createdAt: toDate(data.createdAt),
   };
@@ -138,6 +140,7 @@ export function mapUser(uid: string, data: DocumentData): UserProfile {
     linkedStudentId: data.linkedStudentId ? String(data.linkedStudentId) : undefined,
     linkedStudentName: data.linkedStudentName ? String(data.linkedStudentName) : undefined,
     rollNumber: data.rollNumber ? String(data.rollNumber) : undefined,
+    batch: data.batch ? String(data.batch) : undefined,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   };
@@ -152,6 +155,8 @@ export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
     branchId: data.branchId ? String(data.branchId) : undefined,
     classId: data.classId ? String(data.classId) : undefined,
     semester: data.semester ? Number(data.semester) : undefined,
+    batch: data.batch ? String(data.batch) : undefined,
+    label: data.label ? String(data.label) : undefined,
     periodId: data.periodId ? String(data.periodId) : undefined,
     periodName: data.periodName ? String(data.periodName) : undefined,
     date: String(data.date ?? ""),
@@ -170,6 +175,7 @@ export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEnt
     attendanceId: String(data.attendanceId ?? ""),
     sectionId: String(data.sectionId ?? ""),
     date: String(data.date ?? ""),
+    batch: data.batch ? String(data.batch) : undefined,
     periodId: data.periodId ? String(data.periodId) : undefined,
     periodName: data.periodName ? String(data.periodName) : undefined,
     actorUid: String(data.actorUid ?? ""),

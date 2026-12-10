@@ -35,7 +35,7 @@ export function CreateStudentDialog({
   onOpenChange: (open: boolean) => void;
   sections: Section[];
 }) {
-  const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "" });
+  const [form, setForm] = React.useState({ sectionId: "", name: "", rollNumber: "", batch: "" });
   const [submitting, setSubmitting] = React.useState(false);
   const sectionId = form.sectionId || sections[0]?.id || "";
 
@@ -55,10 +55,11 @@ export function CreateStudentDialog({
           sectionId,
           name: form.name,
           rollNumber: form.rollNumber,
+          batch: form.batch,
         }),
       });
       toast.success(`Student created with username ${result.username}`);
-      setForm({ sectionId: "", name: "", rollNumber: "" });
+      setForm({ sectionId: "", name: "", rollNumber: "", batch: "" });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create student.");
@@ -94,6 +95,10 @@ export function CreateStudentDialog({
             <div className="space-y-2">
               <Label htmlFor="student-roll">Roll number</Label>
               <Input id="student-roll" required value={form.rollNumber} onChange={(event) => setForm({ ...form, rollNumber: event.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="student-batch">Batch</Label>
+              <Input id="student-batch" placeholder="e.g. 2025" value={form.batch} onChange={(event) => setForm({ ...form, batch: event.target.value })} />
             </div>
           </div>
           <DialogFooter>

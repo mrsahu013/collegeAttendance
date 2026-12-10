@@ -21,6 +21,7 @@ export interface UserProfile {
   linkedStudentId?: string;
   linkedStudentName?: string;
   rollNumber?: string;
+  batch?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -73,6 +74,7 @@ export interface Section {
   crUids: string[];
   studentUids: string[];
   studentCount: number;
+  batch?: string;
   status: AccountStatus;
   createdAt?: unknown;
 }
@@ -100,6 +102,7 @@ export interface Student {
   collegeId: string;
   userId: string;
   semester?: number;
+  batch?: string;
   status: AccountStatus;
   createdAt?: unknown;
 }
@@ -123,6 +126,8 @@ export interface AttendanceDoc {
   branchId?: string;
   classId?: string;
   semester?: number;
+  batch?: string;
+  label?: string;
   periodId?: string;
   periodName?: string;
   date: string;
@@ -139,6 +144,7 @@ export interface AttendanceHistoryEntry {
   attendanceId: string;
   sectionId: string;
   date: string;
+  batch?: string;
   periodId?: string;
   periodName?: string;
   actorUid: string;
