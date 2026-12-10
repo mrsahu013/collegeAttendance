@@ -89,6 +89,7 @@ export function toSessionUser(uid: string, data: DocumentData): SessionUser {
     linkedStudentId: data.linkedStudentId ?? undefined,
     linkedStudentName: data.linkedStudentName ?? undefined,
     rollNumber: data.rollNumber ?? undefined,
+    batch: data.batch ? String(data.batch) : undefined,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   };
