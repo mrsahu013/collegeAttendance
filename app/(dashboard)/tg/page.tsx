@@ -57,14 +57,18 @@ export default function TgPage() {
   const { user } = useAuth();
   const { sections, branchCode, classes, students, users, attendance, loading, error } = useTgData(user);
 
-  const currentSemester = classes.reduce((max, item) => Math.max(max, item.semester), 1);
-  const visibleAttendance = React.useMemo(
-    () =>
-      attendance.filter(
-        (doc) => semesterOfDoc(doc, sections, classes) === currentSemester,
-      ),
-    [attendance, sections, classes, currentSemester],
+  // A TG supervises specific sections, which may span different semesters.
+  // Using the branch-wide max semester here hid all attendance whenever an
+  // unrelated higher-semester class existed (e.g. Sem 8). Show every session
+  // belonging to the assigned sections instead.
+  const assignedClassIds = React.useMemo(
+    () => new Set(sections.map((section) => section.classId)),
+    [sections],
   );
+  const currentSemester = classes
+    .filter((item) => assignedClassIds.has(item.id))
+    .reduce((max, item) => Math.max(max, item.semester), 1);
+  const visibleAttendance = React.useMemo(() => attendance, [attendance]);
 
   const crs = React.useMemo(() => users.filter((entry) => entry.role === "cr"), [users]);
 
