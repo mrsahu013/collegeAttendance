@@ -17,6 +17,7 @@ const DOMAIN = env("LOGIN_EMAIL_DOMAIN") || "sirt.in";
 const ADMIN_EMAIL = env("SAHU_ADMIN_EMAIL") || `admin@${DOMAIN}`;
 const ADMIN_PASSWORD = env("SAHU_ADMIN_PASSWORD") || "Admin@2026";
 const TEST_PASSWORD = "Test@2026";
+const CSIT_HOD_PASSWORD = "0133h02001";
 const BASE = process.env.SEED_BASE_URL ?? "https://markstudent.vercel.app";
 
 const saMatch = /FIREBASE_SERVICE_ACCOUNT\s*=\s*(\{[\s\S]*?\})(?=\s*NEXT_PUBLIC_|$)/.exec(text);
@@ -79,13 +80,13 @@ const collegeSnap = await db.collection("colleges").limit(1).get();
 if (collegeSnap.empty) throw new Error("No college found.");
 const collegeId = collegeSnap.docs[0].id;
 
-let csitHodToken = await signIn("0133h02001", "AUMR@2026");
+let csitHodToken = await signIn("0133h02001", CSIT_HOD_PASSWORD);
 if (!csitHodToken) {
-  const hodSnap = await db.collection("users").where("role", "==", "hod").limit(1).get();
+  const hodSnap = await db.collection("users").where("username", "==", "0133h02001").limit(1).get();
   if (hodSnap.empty) throw new Error("No HOD account found to reset.");
   const hod = hodSnap.docs[0];
-  await api("/api/accounts", "PATCH", { uid: hod.id, password: TEST_PASSWORD }, adminToken);
-  csitHodToken = await signIn("0133h02001", TEST_PASSWORD);
+  await api("/api/accounts", "PATCH", { uid: hod.id, password: CSIT_HOD_PASSWORD }, adminToken);
+  csitHodToken = await signIn("0133h02001", CSIT_HOD_PASSWORD);
 }
 if (!csitHodToken) throw new Error("Could not sign in as CSIT HOD.");
 
