@@ -101,6 +101,17 @@ for (let index = 0; index < sectionIds.length; index += 30) {
   }
 }
 
+// Teacher Guardians inherit the batch of the sections they supervise.
+const tgUids = new Set();
+for (const section of targetSections) {
+  for (const uid of section.data()?.tgUids ?? []) {
+    if (uid) tgUids.add(String(uid));
+  }
+}
+for (const uid of tgUids) {
+  writes.push({ ref: db.doc(`users/${uid}`), data: { batch: BATCH } });
+}
+
 await commitInBatches(writes);
 console.log(
   JSON.stringify(

@@ -25,7 +25,6 @@ import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog"
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
-import { DeleteSemesterDialog } from "@/components/hod/delete-semester-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -88,7 +87,6 @@ export default function HodPage() {
   const [studentSearch, setStudentSearch] = React.useState("");
   const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({});
   const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
-  const [deletingSemester, setDeletingSemester] = React.useState<number | null>(null);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
   const [editingUsername, setEditingUsername] = React.useState<UserProfile | null>(null);
   const [editingClass, setEditingClass] = React.useState<ClassRoom | null>(null);
@@ -123,7 +121,18 @@ export default function HodPage() {
     [classes],
   );
   const currentSemester = semesterOptions[0] ?? 1;
-  const pastSemesters = semesterOptions.filter((semester) => semester < currentSemester);
+  const batchOptions = React.useMemo(
+    () =>
+      [
+        ...new Set(
+          [...sections.map((section) => section.batch), ...students.map((student) => student.batch)]
+            .filter((batch): batch is string => Boolean(batch))
+            .map((batch) => String(batch).trim())
+            .filter(Boolean),
+        ),
+      ].sort(),
+    [sections, students],
+  );
 
   const visibleAttendance = React.useMemo(
     () =>
@@ -665,6 +674,7 @@ const branchTgs = React.useMemo(
                       <StatusBadge status={teacher.status} />
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.username}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Batch {teacher.batch ?? "—"}</p>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.branchName}</p>
                     <div className="mt-2 rounded-lg border border-dashed p-2">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Assigned sections</p>
@@ -969,36 +979,6 @@ const branchTgs = React.useMemo(
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Past semester data</CardTitle>
-              <CardDescription>
-                Delete completed semester attendance for your branch. The data is first
-                copied to the archive, then removed from live reports.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {pastSemesters.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No completed semester data.</p>
-              ) : (
-                <ul className="divide-y">
-                  {pastSemesters.map((semester) => (
-                    <li key={semester} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                      <span className="text-sm font-medium">Semester {semester}</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setDeletingSemester(semester)}
-                      >
-                        Delete data
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Branch attendance</CardTitle>
@@ -1134,6 +1114,7 @@ const branchTgs = React.useMemo(
         sections={sortedSections}
         classes={classes}
         collegeId={user?.collegeId}
+        batchOptions={batchOptions}
       />
       {editingStudent ? (
         <EditStudentDialog
@@ -1185,11 +1166,6 @@ const branchTgs = React.useMemo(
         confirmLabel={pendingConfirm?.confirmLabel}
         tone={pendingConfirm?.tone}
         onConfirm={() => pendingConfirm?.action() ?? Promise.resolve()}
-      />
-      <DeleteSemesterDialog
-        key={deletingSemester}
-        semester={deletingSemester}
-        onOpenChange={(open) => (open ? undefined : setDeletingSemester(null))}
       />
     </div>
   );
@@ -1426,17 +1402,20 @@ function CreateTgDialog({
   sections,
   classes,
   collegeId,
+  batchOptions = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sections: Section[];
   classes: ClassRoom[];
   collegeId?: string;
+  batchOptions?: string[];
 }) {
   const [form, setForm] = React.useState({
     name: "",
     username: "",
     password: "",
+    batch: "",
     sectionIds: [] as string[],
   });
   const [submitting, setSubmitting] = React.useState(false);
@@ -1472,7 +1451,7 @@ function CreateTgDialog({
         body: JSON.stringify({ ...form, role: "tg" }),
       });
       toast.success("TG created and assigned");
-      setForm({ name: "", username: "", password: "", sectionIds: [] });
+      setForm({ name: "", username: "", password: "", batch: "", sectionIds: [] });
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create TG.");
@@ -1492,6 +1471,18 @@ function CreateTgDialog({
           <div className="space-y-2">
             <Label htmlFor="tg-name">Full name</Label>
             <Input id="tg-name" required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+          </div>
+          <div className="space-y-2">
+            <Label>Batch</Label>
+            <Select value={form.batch || "none"} onValueChange={(value) => setForm({ ...form, batch: value === "none" ? "" : value })}>
+              <SelectTrigger><SelectValue placeholder="Select batch" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No batch</SelectItem>
+                {batchOptions.map((batch) => (
+                  <SelectItem key={batch} value={batch}>{batch}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
