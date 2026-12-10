@@ -599,6 +599,52 @@ const branchTgs = React.useMemo(
     [archiveDocs, archiveSemester],
   );
 
+  const downloadArchiveExcel = () => {
+    const sessionRows = archiveRows.map((doc) => {
+      const summary = doc.summary ?? { present: 0, absent: 0, late: 0, unmarked: 0, total: 0 };
+      const marked = summary.present + summary.late + summary.absent;
+      return {
+        Batch: doc.batch ?? "",
+        Branch: branchCode || branch?.name || "",
+        Semester: Number(doc.archivedSemester ?? doc.semester ?? ""),
+        Section: sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId ?? "",
+        Date: formatISODate(doc.date ?? ""),
+        Period: doc.periodName ?? "Full day",
+        Present: summary.present,
+        Late: summary.late,
+        Absent: summary.absent,
+        "Total marked": marked,
+        "Attendance (%)": marked ? Math.round(((summary.present + summary.late) / marked) * 100) : 0,
+        "Updated by": doc.updatedByName ?? "",
+        "Archived at": archiveTime(doc.archivedAt),
+      };
+    });
+
+    const studentRowsForArchive = archiveRows.flatMap((doc) =>
+      Object.entries(doc.records ?? {}).map(([studentId, status]) => ({
+        Batch: doc.batch ?? "",
+        Branch: branchCode || branch?.name || "",
+        Semester: Number(doc.archivedSemester ?? doc.semester ?? ""),
+        Section: sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId ?? "",
+        Date: formatISODate(doc.date ?? ""),
+        Period: doc.periodName ?? "Full day",
+        "Roll number": students.find((student) => student.id === studentId)?.rollNumber ?? "",
+        "Student name": students.find((student) => student.id === studentId)?.name ?? studentId,
+        Status: status,
+      })),
+    );
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(sessionRows), "Sessions");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(studentRowsForArchive), "Student details");
+    const semesterSuffix = archiveSemester === "all" ? "AllSem" : `Sem${archiveSemester}`;
+    XLSX.writeFile(
+      workbook,
+      `hod-archive_${semesterSuffix}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+    toast.success(`Exported ${sessionRows.length} archived sessions`);
+  };
+
   const studentAttendanceRows = React.useMemo(() => {
     const rows = studentRows(scopedStudents, visibleAttendance);
     if (attendanceFilter === "critical") return rows.filter((row) => row.percent < ATTENDANCE_MINIMUM);
@@ -1210,22 +1256,28 @@ const branchTgs = React.useMemo(
                   Sessions copied to the archive when a class was promoted. Nothing here is deleted or editable.
                 </CardDescription>
               </div>
-              <Select
-                value={archiveSemester === "all" ? "all" : String(archiveSemester)}
-                onValueChange={(value) => setArchiveSemester(value === "all" ? "all" : Number(value))}
-              >
-                <SelectTrigger className="h-9 w-44">
-                  <SelectValue placeholder="All archived semesters" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All archived semesters</SelectItem>
-                  {archiveSemesters.map((semester) => (
-                    <SelectItem key={semester} value={String(semester)}>
-                      Semester {semester}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={archiveSemester === "all" ? "all" : String(archiveSemester)}
+                  onValueChange={(value) => setArchiveSemester(value === "all" ? "all" : Number(value))}
+                >
+                  <SelectTrigger className="h-9 w-44">
+                    <SelectValue placeholder="All archived semesters" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All archived semesters</SelectItem>
+                    {archiveSemesters.map((semester) => (
+                      <SelectItem key={semester} value={String(semester)}>
+                        Semester {semester}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" onClick={downloadArchiveExcel} disabled={archiveRows.length === 0}>
+                  <Download className="size-4" />
+                  Download Excel
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {archiveLoading ? (
