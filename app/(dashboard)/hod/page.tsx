@@ -76,7 +76,7 @@ type ArchiveDoc = {
 
 function archiveTime(value: ArchiveDoc["archivedAt"]) {
   if (!value) return "—";
-  if (typeof value === "string") return formatISODate(value.slice(0, 10));
+  if (typeof value === "string") return value.slice(0, 16).replace("T", " ");
   if (value.seconds) return new Date(value.seconds * 1000).toLocaleString("en-IN");
   return "—";
 }

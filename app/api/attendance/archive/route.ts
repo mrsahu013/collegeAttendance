@@ -22,10 +22,18 @@ export async function GET(request: Request) {
     if (branchId) query = query.where("branchId", "==", branchId);
 
     const snap = await query.limit(600).get();
-    const docs: Array<Record<string, unknown> & { id: string }> = snap.docs.map((doc) => ({
-      id: doc.id,
-      ...((doc.data() ?? {}) as Record<string, unknown>),
-    }));
+    const docs: Array<Record<string, unknown> & { id: string }> = snap.docs.map((doc) => {
+      const data = (doc.data() ?? {}) as Record<string, unknown> & {
+        archivedAt?: { toDate?: () => Date } | string;
+      };
+      const raw = data.archivedAt;
+      const archivedAt = raw?.toDate
+        ? raw.toDate().toISOString()
+        : typeof raw === "string"
+          ? raw
+          : null;
+      return { id: doc.id, ...data, archivedAt };
+    });
 
     docs.sort((a, b) => {
       const aTime = Number((a.archivedAt as { seconds?: number } | undefined)?.seconds ?? 0);
