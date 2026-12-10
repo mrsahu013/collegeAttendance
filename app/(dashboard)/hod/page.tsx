@@ -74,6 +74,23 @@ type ArchiveDoc = {
   archivedAt?: { seconds?: number } | string;
 };
 
+type ArchiveOverall = {
+  key: string;
+  batch: string;
+  semester: number;
+  sectionId: string;
+  sectionName: string;
+  label: string;
+  sessions: number;
+  students: number;
+  present: number;
+  late: number;
+  absent: number;
+  marked: number;
+  percent: number;
+  archivedAt: ArchiveDoc["archivedAt"];
+};
+
 function archiveTime(value: ArchiveDoc["archivedAt"]) {
   if (!value) return "—";
   if (typeof value === "string") return value.slice(0, 16).replace("T", " ");
@@ -114,7 +131,7 @@ export default function HodPage() {
   const [archiveLoading, setArchiveLoading] = React.useState(false);
   const [archiveError, setArchiveError] = React.useState("");
   const [archiveSemester, setArchiveSemester] = React.useState<number | "all">("all");
-  const [archiveDetail, setArchiveDetail] = React.useState<ArchiveDoc | null>(null);
+  const [archiveDetail, setArchiveDetail] = React.useState<ArchiveOverall | null>(null);
   const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({});
   const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
@@ -599,50 +616,117 @@ const branchTgs = React.useMemo(
     [archiveDocs, archiveSemester],
   );
 
-  const downloadArchiveExcel = () => {
-    const sessionRows = archiveRows.map((doc) => {
+  // One overall row per batch + semester + section instead of one row per date.
+  const archiveOverallRows = React.useMemo(() => {
+    const groups = new Map<string, ArchiveOverall>();
+    for (const doc of archiveRows) {
+      const semester = Number(doc.archivedSemester ?? doc.semester ?? 0);
+      const sectionId = String(doc.sectionId ?? "");
+      const key = `${semester}|${sectionId}`;
       const summary = doc.summary ?? { present: 0, absent: 0, late: 0, unmarked: 0, total: 0 };
-      const marked = summary.present + summary.late + summary.absent;
-      return {
-        Batch: doc.batch ?? "",
-        Branch: branchCode || branch?.name || "",
-        Semester: Number(doc.archivedSemester ?? doc.semester ?? ""),
-        Section: sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId ?? "",
-        Date: formatISODate(doc.date ?? ""),
-        Period: doc.periodName ?? "Full day",
-        Present: summary.present,
-        Late: summary.late,
-        Absent: summary.absent,
-        "Total marked": marked,
-        "Attendance (%)": marked ? Math.round(((summary.present + summary.late) / marked) * 100) : 0,
-        "Updated by": doc.updatedByName ?? "",
-        "Archived at": archiveTime(doc.archivedAt),
+      const studentIds = Object.keys(doc.records ?? {});
+      const current = groups.get(key) ?? {
+        key,
+        batch: String(doc.batch ?? ""),
+        semester,
+        sectionId,
+        sectionName: sections.find((section) => section.id === sectionId)?.name ?? sectionId,
+        label: doc.label || batchContextLabel({
+          batch: doc.batch,
+          branchCode,
+          branchName: branch?.name,
+          semester,
+          sectionName: sections.find((section) => section.id === sectionId)?.name ?? sectionId,
+        }),
+        sessions: 0,
+        students: 0,
+        present: 0,
+        late: 0,
+        absent: 0,
+        marked: 0,
+        percent: 0,
+        archivedAt: doc.archivedAt,
       };
+      current.sessions += 1;
+      current.present += summary.present ?? 0;
+      current.late += summary.late ?? 0;
+      current.absent += summary.absent ?? 0;
+      current.marked += (summary.present ?? 0) + (summary.late ?? 0) + (summary.absent ?? 0);
+      current.students = Math.max(current.students, studentIds.length);
+      current.archivedAt = doc.archivedAt;
+      groups.set(key, current);
+    }
+    return [...groups.values()]
+      .map((row) => ({
+        ...row,
+        percent: row.marked ? Math.round(((row.present + row.late) / row.marked) * 100) : 0,
+      }))
+      .sort((a, b) => b.semester - a.semester || a.sectionName.localeCompare(b.sectionName));
+  }, [archiveRows, sections, branchCode, branch?.name]);
+
+  // Student-wise totals across every archived session in a group.
+  const archiveStudentSummaries = React.useMemo(() => {
+    const result = new Map<string, Map<string, { present: number; late: number; absent: number }>>();
+    for (const doc of archiveRows) {
+      const semester = Number(doc.archivedSemester ?? doc.semester ?? 0);
+      const key = `${semester}|${String(doc.sectionId ?? "")}`;
+      if (!result.has(key)) result.set(key, new Map());
+      const map = result.get(key)!;
+      for (const [studentId, status] of Object.entries(doc.records ?? {})) {
+        const entry = map.get(studentId) ?? { present: 0, late: 0, absent: 0 };
+        if (status === "present") entry.present += 1;
+        else if (status === "late") entry.late += 1;
+        else if (status === "absent") entry.absent += 1;
+        map.set(studentId, entry);
+      }
+    }
+    return result;
+  }, [archiveRows]);
+
+  const downloadArchiveExcel = () => {
+    const overallRows = archiveOverallRows.map((row) => ({
+      Batch: row.batch,
+      Branch: branchCode || branch?.name || "",
+      Semester: row.semester,
+      Section: row.sectionName,
+      Sessions: row.sessions,
+      Students: row.students,
+      Present: row.present,
+      Late: row.late,
+      Absent: row.absent,
+      "Total marked": row.marked,
+      "Attendance (%)": row.percent,
+      "Archived at": archiveTime(row.archivedAt),
+    }));
+
+    const studentSummaryRows = archiveOverallRows.flatMap((row) => {
+      const entries = archiveStudentSummaries.get(row.key) ?? new Map();
+      return [...entries.entries()].map(([studentId, counts]) => {
+        const marked = counts.present + counts.late + counts.absent;
+        return {
+          Batch: row.batch,
+          Branch: branchCode || branch?.name || "",
+          Semester: row.semester,
+          Section: row.sectionName,
+          "Roll number": students.find((student) => student.id === studentId)?.rollNumber ?? "",
+          "Student name": students.find((student) => student.id === studentId)?.name ?? studentId,
+          Present: counts.present + counts.late,
+          Absent: counts.absent,
+          "Total marked": marked,
+          "Attendance (%)": marked ? Math.round(((counts.present + counts.late) / marked) * 100) : 0,
+        };
+      });
     });
 
-    const studentRowsForArchive = archiveRows.flatMap((doc) =>
-      Object.entries(doc.records ?? {}).map(([studentId, status]) => ({
-        Batch: doc.batch ?? "",
-        Branch: branchCode || branch?.name || "",
-        Semester: Number(doc.archivedSemester ?? doc.semester ?? ""),
-        Section: sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId ?? "",
-        Date: formatISODate(doc.date ?? ""),
-        Period: doc.periodName ?? "Full day",
-        "Roll number": students.find((student) => student.id === studentId)?.rollNumber ?? "",
-        "Student name": students.find((student) => student.id === studentId)?.name ?? studentId,
-        Status: status,
-      })),
-    );
-
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(sessionRows), "Sessions");
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(studentRowsForArchive), "Student details");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(overallRows), "Overall");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(studentSummaryRows), "Student summary");
     const semesterSuffix = archiveSemester === "all" ? "AllSem" : `Sem${archiveSemester}`;
     XLSX.writeFile(
       workbook,
       `hod-archive_${semesterSuffix}_${new Date().toISOString().slice(0, 10)}.xlsx`,
     );
-    toast.success(`Exported ${sessionRows.length} archived sessions`);
+    toast.success(`Exported ${overallRows.length} archived groups`);
   };
 
   const studentAttendanceRows = React.useMemo(() => {
@@ -1295,42 +1379,37 @@ const branchTgs = React.useMemo(
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Context</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Period</TableHead>
+                        <TableHead>Batch · Branch · Sem · Section</TableHead>
+                        <TableHead>Sessions</TableHead>
+                        <TableHead>Students</TableHead>
                         <TableHead>Present</TableHead>
                         <TableHead>Late</TableHead>
                         <TableHead>Absent</TableHead>
-                        <TableHead>Total</TableHead>
+                        <TableHead>Total marked</TableHead>
                         <TableHead>Attendance</TableHead>
                         <TableHead>Archived at</TableHead>
                         <TableHead></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {archiveRows.map((doc) => {
-                        const summary = doc.summary ?? { present: 0, absent: 0, late: 0, unmarked: 0, total: 0 };
-                        const marked = summary.present + summary.late + summary.absent;
-                        const percent = marked ? Math.round(((summary.present + summary.late) / marked) * 100) : 0;
-                        return (
-                          <TableRow key={doc.id}>
-                            <TableCell className="font-medium">{doc.label || batchContextLabel({ batch: doc.batch, branchCode, branchName: branch?.name, semester: doc.archivedSemester ?? doc.semester, sectionName: sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId })}</TableCell>
-                            <TableCell>{formatISODate(doc.date ?? "")}</TableCell>
-                            <TableCell>{doc.periodName ?? "Full day"}</TableCell>
-                            <TableCell>{summary.present}</TableCell>
-                            <TableCell>{summary.late}</TableCell>
-                            <TableCell>{summary.absent}</TableCell>
-                            <TableCell>{marked}</TableCell>
-                            <TableCell><AttendanceBadge value={percent} showLabel /></TableCell>
-                            <TableCell>{archiveTime(doc.archivedAt)}</TableCell>
-                            <TableCell>
-                              <Button variant="outline" size="sm" onClick={() => setArchiveDetail(doc)}>
-                                View details
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
+                      {archiveOverallRows.map((row) => (
+                        <TableRow key={row.key}>
+                          <TableCell className="font-medium">{row.label || "—"}</TableCell>
+                          <TableCell>{row.sessions}</TableCell>
+                          <TableCell>{row.students}</TableCell>
+                          <TableCell>{row.present}</TableCell>
+                          <TableCell>{row.late}</TableCell>
+                          <TableCell>{row.absent}</TableCell>
+                          <TableCell>{row.marked}</TableCell>
+                          <TableCell><AttendanceBadge value={row.percent} showLabel /></TableCell>
+                          <TableCell>{archiveTime(row.archivedAt)}</TableCell>
+                          <TableCell>
+                            <Button variant="outline" size="sm" onClick={() => setArchiveDetail(row)}>
+                              View details
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
                     </TableBody>
                   </Table>
                 </div>
@@ -1343,29 +1422,53 @@ const branchTgs = React.useMemo(
       <Dialog open={Boolean(archiveDetail)} onOpenChange={(open) => (open ? undefined : setArchiveDetail(null))}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Archived session details</DialogTitle>
+            <DialogTitle>Archived overall details</DialogTitle>
             <DialogDescription>
               {archiveDetail?.label ? `${archiveDetail.label} · ` : ""}
-              {formatISODate(archiveDetail?.date ?? "")}
-              {archiveDetail?.periodName ? ` · ${archiveDetail.periodName}` : ""}
+              {archiveDetail?.sessions ?? 0} archived session(s) · {archiveDetail?.marked ?? 0} marked days
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            {archiveDetail && Object.keys(archiveDetail.records ?? {}).length > 0 ? (
-              Object.entries(archiveDetail.records ?? {}).map(([studentId, status]) => (
-                <div key={studentId} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-                  <span>
-                    <span className="font-medium">{students.find((student) => student.id === studentId)?.name ?? studentId}</span>
-                    <span className="ml-2 text-[11px] text-muted-foreground">
-                      {students.find((student) => student.id === studentId)?.rollNumber ?? ""}
-                    </span>
-                  </span>
-                  <span className={status === "absent" ? "text-rose-600" : "text-emerald-600"}>{status}</span>
-                </div>
-              ))
-            ) : (
-              <p className="text-xs text-muted-foreground">No student marks were saved in this session.</p>
-            )}
+            {archiveDetail ? (
+              (() => {
+                const entries = [...(archiveStudentSummaries.get(archiveDetail.key)?.entries() ?? [])];
+                if (!entries.length) {
+                  return <p className="text-xs text-muted-foreground">No student marks were saved in these sessions.</p>;
+                }
+                return (
+                  <div className="w-full overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Roll number</TableHead>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Present</TableHead>
+                          <TableHead>Absent</TableHead>
+                          <TableHead>Total marked</TableHead>
+                          <TableHead>Attendance</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {entries.map(([studentId, counts]) => {
+                          const marked = counts.present + counts.late + counts.absent;
+                          const percent = marked ? Math.round(((counts.present + counts.late) / marked) * 100) : 0;
+                          return (
+                            <TableRow key={studentId}>
+                              <TableCell className="font-medium">{students.find((student) => student.id === studentId)?.rollNumber ?? "—"}</TableCell>
+                              <TableCell>{students.find((student) => student.id === studentId)?.name ?? studentId}</TableCell>
+                              <TableCell>{counts.present + counts.late}</TableCell>
+                              <TableCell>{counts.absent}</TableCell>
+                              <TableCell>{marked}</TableCell>
+                              <TableCell><AttendanceBadge value={percent} showLabel /></TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                );
+              })()
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setArchiveDetail(null)}>Close</Button>
