@@ -34,7 +34,7 @@ export default function StudentPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
   const { user } = useAuth();
-  const { student, section, branchCode, attendance, loading, error } = useStudentData(user);
+  const { student, section, branchCode, semester, attendance, loading, error } = useStudentData(user);
 
   const myStatuses = React.useMemo(() => {
     const map = new Map<string, AttendanceStatus>();
@@ -116,9 +116,10 @@ export default function StudentPage() {
             <EmptyState icon={CalendarCheck} title="No student profile found" description="Ask your HOD or CR to add you to a section." />
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
                 <StatCard label="Roll number" value={student.rollNumber} icon={FileText} />
                 <StatCard label="Batch" value={student.batch ?? "—"} icon={CalendarDays} tone="violet" />
+                <StatCard label="Semester" value={`Sem ${semester}`} icon={CalendarDays} tone="sky" />
                 <StatCard
                   label="Section"
                   value={section?.name ? (branchCode ? `${branchCode}-${section.name}` : section.name) : "—"}

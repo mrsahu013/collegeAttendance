@@ -43,7 +43,7 @@ export default function CrPage() {
   const date = clock.date;
   const windowOpen = isAttendanceOpen(clock);
   const [periodId, setPeriodId] = React.useState("");
-  const { section, students, attendance, history, range, users, classes, periods, loading, error } =
+  const { section, students, attendance, history, range, users, classes, periods, semester, loading, error } =
     useCrData(user, date, periodId);
 
   const [localMarks, setLocalMarks] = React.useState<Record<string, AttendanceStatus>>({});
@@ -217,6 +217,9 @@ export default function CrPage() {
               <span className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
                 {formatISODate(date)}
               </span>
+              <span className="inline-flex h-9 items-center rounded-lg border border-primary/30 bg-primary/5 px-3 text-xs font-semibold text-primary">
+                Sem {semester}
+              </span>
               <span
                 className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold ${
                   windowOpen
@@ -266,7 +269,7 @@ export default function CrPage() {
                     {periodId ? ` · ${periods.find((period) => period.id === periodId)?.name ?? periodId}` : " · Full day"}
                   </CardTitle>
                   <CardDescription>
-                    {section?.batch ? `Batch ${section.batch} · ` : ""}Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
+                    Sem {semester} · {section?.batch ? `Batch ${section.batch} · ` : ""}Live shared record · v{attendance?.version ?? 1} · {attendance ? `last updated by ${attendance.updatedByName}` : "not saved yet"}
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-3">

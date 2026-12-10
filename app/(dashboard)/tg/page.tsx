@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
+  CalendarDays,
   Download,
   GraduationCap,
   Plus,
@@ -71,6 +72,17 @@ export default function TgPage() {
   const visibleAttendance = React.useMemo(() => attendance, [attendance]);
 
   const crs = React.useMemo(() => users.filter((entry) => entry.role === "cr"), [users]);
+  const assignedSemesters = React.useMemo(
+    () =>
+      [
+        ...new Set(
+          sections
+            .map((section) => classes.find((item) => item.id === section.classId)?.semester)
+            .filter((value): value is number => Boolean(value)),
+        ),
+      ].sort((a, b) => a - b),
+    [sections, classes],
+  );
 
   const sectionWithBranch = (name?: string | null) => {
     const label = name ? cleanSectionLabel(name) : "";
@@ -410,11 +422,12 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       {tab === "overview" ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
             <StatCard label="Assigned sections" value={sections.length} icon={GraduationCap} tone="sky" />
             <StatCard label="Students" value={students.length} icon={Users} />
             <StatCard label="CRs" value={crs.length} icon={UserCog} tone="violet" />
             <StatCard label="Present today" value={`${todayPresent}/${students.length}`} icon={CalendarCheck} tone={todayPresent ? "success" : "warning"} hint={formatISODate(today)} />
+            <StatCard label="Semester" value={assignedSemesters.length ? `Sem ${assignedSemesters.join(", ")}` : "—"} icon={CalendarDays} tone="sky" hint="assigned sections" />
             <StatCard
               label="Average attendance"
               value={average ? `${average}%` : "—"}

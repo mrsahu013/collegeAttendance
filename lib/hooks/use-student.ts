@@ -90,6 +90,7 @@ export function useStudentData(user: SessionUser | null) {
     student,
     section: sectionLive.data,
     branchCode,
+    semester: currentSemester,
     attendance,
     loading:
       studentLive.loading ||

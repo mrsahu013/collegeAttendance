@@ -1072,7 +1072,17 @@ const branchTgs = React.useMemo(
                       <StatusBadge status={teacher.status} />
                     </div>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.username}</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">Batch {teacher.batch ?? "—"}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Batch {teacher.batch ?? "—"} · Sem{" "}
+                      {[
+                        ...new Set(
+                          scopedSections
+                            .filter((section) => (section.tgUids ?? []).includes(teacher.uid))
+                            .map((section) => scopedClasses.find((item) => item.id === section.classId)?.semester)
+                            .filter((value): value is number => Boolean(value)),
+                        ),
+                      ].join(", ") || "—"}
+                    </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">{teacher.branchName}</p>
                     <div className="mt-2 rounded-lg border border-dashed p-2">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Assigned sections</p>

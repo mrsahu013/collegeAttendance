@@ -136,6 +136,7 @@ export function useCrData(user: SessionUser | null, date: string, periodId = "")
     range: (rangeLive.data ?? []).filter(inSemester),
     users: usersLive.data ?? [],
     classes: classesLive.data ?? [],
+    semester: currentSemester,
     loading:
       sectionLive.loading ||
       studentsLive.loading ||
