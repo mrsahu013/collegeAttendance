@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { apiFetch } from "@/lib/api-client";
-import { cleanSectionLabel, formatISODate } from "@/lib/utils";
+import { cleanSectionLabel, formatISODate, todayISO } from "@/lib/utils";
 import { semesterOfDoc } from "@/lib/semester";
 import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
@@ -100,7 +100,26 @@ export default function TgPage() {
     return buckets;
   }, [visibleAttendance]);
 
+  const [attendanceFilter, setAttendanceFilter] = React.useState<"all" | "critical" | "alert">("all");
   const perStudentRows = studentRows(students, visibleAttendance);
+
+  const today = todayISO();
+  const todayPresent = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const doc of visibleAttendance) {
+      if (doc.date !== today) continue;
+      for (const [studentId, status] of Object.entries(doc.records ?? {})) {
+        if (status === "present" || status === "late") ids.add(studentId);
+      }
+    }
+    return students.filter((student) => ids.has(student.id)).length;
+  }, [visibleAttendance, students, today]);
+
+  const studentAttendanceRows = React.useMemo(() => {
+    if (attendanceFilter === "critical") return perStudentRows.filter((row) => row.percent < ATTENDANCE_MINIMUM);
+    if (attendanceFilter === "alert") return perStudentRows.filter((row) => row.percent < ATTENDANCE_ALERT);
+    return perStudentRows;
+  }, [perStudentRows, attendanceFilter]);
 
   const [reportSectionId, setReportSectionId] = React.useState("all");
   const [reportFrom, setReportFrom] = React.useState("");
@@ -239,6 +258,28 @@ export default function TgPage() {
     toast.success("Report downloaded");
   };
 
+  const downloadStudentAttendanceExcel = () => {
+    const rows = studentAttendanceRows.map((row) => ({
+      "Roll number": row.student.rollNumber,
+      Name: row.student.name,
+      Batch: row.student.batch ?? "",
+      Section: sections.find((section) => section.id === row.student.sectionId)?.name ?? row.student.sectionId,
+      Present: row.present + row.late,
+      Absent: row.absent,
+      "Total marked": row.marked,
+      "Attendance (%)": row.percent,
+    }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Student attendance");
+    const filterSuffix =
+      attendanceFilter === "critical" ? "_Below60" : attendanceFilter === "alert" ? "_Below75" : "";
+    XLSX.writeFile(
+      workbook,
+      `tg-student-attendance_Sem${currentSemester}${filterSuffix}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+    toast.success(`Exported ${rows.length} student rows`);
+  };
+
   
 const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
@@ -275,9 +316,11 @@ const [crOpen, setCrOpen] = React.useState(false);
           ? "CR accounts"
         : tab === "students"
           ? "Students"
-          : tab === "attendance"
-            ? "Report and export"
-            : "Overview";
+          : tab === "student-attendance"
+            ? "Student attendance"
+            : tab === "attendance"
+              ? "Report and export"
+              : "Overview";
 
   const updateCrStatus = async (uid: string, status: "active" | "inactive") => {
     try {
@@ -363,10 +406,11 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       {tab === "overview" ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <StatCard label="Assigned sections" value={sections.length} icon={GraduationCap} tone="sky" />
             <StatCard label="Students" value={students.length} icon={Users} />
             <StatCard label="CRs" value={crs.length} icon={UserCog} tone="violet" />
+            <StatCard label="Present today" value={`${todayPresent}/${students.length}`} icon={CalendarCheck} tone={todayPresent ? "success" : "warning"} hint={formatISODate(today)} />
             <StatCard
               label="Average attendance"
               value={average ? `${average}%` : "—"}
@@ -507,10 +551,6 @@ const [crOpen, setCrOpen] = React.useState(false);
                     <TableHead>Name</TableHead>
                     <TableHead>Batch</TableHead>
                     <TableHead>Section</TableHead>
-                    <TableHead>Present %</TableHead>
-                    <TableHead>Present</TableHead>
-                    <TableHead>Absent</TableHead>
-                    <TableHead>Total marked days</TableHead>
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -522,14 +562,6 @@ const [crOpen, setCrOpen] = React.useState(false);
                       <TableCell>{student.name}</TableCell>
                       <TableCell>{student.batch ?? "—"}</TableCell>
                       <TableCell>{sectionWithBranch(sections.find((section) => section.id === student.sectionId)?.name ?? student.sectionId)}</TableCell>
-                      {(() => { const stat = perStudentRows.find((r) => r.student.id === student.id); return (
-                        <>
-                          <TableCell><AttendanceBadge value={stat?.percent ?? 0} showLabel /></TableCell>
-                          <TableCell>{(stat?.present ?? 0) + (stat?.late ?? 0)}</TableCell>
-                          <TableCell>{stat?.absent ?? 0}</TableCell>
-                          <TableCell>{stat?.marked ?? 0}</TableCell>
-                        </>
-                      ); })()}
                       <TableCell><Button variant="outline" size="sm" onClick={() => setEditingStudent(student)}>Edit</Button></TableCell>
                     </TableRow>
                     );
@@ -537,6 +569,86 @@ const [crOpen, setCrOpen] = React.useState(false);
                 </TableBody>
               </Table>
                 </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === "student-attendance" ? (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Student attendance</CardTitle>
+              <CardDescription>
+                Present, absent and marked days for every student in your assigned sections.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={attendanceFilter}
+                onValueChange={(value) => setAttendanceFilter(value as "all" | "critical" | "alert")}
+              >
+                <SelectTrigger className="h-9 w-52">
+                  <SelectValue placeholder="All students" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All students</SelectItem>
+                  <SelectItem value="critical">Below {ATTENDANCE_MINIMUM}%</SelectItem>
+                  <SelectItem value="alert">Below {ATTENDANCE_ALERT}%</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="sm" onClick={downloadStudentAttendanceExcel}>
+                <Download className="size-4" />
+                Export Excel
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="mb-3 text-xs text-muted-foreground">
+              {studentAttendanceRows.length} of {students.length} students
+              {attendanceFilter === "critical"
+                ? ` below ${ATTENDANCE_MINIMUM}%`
+                : attendanceFilter === "alert"
+                  ? ` below ${ATTENDANCE_ALERT}%`
+                  : ""}
+            </p>
+            {studentAttendanceRows.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="No students match this filter"
+                description="Try another filter or add students to your sections."
+              />
+            ) : (
+              <div className="w-full overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Roll number</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Batch</TableHead>
+                      <TableHead>Section</TableHead>
+                      <TableHead>Present</TableHead>
+                      <TableHead>Absent</TableHead>
+                      <TableHead>Total marked</TableHead>
+                      <TableHead>Attendance</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {studentAttendanceRows.map((row) => (
+                      <TableRow key={row.student.id}>
+                        <TableCell className="font-medium">{row.student.rollNumber}</TableCell>
+                        <TableCell>{row.student.name}</TableCell>
+                        <TableCell>{row.student.batch ?? "—"}</TableCell>
+                        <TableCell>{sectionWithBranch(sections.find((section) => section.id === row.student.sectionId)?.name ?? row.student.sectionId)}</TableCell>
+                        <TableCell>{row.present + row.late}</TableCell>
+                        <TableCell>{row.absent}</TableCell>
+                        <TableCell>{row.marked}</TableCell>
+                        <TableCell><AttendanceBadge value={row.percent} showLabel /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </CardContent>
         </Card>
