@@ -517,7 +517,6 @@ export default function CrPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Batch</TableHead>
                     <TableHead>Present</TableHead>
-                    <TableHead>Late</TableHead>
                     <TableHead>Absent</TableHead>
                     <TableHead>Attendance</TableHead>
                   </TableRow>
@@ -528,8 +527,7 @@ export default function CrPage() {
                       <TableCell className="font-medium">{row.student.rollNumber}</TableCell>
                       <TableCell>{row.student.name}</TableCell>
                       <TableCell>{row.student.batch ?? "—"}</TableCell>
-                      <TableCell>{row.present}</TableCell>
-                      <TableCell>{row.late}</TableCell>
+                      <TableCell>{row.present + row.late}</TableCell>
                       <TableCell>{row.absent}</TableCell>
                       <TableCell>
                         <AttendanceBadge value={row.percent} />

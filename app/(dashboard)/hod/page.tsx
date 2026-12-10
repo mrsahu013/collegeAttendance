@@ -502,8 +502,7 @@ const branchTgs = React.useMemo(
         Batch: doc.batch ?? "",
         Section: sectionName(doc.sectionId),
         Semester: semesterOfDoc(doc, sections, classes),
-        Present: doc.summary.present,
-        Late: doc.summary.late,
+        Present: doc.summary.present + doc.summary.late,
         Absent: doc.summary.absent,
         Total: marked,
         "Percent (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
@@ -702,8 +701,7 @@ const branchTgs = React.useMemo(
       Section: row.sectionName,
       Sessions: row.sessions,
       Students: row.students,
-      Present: row.present,
-      Late: row.late,
+      Present: row.present + row.late,
       Absent: row.absent,
       "Total marked": row.marked,
       "Attendance (%)": row.percent,
@@ -1404,7 +1402,6 @@ const branchTgs = React.useMemo(
                         <TableHead>Sessions</TableHead>
                         <TableHead>Students</TableHead>
                         <TableHead>Present</TableHead>
-                        <TableHead>Late</TableHead>
                         <TableHead>Absent</TableHead>
                         <TableHead>Total marked</TableHead>
                         <TableHead>Attendance</TableHead>
@@ -1418,8 +1415,7 @@ const branchTgs = React.useMemo(
                           <TableCell className="font-medium">{row.label || "—"}</TableCell>
                           <TableCell>{row.sessions}</TableCell>
                           <TableCell>{row.students}</TableCell>
-                          <TableCell>{row.present}</TableCell>
-                          <TableCell>{row.late}</TableCell>
+                          <TableCell>{row.present + row.late}</TableCell>
                           <TableCell>{row.absent}</TableCell>
                           <TableCell>{row.marked}</TableCell>
                           <TableCell><AttendanceBadge value={row.percent} showLabel /></TableCell>
@@ -1636,7 +1632,6 @@ const branchTgs = React.useMemo(
                       <TableHead>Semester</TableHead>
                       <TableHead>Section</TableHead>
                       <TableHead>Present</TableHead>
-                      <TableHead>Late</TableHead>
                       <TableHead>Absent</TableHead>
                       <TableHead>Attendance</TableHead>
                     </TableRow>
@@ -1647,8 +1642,7 @@ const branchTgs = React.useMemo(
                         <TableCell>{formatISODate(doc.date)}</TableCell>
                         <TableCell>Sem {semesterOfDoc(doc, sections, classes)}</TableCell>
                         <TableCell>{sections.find((entry) => entry.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
-                        <TableCell>{doc.summary.present}</TableCell>
-                        <TableCell>{doc.summary.late}</TableCell>
+                        <TableCell>{doc.summary.present + doc.summary.late}</TableCell>
                         <TableCell>{doc.summary.absent}</TableCell>
                         <TableCell><AttendanceBadge value={percentage(doc.summary)} /></TableCell>
                       </TableRow>

@@ -85,7 +85,6 @@ export default function TgAttendanceDetailPage() {
         Status: status === "unmarked" ? "unmarked" : status,
         Present: status === "present" || status === "late" ? 1 : 0,
         Absent: status === "absent" ? 1 : 0,
-        Late: status === "late" ? 1 : 0,
       };
     });
     const totalMarked = present.length + absent.length;

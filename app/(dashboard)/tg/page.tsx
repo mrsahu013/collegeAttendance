@@ -238,8 +238,7 @@ export default function TgPage() {
         Section: sectionName(doc.sectionId),
         Semester: semesterOfDoc(doc, sections, classes),
         Period: doc.periodName ?? "Full day",
-        Present: doc.summary.present,
-        Late: doc.summary.late,
+        Present: doc.summary.present + doc.summary.late,
         Absent: doc.summary.absent,
         Total: marked,
         "Attendance (%)": marked ? Math.round(((doc.summary.present + doc.summary.late) / marked) * 100) : 0,
@@ -753,7 +752,6 @@ const [crOpen, setCrOpen] = React.useState(false);
                     <TableHead>Semester</TableHead>
                     <TableHead>Section</TableHead>
                     <TableHead>Present</TableHead>
-                    <TableHead>Late</TableHead>
                     <TableHead>Absent</TableHead>
                     <TableHead>Attendance</TableHead>
                   </TableRow>
@@ -764,8 +762,7 @@ const [crOpen, setCrOpen] = React.useState(false);
                       <TableCell>{formatISODate(doc.date)}</TableCell>
                       <TableCell>Sem {semesterOfDoc(doc, sections, classes)}</TableCell>
                       <TableCell>{sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId}{doc.periodName ? ` · ${doc.periodName}` : ""}</TableCell>
-                      <TableCell>{doc.summary.present}</TableCell>
-                      <TableCell>{doc.summary.late}</TableCell>
+                      <TableCell>{doc.summary.present + doc.summary.late}</TableCell>
                       <TableCell>{doc.summary.absent}</TableCell>
                       <TableCell><AttendanceBadge value={percentage(doc.summary)} /></TableCell>
                     </TableRow>
