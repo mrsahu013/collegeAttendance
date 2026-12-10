@@ -155,6 +155,7 @@ export const navGroups: Record<Role, NavGroup[]> = {
           tab: "student-attendance",
         },
         { label: "Reports & exports", href: "/hod?tab=reports", icon: FileText, tab: "reports" },
+        { label: "Archive data", href: "/hod?tab=archive", icon: History, tab: "archive" },
       ],
     },
   ],

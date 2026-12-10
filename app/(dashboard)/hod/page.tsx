@@ -9,6 +9,7 @@ import {
   Download,
   FileText,
   GraduationCap,
+  History,
   Loader2,
   Plus,
   Search,
@@ -58,6 +59,28 @@ import { useAuth } from "@/lib/auth-context";
 import type { ClassRoom, Section, Student, UserProfile, WeeklyReport } from "@/lib/types";
 import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
 
+type ArchiveDoc = {
+  id: string;
+  sectionId?: string;
+  date?: string;
+  semester?: number;
+  batch?: string;
+  label?: string;
+  periodName?: string;
+  records?: Record<string, string>;
+  summary?: { present: number; absent: number; late: number; unmarked: number; total: number };
+  updatedByName?: string;
+  archivedSemester?: number;
+  archivedAt?: { seconds?: number } | string;
+};
+
+function archiveTime(value: ArchiveDoc["archivedAt"]) {
+  if (!value) return "—";
+  if (typeof value === "string") return formatISODate(value.slice(0, 10));
+  if (value.seconds) return new Date(value.seconds * 1000).toLocaleString("en-IN");
+  return "—";
+}
+
 export default function HodPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
@@ -87,6 +110,11 @@ export default function HodPage() {
   const [reportTo, setReportTo] = React.useState("");
   const [studentSearch, setStudentSearch] = React.useState("");
   const [attendanceFilter, setAttendanceFilter] = React.useState<"all" | "critical" | "alert">("all");
+  const [archiveDocs, setArchiveDocs] = React.useState<ArchiveDoc[]>([]);
+  const [archiveLoading, setArchiveLoading] = React.useState(false);
+  const [archiveError, setArchiveError] = React.useState("");
+  const [archiveSemester, setArchiveSemester] = React.useState<number | "all">("all");
+  const [archiveDetail, setArchiveDetail] = React.useState<ArchiveDoc | null>(null);
   const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({});
   const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
@@ -100,6 +128,29 @@ export default function HodPage() {
     tone?: "danger" | "primary";
     action: () => Promise<void>;
   } | null>(null);
+
+  React.useEffect(() => {
+    if (tab !== "archive") return;
+    let cancelled = false;
+    setArchiveLoading(true);
+    setArchiveError("");
+    apiFetch<{ docs: ArchiveDoc[] }>("/api/attendance/archive")
+      .then((result) => {
+        if (!cancelled) setArchiveDocs(result.docs ?? []);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setArchiveError(error instanceof Error ? error.message : "Could not load archive.");
+          setArchiveDocs([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setArchiveLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
 
     const sortedSections = React.useMemo(() => {
     const sem = (classId: string) => {
@@ -527,6 +578,27 @@ const branchTgs = React.useMemo(
       .filter((row): row is NonNullable<typeof row> => Boolean(row));
   }, [visibleSections, scopedClasses, scopedStudents, visibleAttendance, branchCode, branch?.name, today]);
 
+  const archiveSemesters = React.useMemo(
+    () =>
+      [
+        ...new Set(
+          archiveDocs
+            .map((doc) => Number(doc.archivedSemester ?? doc.semester ?? 0))
+            .filter((semester) => semester > 0),
+        ),
+      ].sort((a, b) => b - a),
+    [archiveDocs],
+  );
+  const archiveRows = React.useMemo(
+    () =>
+      archiveSemester === "all"
+        ? archiveDocs
+        : archiveDocs.filter(
+            (doc) => Number(doc.archivedSemester ?? doc.semester ?? 0) === archiveSemester,
+          ),
+    [archiveDocs, archiveSemester],
+  );
+
   const studentAttendanceRows = React.useMemo(() => {
     const rows = studentRows(scopedStudents, visibleAttendance);
     if (attendanceFilter === "critical") return rows.filter((row) => row.percent < ATTENDANCE_MINIMUM);
@@ -592,9 +664,11 @@ const branchTgs = React.useMemo(
                   ? "Students"
                   : tab === "student-attendance"
                     ? "Student attendance"
-                    : tab === "reports"
-                      ? "Reports & analytics"
-                      : "Your department"
+                    : tab === "archive"
+                      ? "Archive data"
+                      : tab === "reports"
+                        ? "Reports & analytics"
+                        : "Your department"
         }
         description={
           tab === "teachers"
@@ -605,6 +679,8 @@ const branchTgs = React.useMemo(
                   ? "Add, edit and review students under your care."
                 : tab === "student-attendance"
                   ? "Every student's present, absent, marked days and attendance percentage."
+                : tab === "archive"
+                  ? "Saved sessions from promoted semesters, kept with full details."
                 : tab === "reports"
                   ? "Attendance trends and per-section reports for your branch."
                   : "Teacher, section and student overview for your branch."
@@ -1123,6 +1199,127 @@ const branchTgs = React.useMemo(
           ) : null}
         </div>
       ) : null}
+
+      {tab === "archive" ? (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Archived attendance</CardTitle>
+                <CardDescription>
+                  Sessions copied to the archive when a class was promoted. Nothing here is deleted or editable.
+                </CardDescription>
+              </div>
+              <Select
+                value={archiveSemester === "all" ? "all" : String(archiveSemester)}
+                onValueChange={(value) => setArchiveSemester(value === "all" ? "all" : Number(value))}
+              >
+                <SelectTrigger className="h-9 w-44">
+                  <SelectValue placeholder="All archived semesters" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All archived semesters</SelectItem>
+                  {archiveSemesters.map((semester) => (
+                    <SelectItem key={semester} value={String(semester)}>
+                      Semester {semester}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </CardHeader>
+            <CardContent>
+              {archiveLoading ? (
+                <p className="text-xs text-muted-foreground">Loading archive…</p>
+              ) : archiveError ? (
+                <EmptyState icon={History} title="Could not load archive" description={archiveError} />
+              ) : archiveRows.length === 0 ? (
+                <EmptyState
+                  icon={History}
+                  title="No archived data yet"
+                  description="Promote a class to its next semester — its old attendance will be saved here."
+                />
+              ) : (
+                <div className="w-full overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Context</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Period</TableHead>
+                        <TableHead>Present</TableHead>
+                        <TableHead>Late</TableHead>
+                        <TableHead>Absent</TableHead>
+                        <TableHead>Total</TableHead>
+                        <TableHead>Attendance</TableHead>
+                        <TableHead>Archived at</TableHead>
+                        <TableHead></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {archiveRows.map((doc) => {
+                        const summary = doc.summary ?? { present: 0, absent: 0, late: 0, unmarked: 0, total: 0 };
+                        const marked = summary.present + summary.late + summary.absent;
+                        const percent = marked ? Math.round(((summary.present + summary.late) / marked) * 100) : 0;
+                        return (
+                          <TableRow key={doc.id}>
+                            <TableCell className="font-medium">{doc.label || batchContextLabel({ batch: doc.batch, branchCode, branchName: branch?.name, semester: doc.archivedSemester ?? doc.semester, sectionName: sections.find((section) => section.id === doc.sectionId)?.name ?? doc.sectionId })}</TableCell>
+                            <TableCell>{formatISODate(doc.date ?? "")}</TableCell>
+                            <TableCell>{doc.periodName ?? "Full day"}</TableCell>
+                            <TableCell>{summary.present}</TableCell>
+                            <TableCell>{summary.late}</TableCell>
+                            <TableCell>{summary.absent}</TableCell>
+                            <TableCell>{marked}</TableCell>
+                            <TableCell><AttendanceBadge value={percent} showLabel /></TableCell>
+                            <TableCell>{archiveTime(doc.archivedAt)}</TableCell>
+                            <TableCell>
+                              <Button variant="outline" size="sm" onClick={() => setArchiveDetail(doc)}>
+                                View details
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      <Dialog open={Boolean(archiveDetail)} onOpenChange={(open) => (open ? undefined : setArchiveDetail(null))}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Archived session details</DialogTitle>
+            <DialogDescription>
+              {archiveDetail?.label ? `${archiveDetail.label} · ` : ""}
+              {formatISODate(archiveDetail?.date ?? "")}
+              {archiveDetail?.periodName ? ` · ${archiveDetail.periodName}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {archiveDetail && Object.keys(archiveDetail.records ?? {}).length > 0 ? (
+              Object.entries(archiveDetail.records ?? {}).map(([studentId, status]) => (
+                <div key={studentId} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
+                  <span>
+                    <span className="font-medium">{students.find((student) => student.id === studentId)?.name ?? studentId}</span>
+                    <span className="ml-2 text-[11px] text-muted-foreground">
+                      {students.find((student) => student.id === studentId)?.rollNumber ?? ""}
+                    </span>
+                  </span>
+                  <span className={status === "absent" ? "text-rose-600" : "text-emerald-600"}>{status}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-muted-foreground">No student marks were saved in this session.</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setArchiveDetail(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {tab === "reports" ? (
         <div className="space-y-4">
