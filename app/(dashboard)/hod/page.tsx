@@ -547,8 +547,6 @@ const branchTgs = React.useMemo(
       Absent: row.absent,
       "Total marked": row.marked,
       "Attendance (%)": row.percent,
-      "Below minimum": row.percent < ATTENDANCE_MINIMUM ? "Yes" : "No",
-      "Below alert": row.percent < ATTENDANCE_ALERT ? "Yes" : "No",
     }));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(
