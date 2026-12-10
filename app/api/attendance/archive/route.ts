@@ -27,11 +27,12 @@ export async function GET(request: Request) {
         archivedAt?: { toDate?: () => Date } | string;
       };
       const raw = data.archivedAt;
-      const archivedAt = raw?.toDate
-        ? raw.toDate().toISOString()
-        : typeof raw === "string"
+      const archivedAt =
+        typeof raw === "string"
           ? raw
-          : null;
+          : raw && typeof (raw as { toDate?: () => Date }).toDate === "function"
+            ? (raw as { toDate: () => Date }).toDate().toISOString()
+            : null;
       return { id: doc.id, ...data, archivedAt };
     });
 
