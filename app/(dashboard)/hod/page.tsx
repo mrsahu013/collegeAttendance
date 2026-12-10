@@ -534,6 +534,38 @@ const branchTgs = React.useMemo(
     return rows;
   }, [scopedStudents, visibleAttendance, attendanceFilter]);
 
+  const downloadStudentAttendanceExcel = () => {
+    const rows = studentAttendanceRows.map((row) => ({
+      "Roll number": row.student.rollNumber,
+      Name: row.student.name,
+      Batch: row.student.batch ?? "",
+      Section: scopedSections.find((section) => section.id === row.student.sectionId)?.name ?? row.student.sectionId,
+      Semester: scopedSections.find((section) => section.id === row.student.sectionId)
+        ? scopedClasses.find((item) => item.id === scopedSections.find((section) => section.id === row.student.sectionId)?.classId)?.semester ?? ""
+        : "",
+      Present: row.present + row.late,
+      Absent: row.absent,
+      "Total marked": row.marked,
+      "Attendance (%)": row.percent,
+      "Below minimum": row.percent < ATTENDANCE_MINIMUM ? "Yes" : "No",
+      "Below alert": row.percent < ATTENDANCE_ALERT ? "Yes" : "No",
+    }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      workbook,
+      XLSX.utils.json_to_sheet(rows),
+      "Student attendance",
+    );
+    const semesterSuffix = hodSemester === "all" ? "AllSem" : `Sem${hodSemester}`;
+    const filterSuffix =
+      attendanceFilter === "critical" ? "_Below60" : attendanceFilter === "alert" ? "_Below75" : "";
+    XLSX.writeFile(
+      workbook,
+      `hod-student-attendance_${semesterSuffix}${filterSuffix}_${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
+    toast.success(`Exported ${rows.length} student rows`);
+  };
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -710,19 +742,25 @@ const branchTgs = React.useMemo(
                 Present, absent and marked days for every student in the selected semester.
               </CardDescription>
             </div>
-            <Select
-              value={attendanceFilter}
-              onValueChange={(value) => setAttendanceFilter(value as "all" | "critical" | "alert")}
-            >
-              <SelectTrigger className="h-9 w-52">
-                <SelectValue placeholder="All students" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All students</SelectItem>
-                <SelectItem value="critical">Below {ATTENDANCE_MINIMUM}%</SelectItem>
-                <SelectItem value="alert">Below {ATTENDANCE_ALERT}%</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={attendanceFilter}
+                onValueChange={(value) => setAttendanceFilter(value as "all" | "critical" | "alert")}
+              >
+                <SelectTrigger className="h-9 w-52">
+                  <SelectValue placeholder="All students" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All students</SelectItem>
+                  <SelectItem value="critical">Below {ATTENDANCE_MINIMUM}%</SelectItem>
+                  <SelectItem value="alert">Below {ATTENDANCE_ALERT}%</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="sm" onClick={downloadStudentAttendanceExcel}>
+                <Download className="size-4" />
+                Export Excel
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-xs text-muted-foreground">
