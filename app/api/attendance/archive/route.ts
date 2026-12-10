@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import type { DocumentData, Query } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
-import { handleApiError, requireRole, requireUser } from "@/lib/server/auth";
+import {
+  ApiError,
+  handleApiError,
+  logActivity,
+  requireRole,
+  requireUser,
+} from "@/lib/server/auth";
+import { getSection } from "@/lib/server/org";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,6 +51,63 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({ ok: true, docs });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/**
+ * Permanently delete one archived semester group (semester + section) from
+ * the server. HOD is restricted to their own branch.
+ */
+export async function DELETE(request: Request) {
+  try {
+    const caller = await requireUser(request);
+    requireRole(caller.profile, ["admin", "hod"]);
+
+    const body = (await request.json()) as { semester?: number; sectionId?: string };
+    const semester = Number(body.semester);
+    const sectionId = String(body.sectionId ?? "").trim();
+    if (!Number.isInteger(semester) || semester < 1 || semester > 8) {
+      throw new ApiError("Select a valid semester.", 400);
+    }
+    if (!sectionId) throw new ApiError("Section is required.", 400);
+
+    const section = await getSection(sectionId);
+    const branchId = String(section.branchId ?? "");
+    if (caller.profile.role === "hod" && branchId !== caller.profile.branchId) {
+      throw new ApiError("That archive is outside your branch.", 403);
+    }
+
+    const snap = await adminDb()
+      .collection("attendance_archive")
+      .where("sectionId", "==", sectionId)
+      .get();
+    const docs = snap.docs.filter((doc) => {
+      const data = doc.data() ?? {};
+      return Number(data.archivedSemester ?? data.semester ?? 0) === semester;
+    });
+
+    for (let index = 0; index < docs.length; index += 400) {
+      const batch = adminDb().batch();
+      for (const doc of docs.slice(index, index + 400)) batch.delete(doc.ref);
+      await batch.commit();
+    }
+
+    if (docs.length) {
+      await logActivity({
+        actorUid: caller.uid,
+        actorName: caller.profile.name,
+        role: caller.profile.role,
+        action: "deleted archived attendance",
+        target: `Sem ${semester} · ${String(section.name ?? sectionId)} · ${docs.length} sessions`,
+        category: "attendance",
+        collegeId: String(section.collegeId ?? caller.profile.collegeId ?? ""),
+        branchId,
+      });
+    }
+
+    return NextResponse.json({ ok: true, deleted: docs.length });
   } catch (error) {
     return handleApiError(error);
   }

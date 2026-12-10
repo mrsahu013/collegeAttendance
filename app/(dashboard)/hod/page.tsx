@@ -132,6 +132,7 @@ export default function HodPage() {
   const [archiveError, setArchiveError] = React.useState("");
   const [archiveSemester, setArchiveSemester] = React.useState<number | "all">("all");
   const [archiveDetail, setArchiveDetail] = React.useState<ArchiveOverall | null>(null);
+  const [archiveDeleteTarget, setArchiveDeleteTarget] = React.useState<ArchiveOverall | null>(null);
   const [expandedSections, setExpandedSections] = React.useState<Record<string, boolean>>({});
   const [hodSemester, setHodSemester] = React.useState<number | "all">("all");
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
@@ -146,28 +147,38 @@ export default function HodPage() {
     action: () => Promise<void>;
   } | null>(null);
 
-  React.useEffect(() => {
-    if (tab !== "archive") return;
-    let cancelled = false;
+  const loadArchive = React.useCallback(async () => {
     setArchiveLoading(true);
     setArchiveError("");
-    apiFetch<{ docs: ArchiveDoc[] }>("/api/attendance/archive")
-      .then((result) => {
-        if (!cancelled) setArchiveDocs(result.docs ?? []);
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setArchiveError(error instanceof Error ? error.message : "Could not load archive.");
-          setArchiveDocs([]);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setArchiveLoading(false);
+    try {
+      const result = await apiFetch<{ docs: ArchiveDoc[] }>("/api/attendance/archive");
+      setArchiveDocs(result.docs ?? []);
+    } catch (error) {
+      setArchiveError(error instanceof Error ? error.message : "Could not load archive.");
+      setArchiveDocs([]);
+    } finally {
+      setArchiveLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (tab === "archive") void loadArchive();
+  }, [tab, loadArchive]);
+
+  const deleteArchiveGroup = async (row: ArchiveOverall) => {
+    try {
+      const result = await apiFetch<{ deleted: number }>("/api/attendance/archive", {
+        method: "DELETE",
+        body: JSON.stringify({ semester: row.semester, sectionId: row.sectionId }),
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab]);
+      toast.success(`${result.deleted} archived session${result.deleted === 1 ? "" : "s"} deleted from server`);
+      setArchiveDetail((current) => (current?.key === row.key ? null : current));
+      await loadArchive();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete archive data.");
+      throw error;
+    }
+  };
 
     const sortedSections = React.useMemo(() => {
     const sem = (classId: string) => {
@@ -1404,9 +1415,14 @@ const branchTgs = React.useMemo(
                           <TableCell><AttendanceBadge value={row.percent} showLabel /></TableCell>
                           <TableCell>{archiveTime(row.archivedAt)}</TableCell>
                           <TableCell>
-                            <Button variant="outline" size="sm" onClick={() => setArchiveDetail(row)}>
-                              View details
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="outline" size="sm" onClick={() => setArchiveDetail(row)}>
+                                View details
+                              </Button>
+                              <Button variant="destructive" size="sm" onClick={() => setArchiveDeleteTarget(row)}>
+                                Delete
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -1475,6 +1491,24 @@ const branchTgs = React.useMemo(
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(archiveDeleteTarget)}
+        onOpenChange={(open) => (open ? undefined : setArchiveDeleteTarget(null))}
+        title={`Delete archived Sem ${archiveDeleteTarget?.semester ?? ""} data?`}
+        description="This permanently removes the archived attendance for this semester and section from the server. It cannot be undone."
+        confirmLabel="Delete from server"
+        tone="danger"
+        onConfirm={async () => {
+          if (!archiveDeleteTarget) return;
+          try {
+            await deleteArchiveGroup(archiveDeleteTarget);
+            setArchiveDeleteTarget(null);
+          } catch {
+            // toast already shown; keep dialog open for retry
+          }
+        }}
+      />
 
       {tab === "reports" ? (
         <div className="space-y-4">
