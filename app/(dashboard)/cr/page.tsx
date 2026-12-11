@@ -1,5 +1,13 @@
 "use client";
 
+
+/**
+ * CR attendance page (main daily workflow).
+ * - Mark Present/Absent per student (bulk actions available).
+ * - Save only for today inside 08:00-15:00 IST.
+ * - Offline draft support; 409 conflict shows refresh option.
+ * Uses useCrData, useOfflineAttendance, lib/attendance-window.
+ */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarCheck, History, Users } from "lucide-react";

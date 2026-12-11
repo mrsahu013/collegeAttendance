@@ -1,3 +1,7 @@
+/**
+ * Branches API - Admin campus setup.
+ */
+
 import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";

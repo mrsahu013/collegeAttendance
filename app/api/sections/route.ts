@@ -1,3 +1,7 @@
+/**
+ * Sections API - create/update section with classId + batch.
+ */
+
 import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";

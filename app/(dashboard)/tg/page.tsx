@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * TG dashboard (tabbed single page).
+ * Shows assigned sections only, Present today, Student attendance tab
+ * with filters/export, and report/export.
+ */
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -72,6 +78,8 @@ export default function TgPage() {
   const visibleAttendance = React.useMemo(() => attendance, [attendance]);
 
   const crs = React.useMemo(() => users.filter((entry) => entry.role === "cr"), [users]);
+  // Semester is derived from assigned classes only (branch-wide
+  // semester previously hid assigned-section attendance).
   const assignedSemesters = React.useMemo(
     () =>
       [

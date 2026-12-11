@@ -1,3 +1,7 @@
+/**
+ * Scheduled job - generates weekly branch reports every Monday.
+ */
+
 import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";

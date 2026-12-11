@@ -1,3 +1,7 @@
+/**
+ * Assignments API - assign/unassign a TG to a section.
+ */
+
 import { NextResponse } from "next/server";
 
 import { assignSection } from "@/lib/server/accounts";

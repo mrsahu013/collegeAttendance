@@ -1,3 +1,8 @@
+/**
+ * Analytics helpers (percentages, history rows, month calendar matrix).
+ * Shared by HOD/TG/CR/Student/Parent dashboards.
+ */
+
 import type {
   AttendanceDoc,
   AttendanceSummary,

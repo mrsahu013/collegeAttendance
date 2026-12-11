@@ -1,3 +1,12 @@
+/**
+ * POST /api/attendance - the critical attendance save endpoint.
+ * 1. requireUser + role check.
+ * 2. Validate time window and section/class context.
+ * 3. Write attendance + attendance_history + activity_logs in ONE transaction.
+ * 4. Sync low-attendance alerts in the background via after().
+ * Rejects stale writes with 409 so two CRs cannot overwrite silently.
+ */
+
 import { after, NextResponse } from "next/server";
 import type { DocumentData } from "firebase-admin/firestore";
 
@@ -29,6 +38,7 @@ function summarize(records: Record<string, AttendanceStatus>) {
 }
 
 export async function POST(request: Request) {
+  // Verify caller and role before touching any data.
   try {
     const caller = await requireUser(request);
     const body = (await request.json()) as Record<string, unknown>;
@@ -120,6 +130,7 @@ export async function POST(request: Request) {
     const result = await db.runTransaction(async (transaction) => {
       const snap = await transaction.get(attendanceRef);
       const existing = snap.exists ? (snap.data() ?? {}) : {};
+      // current holds studentId -> status for the existing record.
       const current = { ...((existing.records ?? {}) as Record<string, AttendanceStatus>) };
 
       const historyChanges: Array<{

@@ -1,3 +1,7 @@
+/**
+ * Weekly report download endpoint for HOD reports tab.
+ */
+
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 

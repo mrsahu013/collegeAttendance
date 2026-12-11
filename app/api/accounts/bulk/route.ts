@@ -1,3 +1,7 @@
+/**
+ * Bulk account operations (create/delete many accounts in one request).
+ */
+
 import { NextResponse } from "next/server";
 
 import {

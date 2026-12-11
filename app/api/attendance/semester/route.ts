@@ -1,3 +1,8 @@
+/**
+ * Semester live-data delete (archive is kept).
+ * Distinct from /api/attendance/archive which deletes ARCHIVED docs.
+ */
+
 import { NextResponse } from "next/server";
 
 import {

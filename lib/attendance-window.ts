@@ -28,6 +28,7 @@ export function kolkataNow(date = new Date()) {
 }
 
 export function isAttendanceOpen(now = kolkataNow()) {
+  // End time is exclusive: at 15:00 exactly, marking is closed.
   return now.minutes >= ATTENDANCE_START_MINUTES && now.minutes < ATTENDANCE_END_MINUTES;
 }
 

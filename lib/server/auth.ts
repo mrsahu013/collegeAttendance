@@ -1,3 +1,9 @@
+/**
+ * Server-side auth guards.
+ * requireUser() verifies the ID token; requireRole() restricts roles.
+ * Used at the top of every protected API route.
+ */
+
 import { NextResponse } from "next/server";
 import type { DocumentData } from "firebase-admin/firestore";
 

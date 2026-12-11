@@ -1,3 +1,9 @@
+/**
+ * Shared formatting helpers.
+ * batchContextLabel() -> "batch · branch · sem · section".
+ * cleanSectionLabel() removes duplicated prefixes from section names.
+ */
+
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 

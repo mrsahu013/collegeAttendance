@@ -1,3 +1,8 @@
+/**
+ * Danger-zone workspace reset - deletes all non-admin data.
+ * Guarded by typed confirmation on the client and role check here.
+ */
+
 import { NextResponse } from "next/server";
 
 import { handleApiError, requireRole, requireUser } from "@/lib/server/auth";

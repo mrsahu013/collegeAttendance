@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * Realtime Firestore hooks.
+ * useLiveQuery() subscribes to a query; useLiveDoc() to one document.
+ * Components using these re-render automatically on data changes.
+ */
 import * as React from "react";
 import {
   onSnapshot,

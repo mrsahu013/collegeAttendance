@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * Student dashboard data hook.
+ * Loads student, section, live class semester, branch code and attendance.
+ * Semester filter is applied in useMemo to avoid stale data in the mapper.
+ */
 import { useMemo } from "react";
 import {
   collection,
@@ -64,6 +70,8 @@ export function useStudentData(user: SessionUser | null) {
   );
   const branchCode = branchLive.data ?? "";
 
+  // Filter by semester in useMemo, never inside the row mapper,
+  // otherwise stale records can disappear from the list.
   const currentSemester = classLive.data?.semester ?? 1;
   const attendanceQuery = useMemo(
     () =>

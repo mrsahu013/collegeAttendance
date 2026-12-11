@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Parent dashboard (read-only).
+ * Shows the linked child's attendance and summary; no edit controls.
+ */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {

@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * HOD dashboard data hook.
+ * Loads branch-wide sections/classes/teachers/students/attendance.
+ * Page-level scoped* values narrow this by the selected semester.
+ */
 import { useMemo } from "react";
 import { collection, limit, query, where } from "firebase/firestore";
 

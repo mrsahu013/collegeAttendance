@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * Super Admin dashboard (tabbed single page).
+ * Manages colleges, branches, HODs, all accounts, activity feed,
+ * and the guarded workspace reset.
+ */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {

@@ -1,3 +1,7 @@
+/**
+ * Classes API - create/update class with semester.
+ */
+
 import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";

@@ -1,3 +1,10 @@
+/**
+ * Navigation configuration.
+ * Defines sidebar groups and tab links for every role.
+ * Tab links use ?tab=... query on the same dashboard page.
+ * Also defines accountNav: /profile, /settings, /change-password.
+ */
+
 import {
   Activity,
   BookOpen,

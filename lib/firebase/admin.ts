@@ -1,3 +1,8 @@
+/**
+ * Server-side Firebase Admin initialization.
+ * Uses FIREBASE_SERVICE_ACCOUNT; trusted writes only (API routes).
+ */
+
 import { cert, getApps, initializeApp, type App, type ServiceAccount } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";

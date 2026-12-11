@@ -1,3 +1,9 @@
+/**
+ * Pure mapper functions: Firestore data -> typed app objects.
+ * Keep filtering/percentage logic here (or in useMemo) rather than
+ * inside a row loop, to avoid stale-semester bugs.
+ */
+
 import type { DocumentData } from "firebase/firestore";
 
 import { inferActivityCategory } from "@/lib/activity";

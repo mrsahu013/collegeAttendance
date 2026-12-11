@@ -1,5 +1,13 @@
 "use client";
 
+
+/**
+ * Home page (public).
+ * Purpose: loading splash that redirects based on auth state.
+ * - Signed in  -> roleHome[user.role] (admin/hod/tg/cr/student/parent)
+ * - Signed out -> /login
+ * Note: all real UI lives in the role dashboards, not here.
+ */
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";

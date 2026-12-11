@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * TG attendance detail (read-only) + Excel export.
+ * Same structure as the HOD detail page, from the TG perspective.
+ */
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { collection, doc, query, where } from "firebase/firestore";

@@ -1,5 +1,13 @@
 "use client";
 
+
+/**
+ * Global auth/session provider.
+ * - Listens to Firebase Auth (onAuthStateChanged).
+ * - Loads the matching users/{uid} profile and maps it to SessionUser.
+ * - Exposes user, loading, refreshProfile(), logout().
+ * Consumed by: every page, apiFetch(), DashboardLayout.
+ */
 import * as React from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";

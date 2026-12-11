@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * CR dashboard data hook.
+ * Supplies section, students, today's attendance, history, range and
+ * semester from the live class document.
+ */
 import { useMemo } from "react";
 import {
   collection,

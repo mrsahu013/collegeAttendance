@@ -1,5 +1,13 @@
 "use client";
 
+
+/**
+ * Auth guard + shell for all protected dashboard routes.
+ * Runs before every /admin, /hod, /tg, /cr, /student, /parent page.
+ * Rules: no user -> /login; wrong role -> own roleHome;
+ *        mustChangePassword -> /change-password.
+ * Renders DashboardShell (sidebar/topbar) when access is allowed.
+ */
 import { Suspense, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Fingerprint, Loader2 } from "lucide-react";

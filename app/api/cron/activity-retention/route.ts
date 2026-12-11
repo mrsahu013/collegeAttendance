@@ -1,3 +1,7 @@
+/**
+ * Scheduled job - prunes old activity logs.
+ */
+
 import { NextResponse } from "next/server";
 
 import { handleApiError } from "@/lib/server/auth";

@@ -1,3 +1,8 @@
+/**
+ * Core TypeScript types shared by client and server.
+ * Role, SessionUser, Student, Section, AttendanceDoc, etc.
+ */
+
 export type Role = "admin" | "hod" | "tg" | "cr" | "student" | "parent";
 
 export type AccountStatus = "active" | "inactive";

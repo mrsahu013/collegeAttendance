@@ -1,3 +1,9 @@
+/**
+ * Organization lookup helpers.
+ * getSectionContext() resolves section -> class -> branch/batch/semester.
+ * Returns classDoc so callers can reuse it instead of re-fetching.
+ */
+
 import type { DocumentData } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";

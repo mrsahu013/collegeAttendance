@@ -1,3 +1,9 @@
+/**
+ * Account/student creation engine.
+ * Handles username reservation, batch persistence, password rules,
+ * TG batch inheritance, and skipping counter update on reused numbers.
+ */
+
 import type { UserRecord } from "firebase-admin/auth";
 import { FieldValue } from "firebase-admin/firestore";
 

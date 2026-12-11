@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Admin dashboard data hook.
+ * Loads colleges, branches, classes, sections, students, users, activity.
+ */
 import { useMemo } from "react";
 import {
   collection,

@@ -1,3 +1,9 @@
+/**
+ * Generated-username engine.
+ * Preferred path: college+role+3-digit counter, checked in batches.
+ * Fallback: random free 001-999 WITHOUT updating the counter (reused).
+ */
+
 import { FieldPath } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
@@ -66,6 +72,11 @@ async function firstFreeNumber(
  * 001–999 only; no 4-digit usernames. When the counter has passed 999 we try
  * random numbers, checking `usernames/{username}` in batches, until a deleted
  * or otherwise free number is found. The counter is never changed by that path.
+ */
+/**
+ * Try a batch of sequential candidates first (fast, predictable).
+ * If the whole 001-999 range is taken, pick a random free number and
+ * mark it `reused` so the counter is NOT advanced.
  */
 export async function getNextUsername(input: UsernameInput) {
   const prefix = await resolvePrefix(input);

@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * TG dashboard data hook.
+ * Data is scoped to the TG's ASSIGNED sections only (branch-wide
+ * semester caused a bug where assigned attendance was hidden).
+ */
 import { useMemo } from "react";
 import { collection, doc, limit, query, where } from "firebase/firestore";
 

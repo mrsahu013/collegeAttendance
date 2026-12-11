@@ -1,3 +1,7 @@
+/**
+ * Scheduled job - refreshes low-attendance notifications.
+ */
+
 import { NextResponse } from "next/server";
 
 import { handleApiError } from "@/lib/server/auth";

@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * Student dashboard (read-only).
+ * Shows personal attendance, calendar, records and reports.
+ * Batch and semester come from student/class data.
+ */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {

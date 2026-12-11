@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * HOD attendance detail (read-only) + Excel export.
+ * Route param id is the attendance doc id (sectionId_date[_periodId]).
+ * Late is counted as present in the summary/export.
+ */
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { collection, doc, query, where } from "firebase/firestore";

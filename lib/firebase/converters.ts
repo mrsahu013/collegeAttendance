@@ -1,3 +1,9 @@
+/**
+ * Firestore document -> app type mapping.
+ * toSessionUser() builds the SessionUser stored in auth context.
+ * Important: batch must be mapped here or Profile page shows blank Batch.
+ */
+
 import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 
 import type { Role, SessionUser, UserProfile } from "@/lib/types";
@@ -89,6 +95,7 @@ export function toSessionUser(uid: string, data: DocumentData): SessionUser {
     linkedStudentId: data.linkedStudentId ?? undefined,
     linkedStudentName: data.linkedStudentName ?? undefined,
     rollNumber: data.rollNumber ?? undefined,
+    // Batch must be mapped here or the Profile page shows a blank Batch.
     batch: data.batch ? String(data.batch) : undefined,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,

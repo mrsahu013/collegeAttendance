@@ -1,5 +1,13 @@
 "use client";
 
+
+/**
+ * HOD dashboard (tabbed single page).
+ * Tabs: overview, teachers, students, classes, student-attendance,
+ *       reports, archive.
+ * The semester toggle scopes the whole page via scoped* values.
+ * Archive tab supports overall totals, Excel export and server delete.
+ */
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -165,6 +173,7 @@ export default function HodPage() {
     if (tab === "archive") void loadArchive();
   }, [tab, loadArchive]);
 
+  // Server-side delete: HOD is branch-scoped by the API, not just the UI.
   const deleteArchiveGroup = async (row: ArchiveOverall) => {
     try {
       const result = await apiFetch<{ deleted: number }>("/api/attendance/archive", {
@@ -180,7 +189,9 @@ export default function HodPage() {
     }
   };
 
-    const sortedSections = React.useMemo(() => {
+    // scoped* values below narrow every section/class/student/teacher
+  // to the selected semester, so the toggle affects the WHOLE page.
+  const sortedSections = React.useMemo(() => {
     const sem = (classId: string) => {
       const cls = classes.find((c) => c.id === classId);
       return cls ? cls.semester : 99;

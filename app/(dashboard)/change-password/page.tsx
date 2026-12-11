@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Forced password-change screen.
+ * After success, refreshes profile and redirects to role home.
+ */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2 } from "lucide-react";

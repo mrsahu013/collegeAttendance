@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Profile page - displays the current SessionUser fields.
+ * Batch appears because toSessionUser() maps users/{uid}.batch.
+ */
 import { Mail, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/dashboard/page-header";

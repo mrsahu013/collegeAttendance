@@ -1,3 +1,9 @@
+/**
+ * Accounts API - create/update/delete/reset staff and student accounts.
+ * Delegates to lib/server/accounts.ts for username + batch logic.
+ * Role checks happen via requireUser/requireRole.
+ */
+
 import { NextResponse } from "next/server";
 
 import {

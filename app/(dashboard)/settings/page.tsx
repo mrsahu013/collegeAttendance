@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Settings page - theme, password change, sign out.
+ * Password update posts to /api/account/password.
+ */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2, LogOut } from "lucide-react";

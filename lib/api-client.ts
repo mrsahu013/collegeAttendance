@@ -1,5 +1,11 @@
 "use client";
 
+
+/**
+ * API helper used by all client pages.
+ * Adds the Firebase ID token as Authorization header, parses JSON,
+ * and throws a readable Error when the server returns a failure.
+ */
 import { auth } from "@/lib/firebase/client";
 
 async function authHeaders() {

@@ -1,3 +1,8 @@
+/**
+ * Browser-side Firebase initialization (Auth + Firestore).
+ * Public config values come from NEXT_PUBLIC_FIREBASE_* env vars.
+ */
+
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";

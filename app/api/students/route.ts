@@ -1,3 +1,7 @@
+/**
+ * Student records API (create, update, delete) used by Admin/HOD/TG.
+ */
+
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import type { DocumentData } from "firebase-admin/firestore";

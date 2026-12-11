@@ -1,3 +1,7 @@
+/**
+ * Activity feed API - Admin reads platform audit events.
+ */
+
 import { NextResponse } from "next/server";
 
 import {
