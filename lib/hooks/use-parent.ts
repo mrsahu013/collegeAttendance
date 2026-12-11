@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-parent.ts
+ */
 import { useMemo } from "react";
 import { collection, doc, limit, query, where } from "firebase/firestore";
 

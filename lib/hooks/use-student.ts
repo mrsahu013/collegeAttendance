@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-student.ts
+ */
 /**
  * Student dashboard data hook.
  * Loads student, section, live class semester, branch code and attendance.
@@ -21,6 +26,7 @@ import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
 import { mapAttendance, mapSection, mapStudent } from "./mappers";
 
+// React hook `useStudentData` (state/lifecycle logic).
 export function useStudentData(user: SessionUser | null) {
   const studentQuery = useMemo(
     () =>

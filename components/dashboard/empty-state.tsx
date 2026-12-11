@@ -1,7 +1,13 @@
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/empty-state.tsx
+ */
+
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `EmptyState`.
 export function EmptyState({
   icon: Icon,
   title,

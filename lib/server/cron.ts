@@ -1,3 +1,8 @@
+/**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/cron.ts
+ */
+
 import { ApiError } from "./auth";
 
 /** Vercel cron calls use `Authorization: Bearer $CRON_SECRET`. */

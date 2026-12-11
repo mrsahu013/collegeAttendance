@@ -1,10 +1,16 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/avatar.tsx
+ */
 import * as React from "react";
 import * as AvatarPrimitive from "@radix-ui/react-avatar";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Avatar`.
 function Avatar({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Root>) {
   return (
     <AvatarPrimitive.Root
@@ -15,6 +21,7 @@ function Avatar({ className, ...props }: React.ComponentProps<typeof AvatarPrimi
   );
 }
 
+// Helper function `AvatarImage`.
 function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
   return (
     <AvatarPrimitive.Image
@@ -25,6 +32,7 @@ function AvatarImage({ className, ...props }: React.ComponentProps<typeof Avatar
   );
 }
 
+// Helper function `AvatarFallback`.
 function AvatarFallback({
   className,
   ...props

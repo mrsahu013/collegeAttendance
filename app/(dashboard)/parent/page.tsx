@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/parent/page.tsx
+ */
 /**
  * Parent dashboard (read-only).
  * Shows the linked child's attendance and summary; no edit controls.
@@ -41,6 +46,7 @@ const statusLabel: Record<AttendanceStatus, string> = {
   unmarked: "Unmarked",
 };
 
+// Helper function `ParentPage`.
 export default function ParentPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";

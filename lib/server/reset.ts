@@ -1,3 +1,8 @@
+/**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/reset.ts
+ */
+
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { logActivity } from "@/lib/server/auth";
 
@@ -18,6 +23,7 @@ const DATA_COLLECTIONS = [
   "activity_logs",
 ];
 
+// Helper function `clearCollection`.
 async function clearCollection(name: string) {
   const db = adminDb();
   let deleted = 0;

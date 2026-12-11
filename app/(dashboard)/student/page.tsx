@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/student/page.tsx
+ */
 /**
  * Student dashboard (read-only).
  * Shows personal attendance, calendar, records and reports.
@@ -36,6 +41,7 @@ const statusMeta: Record<AttendanceStatus, { label: string; className: string }>
   unmarked: { label: "Unmarked", className: "bg-muted text-muted-foreground" },
 };
 
+// Helper function `StudentPage`.
 export default function StudentPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
@@ -212,6 +218,7 @@ export default function StudentPage() {
   );
 }
 
+// Helper function `StudentCalendar`.
 function StudentCalendar({ statuses }: { statuses: Map<string, AttendanceStatus> }) {
   const now = new Date();
   const [viewDate, setViewDate] = React.useState({ year: now.getFullYear(), month: now.getMonth() });
@@ -281,6 +288,7 @@ function StudentCalendar({ statuses }: { statuses: Map<string, AttendanceStatus>
   );
 }
 
+// Helper function `monthMatrixLabel`.
 function monthMatrixLabel(viewDate: { year: number; month: number }) {
   return new Date(viewDate.year, viewDate.month, 1).toLocaleDateString("en-IN", {
     month: "long",

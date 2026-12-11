@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Shared project module.
+ * File: components/hod/bulk-add-students.tsx
+ */
 import * as React from "react";
 import { Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -27,11 +32,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch } from "@/lib/api-client";
 import type { ClassRoom, Section } from "@/lib/types";
 
+// Helper function `classLabel`.
 export function classLabel(cls?: ClassRoom): string {
   if (!cls) return "Unknown class";
   return `${cls.name} · Sem ${cls.semester}`;
 }
 
+// Helper function `sectionLabel`.
 export function sectionLabel(section: Section, classes: ClassRoom[]): string {
   const cls = classes.find((c) => c.id === section.classId);
   const base = classLabel(cls);
@@ -43,6 +50,7 @@ interface StudentRow {
   rollNumber: string;
 }
 
+// Helper function `BulkAddStudentsDialog`.
 export function BulkAddStudentsDialog({
   open,
   onOpenChange,

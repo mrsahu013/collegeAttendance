@@ -1,3 +1,8 @@
+/**
+ * Developer note: Shared project module.
+ * File: lib/activity.ts
+ */
+
 import type { ActivityCategory } from "./types";
 
 /**
@@ -14,6 +19,7 @@ export function inferActivityCategory(action: string): ActivityCategory {
   return "user";
 }
 
+// Boolean check used for conditional logic: `isUserActivity`.
 export function isUserActivity(category: ActivityCategory) {
   return category === "user" || category === "structure";
 }

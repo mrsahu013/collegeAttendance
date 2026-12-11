@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-offline-attendance.ts
+ */
 import * as React from "react";
 
 import { apiFetch } from "@/lib/api-client";
@@ -15,6 +20,7 @@ export interface QueuedMarks {
   queuedAt: string;
 }
 
+// Helper function `readQueue`.
 function readQueue(): QueuedMarks[] {
   if (typeof window === "undefined") return [];
   try {
@@ -25,6 +31,7 @@ function readQueue(): QueuedMarks[] {
   }
 }
 
+// Helper function `writeQueue`.
 function writeQueue(items: QueuedMarks[]) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 }

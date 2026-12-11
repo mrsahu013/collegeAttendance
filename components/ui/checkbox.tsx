@@ -1,11 +1,17 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/checkbox.tsx
+ */
 import * as React from "react";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { CheckIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Checkbox`.
 function Checkbox({
   className,
   ...props

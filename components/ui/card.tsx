@@ -1,7 +1,13 @@
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/card.tsx
+ */
+
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Card`.
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -15,6 +21,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `CardHeader`.
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -28,6 +35,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `CardTitle`.
 function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -38,6 +46,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `CardDescription`.
 function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -48,6 +57,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `CardAction`.
 function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -58,12 +68,14 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `CardContent`.
 function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div data-slot="card-content" className={cn("px-6", className)} {...props} />
   );
 }
 
+// Helper function `CardFooter`.
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

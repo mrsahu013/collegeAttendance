@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/cron/weekly-reports/route.ts
+ */
+
+/**
  * Scheduled job - generates weekly branch reports every Monday.
  */
 
@@ -15,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 const DAY = 24 * 3600 * 1000;
 
+// Loader/getter: reads and returns data for `GET`.
 export async function GET(request: Request) {
   try {
     assertCron(request);

@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/layout.tsx
+ */
 /**
  * Auth guard + shell for all protected dashboard routes.
  * Runs before every /admin, /hod, /tg, /cr, /student, /parent page.
@@ -16,6 +21,7 @@ import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { roleHome, useAuth } from "@/lib/auth-context";
 import type { Role } from "@/lib/types";
 
+// Helper function `roleForPath`.
 const roleForPath = (pathname: string): Role | null => {
   if (pathname.startsWith("/admin")) return "admin";
   if (pathname.startsWith("/hod")) return "hod";
@@ -25,6 +31,7 @@ const roleForPath = (pathname: string): Role | null => {
   return null;
 };
 
+// Helper function `DashboardLayout`.
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const pathname = usePathname();

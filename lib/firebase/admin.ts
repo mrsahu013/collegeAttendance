@@ -1,4 +1,9 @@
 /**
+ * Developer note: Firebase client/admin utility (auth, Firestore, mapping).
+ * File: lib/firebase/admin.ts
+ */
+
+/**
  * Server-side Firebase Admin initialization.
  * Uses FIREBASE_SERVICE_ACCOUNT; trusted writes only (API routes).
  */
@@ -53,6 +58,7 @@ function parseServiceAccount(raw: string): ServiceAccount {
 
 let cachedApp: App | null = null;
 
+// Loader/getter: reads and returns data for `getAdminApp`.
 export function getAdminApp(): App {
   if (cachedApp) return cachedApp;
   if (getApps().length) {
@@ -69,5 +75,7 @@ export function getAdminApp(): App {
   return cachedApp;
 }
 
+// Helper function `adminAuth`.
 export const adminAuth = () => getAuth(getAdminApp());
+// Helper function `adminDb`.
 export const adminDb = () => getFirestore(getAdminApp());

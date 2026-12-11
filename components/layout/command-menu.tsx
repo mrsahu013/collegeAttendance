@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Layout/shell component (sidebar, topbar, nav).
+ * File: components/layout/command-menu.tsx
+ */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -16,6 +21,7 @@ import { accountNav, navItems } from "@/lib/nav";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
+// Helper function `CommandMenu`.
 export function CommandMenu() {
   const { user } = useAuth();
   const router = useRouter();

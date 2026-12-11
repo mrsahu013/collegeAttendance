@@ -1,10 +1,16 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/switch.tsx
+ */
 import * as React from "react";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Switch`.
 function Switch({
   className,
   ...props

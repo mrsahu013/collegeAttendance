@@ -1,3 +1,8 @@
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/stat-card.tsx
+ */
+
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +19,7 @@ const tones = {
 
 export type StatTone = keyof typeof tones;
 
+// Helper function `StatCard`.
 export function StatCard({
   label,
   value,

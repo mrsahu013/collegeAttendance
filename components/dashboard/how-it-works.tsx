@@ -1,3 +1,8 @@
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/how-it-works.tsx
+ */
+
 import {
   ClipboardCheck,
   FileBarChart,
@@ -45,6 +50,7 @@ const steps = [
   },
 ] as const;
 
+// Helper function `HowItWorks`.
 export function HowItWorks() {
   return (
     <Card className="overflow-hidden">

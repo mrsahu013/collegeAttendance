@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Shared project module.
+ * File: lib/api-client.ts
+ */
 /**
  * API helper used by all client pages.
  * Adds the Firebase ID token as Authorization header, parses JSON,

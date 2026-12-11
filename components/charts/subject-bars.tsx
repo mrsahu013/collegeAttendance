@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Chart component for dashboards.
+ * File: components/charts/subject-bars.tsx
+ */
 import {
   Bar,
   BarChart,
@@ -12,6 +17,7 @@ import {
 
 import type { SubjectAttendance } from "@/lib/types";
 
+// Helper function `SubjectBars`.
 export function SubjectBars({
   data,
   height = 260,

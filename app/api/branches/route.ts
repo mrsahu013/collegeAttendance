@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/branches/route.ts
+ */
+
+/**
  * Branches API - Admin campus setup.
  */
 
@@ -17,6 +22,7 @@ import { getCollege } from "@/lib/server/org";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// HTTP handler `POST` for this route.
 export async function POST(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -54,6 +60,7 @@ export async function POST(request: Request) {
   }
 }
 
+// HTTP handler `PATCH` for this route.
 export async function PATCH(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -90,6 +97,7 @@ export async function PATCH(request: Request) {
   }
 }
 
+// Mutation helper: `DELETE` performs a write/change.
 export async function DELETE(request: Request) {
   try {
     const caller = await requireUser(request);

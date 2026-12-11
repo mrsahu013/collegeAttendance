@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/accounts/route.ts
+ */
+
+/**
  * Accounts API - create/update/delete/reset staff and student accounts.
  * Delegates to lib/server/accounts.ts for username + batch logic.
  * Role checks happen via requireUser/requireRole.
@@ -19,6 +24,7 @@ import { handleApiError, requireUser } from "@/lib/server/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// HTTP handler `POST` for this route.
 export async function POST(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -30,6 +36,7 @@ export async function POST(request: Request) {
   }
 }
 
+// HTTP handler `PATCH` for this route.
 export async function PATCH(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -57,6 +64,7 @@ export async function PATCH(request: Request) {
   }
 }
 
+// Mutation helper: `DELETE` performs a write/change.
 export async function DELETE(request: Request) {
   try {
     const caller = await requireUser(request);

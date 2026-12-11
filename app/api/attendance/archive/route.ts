@@ -1,3 +1,8 @@
+/**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/attendance/archive/route.ts
+ */
+
 import { NextResponse } from "next/server";
 import type { DocumentData, Query } from "firebase-admin/firestore";
 

@@ -1,4 +1,9 @@
 /**
+ * Developer note: Shared project module.
+ * File: lib/nav.ts
+ */
+
+/**
  * Navigation configuration.
  * Defines sidebar groups and tab links for every role.
  * Tab links use ?tab=... query on the same dashboard page.
@@ -254,6 +259,7 @@ export const navGroups: Record<Role, NavGroup[]> = {
   ],
 };
 
+// Helper function `flatten`.
 function flatten(groups: NavGroup[]) {
   return groups.flatMap((group) => group.items);
 }

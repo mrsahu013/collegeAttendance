@@ -1,7 +1,13 @@
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/textarea.tsx
+ */
+
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Textarea`.
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea

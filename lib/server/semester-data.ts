@@ -1,9 +1,15 @@
+/**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/semester-data.ts
+ */
+
 import type { DocumentData } from "firebase-admin/firestore";
 
 import { adminDb } from "@/lib/firebase/admin";
 import { ApiError } from "@/lib/server/auth";
 import { semesterOfDoc } from "@/lib/semester";
 
+// Helper function `chunk`.
 function chunk<T>(items: T[], size: number) {
   const out: T[][] = [];
   for (let index = 0; index < items.length; index += size) {

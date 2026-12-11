@@ -1,3 +1,8 @@
+/**
+ * Developer note: Shared project module.
+ * File: lib/cr/attendance-image.ts
+ */
+
 import { formatISODate } from "@/lib/utils";
 
 export interface AttendanceStudentEntry {
@@ -18,12 +23,14 @@ export interface AttendanceImageData {
   absent: AttendanceStudentEntry[];
 }
 
+// Helper function `last3Digits`.
 export function last3Digits(rollNumber: string): string {
   const digits = (rollNumber ?? "").replace(/\D/g, "");
   const src = digits.length ? digits : (rollNumber ?? "");
   return src.slice(-3);
 }
 
+// Helper function `attendanceSummaryText`.
 export function attendanceSummaryText(data: AttendanceImageData): string {
   const lines: string[] = [
     `BRANCH: ${data.branchName?.trim() || "—"}`,
@@ -43,6 +50,7 @@ export function attendanceSummaryText(data: AttendanceImageData): string {
   return lines.join("\n");
 }
 
+// Helper function `wrap`.
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(" ");
   const lines: string[] = [];
@@ -60,6 +68,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines;
 }
 
+// Export/builder helper: `buildAttendanceImageJpeg` assembles an output artifact.
 export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promise<Blob> {
   const W = 1080;
   const pad = 48;
@@ -160,6 +169,7 @@ export async function buildAttendanceImageJpeg(data: AttendanceImageData): Promi
   });
 }
 
+// Export/builder helper: `downloadBlob` assembles an output artifact.
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

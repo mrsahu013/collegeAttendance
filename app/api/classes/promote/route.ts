@@ -1,3 +1,8 @@
+/**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/classes/promote/route.ts
+ */
+
 import { NextResponse } from "next/server";
 
 import { adminDb } from "@/lib/firebase/admin";

@@ -1,3 +1,8 @@
+/**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/usernames/preview/route.ts
+ */
+
 import { NextResponse } from "next/server";
 
 import { handleApiError, requireUser } from "@/lib/server/auth";

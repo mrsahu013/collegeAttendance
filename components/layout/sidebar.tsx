@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Layout/shell component (sidebar, topbar, nav).
+ * File: components/layout/sidebar.tsx
+ */
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -13,6 +18,7 @@ import { accountNav, navGroups, roleMeta, type NavItem } from "@/lib/nav";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
+// Boolean check used for conditional logic: `isActive`.
 function isActive(
   pathname: string,
   currentTab: string | null,
@@ -25,6 +31,7 @@ function isActive(
   return !currentTab || currentTab === "overview";
 }
 
+// Helper function `NavLinks`.
 function NavLinks({
   items,
   pathname,
@@ -69,6 +76,7 @@ function NavLinks({
   );
 }
 
+// Helper function `SidebarBody`.
 function SidebarBody({
   pathname,
   currentTab,
@@ -171,6 +179,7 @@ function SidebarBody({
   );
 }
 
+// Helper function `Sidebar`.
 export function Sidebar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -183,6 +192,7 @@ export function Sidebar() {
   );
 }
 
+// Helper function `MobileSidebar`.
 export function MobileSidebar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -209,6 +219,7 @@ export function MobileSidebar() {
   );
 }
 
+// Helper function `LogoutButton`.
 export function LogoutButton() {
   const { logout } = useAuth();
   const router = useRouter();

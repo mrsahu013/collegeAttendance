@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Chart component for dashboards.
+ * File: components/charts/attendance-trend.tsx
+ */
 import { useId } from "react";
 import {
   Area,
@@ -13,6 +18,7 @@ import {
 
 import type { TrendPoint } from "@/lib/types";
 
+// Helper function `AttendanceTrendChart`.
 export function AttendanceTrendChart({
   data,
   height = 280,

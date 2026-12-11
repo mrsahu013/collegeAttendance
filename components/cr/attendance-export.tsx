@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Shared project module.
+ * File: components/cr/attendance-export.tsx
+ */
 import * as React from "react";
 import { Copy, Download, Loader2, Share2 } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +17,7 @@ import {
   type AttendanceImageData,
 } from "@/lib/cr/attendance-image";
 
+// Helper function `AttendanceExport`.
 export function AttendanceExport({ data }: { data: AttendanceImageData }) {
   const [busy, setBusy] = React.useState<null | "download" | "copy" | "whatsapp">(null);
 

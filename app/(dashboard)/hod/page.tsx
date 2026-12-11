@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/hod/page.tsx
+ */
 /**
  * HOD dashboard (tabbed single page).
  * Tabs: overview, teachers, students, classes, student-attendance,
@@ -99,6 +104,7 @@ type ArchiveOverall = {
   archivedAt: ArchiveDoc["archivedAt"];
 };
 
+// Helper function `archiveTime`.
 function archiveTime(value: ArchiveDoc["archivedAt"]) {
   if (!value) return "—";
   if (typeof value === "string") return value.slice(0, 16).replace("T", " ");
@@ -106,6 +112,7 @@ function archiveTime(value: ArchiveDoc["archivedAt"]) {
   return "—";
 }
 
+// Helper function `HodPage`.
 export default function HodPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
@@ -1756,6 +1763,7 @@ const branchTgs = React.useMemo(
   );
 }
 
+// Helper function `EditClassDialog`.
 function EditClassDialog({
   classDoc,
   onOpenChange,
@@ -1831,6 +1839,7 @@ function EditClassDialog({
   );
 }
 
+// Mutation helper: `CreateSectionDialog` performs a write/change.
 function CreateSectionDialog({
   open,
   onOpenChange,
@@ -1890,6 +1899,7 @@ function CreateSectionDialog({
   );
 }
 
+// Mutation helper: `CreateStudentDialog` performs a write/change.
 function CreateStudentDialog({
   open,
   onOpenChange,
@@ -1981,6 +1991,7 @@ function CreateStudentDialog({
   );
 }
 
+// Mutation helper: `CreateTgDialog` performs a write/change.
 function CreateTgDialog({
   open,
   onOpenChange,

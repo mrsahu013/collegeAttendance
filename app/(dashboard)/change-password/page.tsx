@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/change-password/page.tsx
+ */
 /**
  * Forced password-change screen.
  * After success, refreshes profile and redirects to role home.
@@ -17,6 +22,7 @@ import { useAuth } from "@/lib/auth-context";
 import { roleHome } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api-client";
 
+// Helper function `ChangePasswordPage`.
 export default function ChangePasswordPage() {
   const { user, refreshProfile } = useAuth();
   const router = useRouter();

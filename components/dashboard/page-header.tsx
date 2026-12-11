@@ -1,5 +1,11 @@
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/page-header.tsx
+ */
+
 import { cn } from "@/lib/utils";
 
+// Helper function `PageHeader`.
 export function PageHeader({
   eyebrow,
   title,

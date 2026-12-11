@@ -1,4 +1,9 @@
 /**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/mappers.ts
+ */
+
+/**
  * Pure mapper functions: Firestore data -> typed app objects.
  * Keep filtering/percentage logic here (or in useMemo) rather than
  * inside a row loop, to avoid stale-semester bugs.
@@ -25,6 +30,7 @@ import type {
 } from "@/lib/types";
 import { timeAgo, toDate } from "@/lib/firebase/converters";
 
+// Helper function `summarize`.
 export function summarize(records: AttendanceRecords): AttendanceSummary {
   const summary: AttendanceSummary = {
     present: 0,
@@ -40,6 +46,7 @@ export function summarize(records: AttendanceRecords): AttendanceSummary {
   return summary;
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapCollege`.
 export function mapCollege(id: string, data: DocumentData): College {
   return {
     id,
@@ -51,6 +58,7 @@ export function mapCollege(id: string, data: DocumentData): College {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapBranch`.
 export function mapBranch(id: string, data: DocumentData): Branch {
   return {
     id,
@@ -65,6 +73,7 @@ export function mapBranch(id: string, data: DocumentData): Branch {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapClass`.
 export function mapClass(id: string, data: DocumentData): ClassRoom {
   return {
     id,
@@ -78,6 +87,7 @@ export function mapClass(id: string, data: DocumentData): ClassRoom {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapSection`.
 export function mapSection(id: string, data: DocumentData): Section {
   return {
     id,
@@ -95,6 +105,7 @@ export function mapSection(id: string, data: DocumentData): Section {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapPeriod`.
 export function mapPeriod(id: string, data: DocumentData): Period {
   return {
     id,
@@ -109,6 +120,7 @@ export function mapPeriod(id: string, data: DocumentData): Period {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapStudent`.
 export function mapStudent(id: string, data: DocumentData): Student {
   return {
     id,
@@ -127,6 +139,7 @@ export function mapStudent(id: string, data: DocumentData): Student {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapUser`.
 export function mapUser(uid: string, data: DocumentData): UserProfile {
   return {
     uid,
@@ -152,6 +165,7 @@ export function mapUser(uid: string, data: DocumentData): UserProfile {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapAttendance`.
 export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
   const records = (data.records ?? {}) as AttendanceRecords;
   return {
@@ -175,6 +189,7 @@ export function mapAttendance(id: string, data: DocumentData): AttendanceDoc {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapHistory`.
 export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEntry {
   return {
     id,
@@ -192,6 +207,7 @@ export function mapHistory(id: string, data: DocumentData): AttendanceHistoryEnt
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapActivity`.
 export function mapActivity(id: string, data: DocumentData): ActivityItem {
   const tone = data.tone as ActivityItem["tone"];
   const action = String(data.action ?? "");
@@ -212,6 +228,7 @@ export function mapActivity(id: string, data: DocumentData): ActivityItem {
   };
 }
 
+// Mapper/formatter: converts data into a display or app shape: `mapWeeklyReport`.
 export function mapWeeklyReport(id: string, data: DocumentData): WeeklyReport {
   return {
     id,
@@ -226,12 +243,14 @@ export function mapWeeklyReport(id: string, data: DocumentData): WeeklyReport {
   };
 }
 
+// Helper function `percentage`.
 export function percentage(summary: AttendanceSummary) {
   const marked = summary.present + summary.absent + summary.late;
   if (!marked) return 0;
   return Math.round(((summary.present + summary.late) / marked) * 100);
 }
 
+// Helper function `studentPercentage`.
 export function studentPercentage(records: AttendanceStatus[]) {
   const marked = records.filter((status) => status !== "unmarked");
   if (!marked.length) return 0;

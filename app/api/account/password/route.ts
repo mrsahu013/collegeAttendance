@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/account/password/route.ts
+ */
+
+/**
  * Password change endpoint used by Settings and Change-password pages.
  */
 
@@ -14,6 +19,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// HTTP handler `POST` for this route.
 export async function POST(request: Request) {
   try {
     const caller = await requireUser(request);

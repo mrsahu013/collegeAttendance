@@ -1,4 +1,9 @@
 /**
+ * Developer note: Firebase client/admin utility (auth, Firestore, mapping).
+ * File: lib/firebase/converters.ts
+ */
+
+/**
  * Firestore document -> app type mapping.
  * toSessionUser() builds the SessionUser stored in auth context.
  * Important: batch must be mapped here or Profile page shows blank Batch.
@@ -115,6 +120,7 @@ export function toSessionUser(uid: string, data: DocumentData): SessionUser {
   return profile;
 }
 
+// Helper function `docToStudent`.
 export function docToStudent(snap: QueryDocumentSnapshot<DocumentData>) {
   const data = snap.data();
   return {

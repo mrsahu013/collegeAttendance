@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/attendance/route.ts
+ */
+
+/**
  * POST /api/attendance - the critical attendance save endpoint.
  * 1. requireUser + role check.
  * 2. Validate time window and section/class context.
@@ -39,6 +44,7 @@ function summarize(records: Record<string, AttendanceStatus>) {
   return summary;
 }
 
+// HTTP handler `POST` for this route.
 export async function POST(request: Request) {
   // Verify caller and role before touching any data.
   try {

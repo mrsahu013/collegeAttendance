@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: App route / root layout file.
+ * File: app/login/page.tsx
+ */
 /**
  * Login page (public).
  * Flow:
@@ -47,6 +52,7 @@ const features = [
   "Attendance history",
 ];
 
+// Helper function `LoginPage`.
 export default function LoginPage() {
   const { user, loading, login } = useAuth();
   const router = useRouter();

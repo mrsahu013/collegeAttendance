@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/accounts/bulk/route.ts
+ */
+
+/**
  * Bulk account operations (create/delete many accounts in one request).
  */
 
@@ -23,6 +28,7 @@ export const dynamic = "force-dynamic";
 const ACTIONS = ["activate", "deactivate", "delete", "resetPassword"] as const;
 type BulkAction = (typeof ACTIONS)[number];
 
+// HTTP handler `POST` for this route.
 export async function POST(request: Request) {
   try {
     const caller = await requireUser(request);

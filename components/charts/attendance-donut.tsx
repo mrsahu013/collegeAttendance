@@ -1,7 +1,13 @@
 "use client";
 
+
+/**
+ * Developer note: Chart component for dashboards.
+ * File: components/charts/attendance-donut.tsx
+ */
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
+// Helper function `AttendanceDonut`.
 export function AttendanceDonut({
   data,
   total,

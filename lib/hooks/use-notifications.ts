@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-notifications.ts
+ */
 import { useMemo } from "react";
 import { collection, limit, query, where } from "firebase/firestore";
 
@@ -8,6 +13,7 @@ import { useLiveQuery } from "@/lib/firebase/hooks";
 import type { SessionUser } from "@/lib/types";
 import { timeAgo, toDate } from "@/lib/firebase/converters";
 
+// React hook `useNotifications` (state/lifecycle logic).
 export function useNotifications(user: SessionUser | null) {
   const q = useMemo(
     () =>

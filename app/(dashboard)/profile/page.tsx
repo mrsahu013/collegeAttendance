@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/profile/page.tsx
+ */
 /**
  * Profile page - displays the current SessionUser fields.
  * Batch appears because toSessionUser() maps users/{uid}.batch.
@@ -12,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAuth } from "@/lib/auth-context";
 import { cleanSectionLabel } from "@/lib/utils";
 
+// Helper function `ProfilePage`.
 export default function ProfilePage() {
   const { user } = useAuth();
 

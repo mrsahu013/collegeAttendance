@@ -1,4 +1,9 @@
 /**
+ * Developer note: Shared project module.
+ * File: lib/types.ts
+ */
+
+/**
  * Core TypeScript types shared by client and server.
  * Role, SessionUser, Student, Section, AttendanceDoc, etc.
  */

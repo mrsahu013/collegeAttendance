@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/create-student-dialog.tsx
+ */
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +31,7 @@ import { apiFetch } from "@/lib/api-client";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
 import type { Section } from "@/lib/types";
 
+// Mutation helper: `CreateStudentDialog` performs a write/change.
 export function CreateStudentDialog({
   open,
   onOpenChange,
@@ -114,6 +120,7 @@ export function CreateStudentDialog({
   );
 }
 
+// Mutation helper: `CreateCrDialog` performs a write/change.
 export function CreateCrDialog({
   open,
   onOpenChange,

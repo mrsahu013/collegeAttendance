@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Chart component for dashboards.
+ * File: components/charts/branch-bars.tsx
+ */
 import {
   Bar,
   BarChart,
@@ -19,6 +24,7 @@ const palette = [
   "var(--chart-5)",
 ];
 
+// Helper function `BranchBars`.
 export function BranchBars({
   data,
   height = 280,

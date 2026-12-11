@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/settings/page.tsx
+ */
 /**
  * Settings page - theme, password change, sign out.
  * Password update posts to /api/account/password.
@@ -19,6 +24,7 @@ import { useAuth } from "@/lib/auth-context";
 import { apiFetch } from "@/lib/api-client";
 import { useTheme } from "next-themes";
 
+// Helper function `SettingsPage`.
 export default function SettingsPage() {
   const { user, logout, refreshProfile } = useAuth();
   const router = useRouter();

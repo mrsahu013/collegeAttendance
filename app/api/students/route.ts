@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/students/route.ts
+ */
+
+/**
  * Student records API (create, update, delete) used by Admin/HOD/TG.
  */
 
@@ -23,6 +28,7 @@ import type { UserProfile } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Loader/getter: reads and returns data for `loadManagedStudent`.
 async function loadManagedStudent(caller: UserProfile, studentId: string) {
   const db = adminDb();
   const snap = await db.doc(`students/${studentId}`).get();
@@ -44,6 +50,7 @@ async function loadManagedStudent(caller: UserProfile, studentId: string) {
   return { student, section, studentId };
 }
 
+// HTTP handler `PATCH` for this route.
 export async function PATCH(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -137,6 +144,7 @@ export async function PATCH(request: Request) {
   }
 }
 
+// Mutation helper: `DELETE` performs a write/change.
 export async function DELETE(request: Request) {
   try {
     const caller = await requireUser(request);

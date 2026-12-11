@@ -1,23 +1,32 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/select.tsx
+ */
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Select`.
 function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />;
 }
 
+// Helper function `SelectGroup`.
 function SelectGroup({ ...props }: React.ComponentProps<typeof SelectPrimitive.Group>) {
   return <SelectPrimitive.Group data-slot="select-group" {...props} />;
 }
 
+// Helper function `SelectValue`.
 function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
 
+// Helper function `SelectTrigger`.
 function SelectTrigger({
   className,
   children,
@@ -40,6 +49,7 @@ function SelectTrigger({
   );
 }
 
+// Helper function `SelectContent`.
 function SelectContent({
   className,
   children,
@@ -79,6 +89,7 @@ function SelectContent({
   );
 }
 
+// Helper function `SelectLabel`.
 function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>) {
   return (
     <SelectPrimitive.Label
@@ -89,6 +100,7 @@ function SelectLabel({ className, ...props }: React.ComponentProps<typeof Select
   );
 }
 
+// Helper function `SelectItem`.
 function SelectItem({
   className,
   children,
@@ -113,6 +125,7 @@ function SelectItem({
   );
 }
 
+// Helper function `SelectSeparator`.
 function SelectSeparator({
   className,
   ...props

@@ -1,3 +1,8 @@
+/**
+ * Developer note: Shared project module.
+ * File: lib/semester.ts
+ */
+
 /** Semester helpers shared by dashboards, exports and the API. */
 export function semesterOfSection(
   sectionId: string,
@@ -9,6 +14,7 @@ export function semesterOfSection(
   return cls?.semester ?? 1;
 }
 
+// Helper function `semesterOfDoc`.
 export function semesterOfDoc(
   doc: { sectionId?: string; semester?: number },
   sections: Array<{ id: string; classId: string }>,

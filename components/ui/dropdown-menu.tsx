@@ -1,23 +1,31 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/dropdown-menu.tsx
+ */
 import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { CheckIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `DropdownMenu`.
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
+// Helper function `DropdownMenuTrigger`.
 function DropdownMenuTrigger({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
   return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
+// Helper function `DropdownMenuContent`.
 function DropdownMenuContent({
   className,
   sideOffset = 4,
@@ -38,6 +46,7 @@ function DropdownMenuContent({
   );
 }
 
+// Helper function `DropdownMenuItem`.
 function DropdownMenuItem({
   className,
   inset,
@@ -56,6 +65,7 @@ function DropdownMenuItem({
   );
 }
 
+// Helper function `DropdownMenuCheckboxItem`.
 function DropdownMenuCheckboxItem({
   className,
   children,
@@ -82,6 +92,7 @@ function DropdownMenuCheckboxItem({
   );
 }
 
+// Helper function `DropdownMenuLabel`.
 function DropdownMenuLabel({
   className,
   inset,
@@ -97,6 +108,7 @@ function DropdownMenuLabel({
   );
 }
 
+// Helper function `DropdownMenuSeparator`.
 function DropdownMenuSeparator({
   className,
   ...props

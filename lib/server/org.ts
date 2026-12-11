@@ -1,4 +1,9 @@
 /**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/org.ts
+ */
+
+/**
  * Organization lookup helpers.
  * getSectionContext() resolves section -> class -> branch/batch/semester.
  * Returns classDoc so callers can reuse it instead of re-fetching.
@@ -24,30 +29,35 @@ export interface OrgContext {
   section: DocumentData;
 }
 
+// Loader/getter: reads and returns data for `getCollege`.
 export async function getCollege(collegeId: string) {
   const snap = await adminDb().doc(`colleges/${collegeId}`).get();
   if (!snap.exists) throw new ApiError("College not found.", 404);
   return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
 }
 
+// Loader/getter: reads and returns data for `getBranch`.
 export async function getBranch(branchId: string) {
   const snap = await adminDb().doc(`branches/${branchId}`).get();
   if (!snap.exists) throw new ApiError("Branch not found.", 404);
   return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
 }
 
+// Loader/getter: reads and returns data for `getSection`.
 export async function getSection(sectionId: string) {
   const snap = await adminDb().doc(`sections/${sectionId}`).get();
   if (!snap.exists) throw new ApiError("Section not found.", 404);
   return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
 }
 
+// Loader/getter: reads and returns data for `getClass`.
 export async function getClass(classId: string) {
   const snap = await adminDb().doc(`classes/${classId}`).get();
   if (!snap.exists) throw new ApiError("Class not found.", 404);
   return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
 }
 
+// Loader/getter: reads and returns data for `getSectionContext`.
 export async function getSectionContext(sectionId: string): Promise<OrgContext> {
   const section = await getSection(sectionId);
   const [classDoc, branch, college] = await Promise.all([
@@ -78,6 +88,7 @@ export async function getSectionContext(sectionId: string): Promise<OrgContext> 
   };
 }
 
+// Loader/getter: reads and returns data for `getBranchContext`.
 export async function getBranchContext(branchId: string) {
   const branch = await getBranch(branchId);
   const college = await getCollege(String(branch.collegeId));

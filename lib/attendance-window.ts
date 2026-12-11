@@ -1,4 +1,9 @@
 /**
+ * Developer note: Shared project module.
+ * File: lib/attendance-window.ts
+ */
+
+/**
  * Attendance window (Asia/Kolkata): 08:00 – 15:00, current day only.
  * Shared by the CR UI and the API so the rule cannot be bypassed.
  */

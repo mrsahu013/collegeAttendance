@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: App route / root layout file.
+ * File: app/page.tsx
+ */
 /**
  * Home page (public).
  * Purpose: loading splash that redirects based on auth state.
@@ -14,6 +19,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { roleHome, useAuth } from "@/lib/auth-context";
 
+// Helper function `HomePage`.
 export default function HomePage() {
   const { user, loading } = useAuth();
   const router = useRouter();

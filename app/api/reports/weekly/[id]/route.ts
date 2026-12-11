@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/reports/weekly/[id]/route.ts
+ */
+
+/**
  * Weekly report download endpoint for HOD reports tab.
  */
 
@@ -11,6 +16,7 @@ import { ApiError, handleApiError, requireRole, requireUser } from "@/lib/server
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Loader/getter: reads and returns data for `GET`.
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

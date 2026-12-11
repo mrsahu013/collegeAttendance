@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/hod/attendance/[id]/page.tsx
+ */
 /**
  * HOD attendance detail (read-only) + Excel export.
  * Route param id is the attendance doc id (sectionId_date[_periodId]).
@@ -22,6 +27,7 @@ import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
 import { mapAttendance, mapSection, mapStudent } from "@/lib/hooks/mappers";
 import type { AttendanceStatus } from "@/lib/types";
 
+// Helper function `HodAttendanceDetailPage`.
 export default function HodAttendanceDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -181,6 +187,7 @@ export default function HodAttendanceDetailPage() {
   );
 }
 
+// Helper function `Stat`.
 function Stat({ label, value, className, icon }: { label: string; value: number; className?: string; icon?: React.ReactNode }) {
   return (
     <div className="rounded-lg border p-3">

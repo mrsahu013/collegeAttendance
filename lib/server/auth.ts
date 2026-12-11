@@ -1,4 +1,9 @@
 /**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/auth.ts
+ */
+
+/**
  * Server-side auth guards.
  * requireUser() verifies the ID token; requireRole() restricts roles.
  * Used at the top of every protected API route.
@@ -21,6 +26,7 @@ export class ApiError extends Error {
   }
 }
 
+// Event handler: responds to UI action `handleApiError`.
 export function handleApiError(error: unknown) {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
@@ -31,6 +37,7 @@ export function handleApiError(error: unknown) {
   return NextResponse.json({ error: message }, { status: 500 });
 }
 
+// Helper function `normalizeUsername`.
 export function normalizeUsername(value: unknown) {
   return String(value ?? "")
     .trim()
@@ -38,15 +45,18 @@ export function normalizeUsername(value: unknown) {
     .replace(/\s+/g, "");
 }
 
+// Boolean check used for conditional logic: `isValidUsername`.
 export function isValidUsername(username: string) {
   return /^[a-z0-9][a-z0-9._-]{1,29}$/.test(username);
 }
 
+// Helper function `loginEmailFor`.
 export function loginEmailFor(username: string) {
   const domain = (process.env.LOGIN_EMAIL_DOMAIN ?? "sahu.invalid").trim().replace(/^@/, "");
   return `${username}@${domain}`;
 }
 
+// Helper function `assertPassword`.
 export function assertPassword(password: string) {
   if (password.length < 6) {
     throw new ApiError("Password must be at least 6 characters.");
@@ -56,6 +66,7 @@ export function assertPassword(password: string) {
   }
 }
 
+// Helper function `assertText`.
 export function assertText(value: unknown, label: string, max = 120) {
   const text = String(value ?? "").trim();
   if (!text) throw new ApiError(`${label} is required.`);
@@ -63,6 +74,7 @@ export function assertText(value: unknown, label: string, max = 120) {
   return text;
 }
 
+// Helper function `requireUser`.
 export async function requireUser(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   if (!header.startsWith("Bearer ")) {
@@ -91,12 +103,14 @@ export async function requireUser(request: Request) {
   return { uid, profile };
 }
 
+// Helper function `requireRole`.
 export function requireRole(profile: UserProfile, roles: Role[]) {
   if (!roles.includes(profile.role)) {
     throw new ApiError("You do not have permission for this action.", 403);
   }
 }
 
+// Helper function `logActivity`.
 export async function logActivity(input: {
   actorUid: string;
   actorName: string;

@@ -1,8 +1,14 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/sonner.tsx
+ */
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+// Mapper/formatter: converts data into a display or app shape: `Toaster`.
 function Toaster({ ...props }: ToasterProps) {
   const { theme = "system" } = useTheme();
 

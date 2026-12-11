@@ -1,4 +1,9 @@
 /**
+ * Developer note: Firebase client/admin utility (auth, Firestore, mapping).
+ * File: lib/firebase/client.ts
+ */
+
+/**
  * Browser-side Firebase initialization (Auth + Firestore).
  * Public config values come from NEXT_PUBLIC_FIREBASE_* env vars.
  */

@@ -1,3 +1,8 @@
+/**
+ * Developer note: Shared project module.
+ * File: lib/generated-username.ts
+ */
+
 /** Structured username format: <college><role-code><3-digit counter>. */
 export type GeneratedRole = "hod" | "tg" | "cr" | "parent";
 
@@ -8,6 +13,7 @@ const ROLE_CODE: Record<GeneratedRole, string> = {
   parent: "P05",
 };
 
+// Mapper/formatter: converts data into a display or app shape: `cleanCollege`.
 function cleanCollege(value: unknown) {
   const text = String(value ?? "")
     .toUpperCase()
@@ -21,6 +27,7 @@ export function usernamePrefix(input: { collegeCode: string; role: GeneratedRole
   return `${cleanCollege(input.collegeCode)}${ROLE_CODE[input.role] ?? "C04"}`;
 }
 
+// Mapper/formatter: converts data into a display or app shape: `formatGeneratedUsername`.
 export function formatGeneratedUsername(prefix: string, sequence: number) {
   return `${prefix}${String(sequence).padStart(3, "0")}`;
 }

@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/bulk-account-bar.tsx
+ */
 import * as React from "react";
 import { CheckCheck, Loader2, Trash2, UserCheck, UserX } from "lucide-react";
 
@@ -8,6 +13,7 @@ import { Input } from "@/components/ui/input";
 
 export type BulkAccountAction = "activate" | "deactivate" | "resetPassword" | "delete";
 
+// Helper function `BulkAccountBar`.
 export function BulkAccountBar({
   count,
   onAction,

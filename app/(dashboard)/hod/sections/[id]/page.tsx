@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/hod/sections/[id]/page.tsx
+ */
 /**
  * HOD section detail (read-only).
  * Route param id -> section doc -> class doc -> students + assigned TGs.
@@ -18,6 +23,7 @@ import { db } from "@/lib/firebase/client";
 import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
 import { mapSection, mapStudent, mapUser, mapClass } from "@/lib/hooks/mappers";
 
+// Helper function `HodSectionDetailPage`.
 export default function HodSectionDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();

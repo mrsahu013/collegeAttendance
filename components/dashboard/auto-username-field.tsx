@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/auto-username-field.tsx
+ */
 import * as React from "react";
 import { Loader2, LockKeyhole } from "lucide-react";
 

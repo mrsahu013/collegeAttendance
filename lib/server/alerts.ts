@@ -1,6 +1,12 @@
+/**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/alerts.ts
+ */
+
 import { adminDb } from "@/lib/firebase/admin";
 import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM, needsAttention } from "@/lib/attendance-policy";
 
+// Boolean check used for conditional logic: `isoWeekKey`.
 export function isoWeekKey(date = new Date()) {
   const target = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   const dayNumber = (target.getUTCDay() + 6) % 7;

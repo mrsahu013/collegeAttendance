@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/tg/attendance/[id]/page.tsx
+ */
 /**
  * TG attendance detail (read-only) + Excel export.
  * Same structure as the HOD detail page, from the TG perspective.
@@ -21,6 +26,7 @@ import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
 import { mapAttendance, mapSection, mapStudent } from "@/lib/hooks/mappers";
 import type { AttendanceStatus } from "@/lib/types";
 
+// Helper function `TgAttendanceDetailPage`.
 export default function TgAttendanceDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -180,6 +186,7 @@ export default function TgAttendanceDetailPage() {
   );
 }
 
+// Helper function `Stat`.
 function Stat({ label, value, className, icon }: { label: string; value: number; className?: string; icon?: React.ReactNode }) {
   return (
     <div className="rounded-lg border p-3">

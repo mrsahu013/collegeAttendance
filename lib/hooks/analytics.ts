@@ -1,4 +1,9 @@
 /**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/analytics.ts
+ */
+
+/**
  * Analytics helpers (percentages, history rows, month calendar matrix).
  * Shared by HOD/TG/CR/Student/Parent dashboards.
  */
@@ -13,6 +18,7 @@ import type {
 import { toISODate } from "@/lib/utils";
 import { percentage } from "@/lib/hooks/mappers";
 
+// Helper function `averageAttendance`.
 export function averageAttendance(docs: AttendanceDoc[]) {
   const scored = docs.filter((doc) => doc.summary.present + doc.summary.absent + doc.summary.late > 0);
   if (!scored.length) return 0;
@@ -20,6 +26,7 @@ export function averageAttendance(docs: AttendanceDoc[]) {
   return Math.round(total / scored.length);
 }
 
+// Mapper/formatter: converts data into a display or app shape: `totalsFromDocs`.
 export function totalsFromDocs(docs: AttendanceDoc[]): AttendanceSummary {
   return docs.reduce<AttendanceSummary>(
     (total, doc) => ({
@@ -33,6 +40,7 @@ export function totalsFromDocs(docs: AttendanceDoc[]): AttendanceSummary {
   );
 }
 
+// Helper function `monthlyTrend`.
 export function monthlyTrend(docs: AttendanceDoc[], months = 6): TrendPoint[] {
   const now = new Date();
   const buckets: TrendPoint[] = [];
@@ -51,6 +59,7 @@ export function monthlyTrend(docs: AttendanceDoc[], months = 6): TrendPoint[] {
   return buckets;
 }
 
+// Helper function `branchPerformance`.
 export function branchPerformance(docs: AttendanceDoc[], branches: Branch[]) {
   return branches
     .map((branch) => {
@@ -64,6 +73,7 @@ export function branchPerformance(docs: AttendanceDoc[], branches: Branch[]) {
     .filter((row) => row.count > 0);
 }
 
+// Helper function `donutFromTotals`.
 export function donutFromTotals(summary: AttendanceSummary) {
   const marked = summary.present + summary.absent + summary.late;
   if (!marked) {
@@ -89,6 +99,7 @@ export function donutFromTotals(summary: AttendanceSummary) {
   };
 }
 
+// Helper function `studentRows`.
 export function studentRows(students: Student[], docs: AttendanceDoc[]) {
   return students
     .map((student) => {
@@ -108,6 +119,7 @@ export function studentRows(students: Student[], docs: AttendanceDoc[]) {
     .sort((a, b) => a.student.rollNumber.localeCompare(b.student.rollNumber, undefined, { numeric: true }));
 }
 
+// Helper function `lastNDates`.
 export function lastNDates(count: number) {
   const dates: string[] = [];
   const today = new Date();
@@ -118,11 +130,13 @@ export function lastNDates(count: number) {
   return dates;
 }
 
+// Helper function `monthLabel`.
 export function monthLabel(value: string) {
   const date = new Date(`${value}T00:00:00`);
   return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 }
 
+// Helper function `monthMatrix`.
 export function monthMatrix(year: number, month: number) {
   const first = new Date(year, month, 1);
   const startDay = first.getDay();

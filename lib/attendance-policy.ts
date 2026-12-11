@@ -1,4 +1,9 @@
 /**
+ * Developer note: Shared project module.
+ * File: lib/attendance-policy.ts
+ */
+
+/**
  * Platform-wide attendance thresholds.
  *
  * - MINIMUM: the pass/fail line (60%).
@@ -17,6 +22,7 @@ export const ATTENDANCE_MINIMUM = threshold(process.env.NEXT_PUBLIC_ATTENDANCE_M
 export const ATTENDANCE_ALERT = threshold(process.env.NEXT_PUBLIC_ATTENDANCE_ALERT, 75);
 export const ATTENDANCE_EXCELLENT = threshold(process.env.NEXT_PUBLIC_ATTENDANCE_EXCELLENT, 85);
 
+// Helper function `attendanceBand`.
 export function attendanceBand(percent: number) {
   if (percent >= ATTENDANCE_EXCELLENT) return "excellent" as const;
   if (percent >= ATTENDANCE_ALERT) return "good" as const;
@@ -24,10 +30,12 @@ export function attendanceBand(percent: number) {
   return "critical" as const;
 }
 
+// Boolean check used for conditional logic: `isBelowMinimum`.
 export function isBelowMinimum(percent: number) {
   return percent < ATTENDANCE_MINIMUM;
 }
 
+// Helper function `needsAttention`.
 export function needsAttention(percent: number) {
   return percent < ATTENDANCE_ALERT;
 }

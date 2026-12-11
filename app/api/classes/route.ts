@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/classes/route.ts
+ */
+
+/**
  * Classes API - create/update class with semester.
  */
 
@@ -18,6 +23,7 @@ import { getBranch } from "@/lib/server/org";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// HTTP handler `POST` for this route.
 export async function POST(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -69,6 +75,7 @@ export async function POST(request: Request) {
   }
 }
 
+// Mutation helper: `DELETE` performs a write/change.
 export async function DELETE(request: Request) {
   try {
     const caller = await requireUser(request);
@@ -109,6 +116,7 @@ export async function DELETE(request: Request) {
   }
 }
 
+// HTTP handler `PATCH` for this route.
 export async function PATCH(request: Request) {
   try {
     const caller = await requireUser(request);

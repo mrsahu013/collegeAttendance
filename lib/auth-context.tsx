@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Shared project module.
+ * File: lib/auth-context.tsx
+ */
 /**
  * Global auth/session provider.
  * - Listens to Firebase Auth (onAuthStateChanged).
@@ -58,6 +63,7 @@ async function loadProfile(uid: string): Promise<SessionUser | null> {
   return toSessionUser(uid, snap.data());
 }
 
+// Helper function `AuthProvider`.
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   // `loading` guards redirects until we know whether a session exists.
   const [user, setUser] = React.useState<SessionUser | null>(null);
@@ -205,6 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// React hook `useAuth` (state/lifecycle logic).
 export function useAuth() {
   const context = React.useContext(AuthContext);
   if (!context) throw new Error("useAuth must be used inside AuthProvider.");

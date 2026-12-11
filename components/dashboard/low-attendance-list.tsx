@@ -1,3 +1,8 @@
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/low-attendance-list.tsx
+ */
+
 import { AlertTriangle } from "lucide-react";
 
 import { AttendanceBadge } from "@/components/dashboard/badges";

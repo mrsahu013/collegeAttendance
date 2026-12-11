@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/attendance/semester/route.ts
+ */
+
+/**
  * Semester live-data delete (archive is kept).
  * Distinct from /api/attendance/archive which deletes ARCHIVED docs.
  */
@@ -17,6 +22,7 @@ import { deleteBranchSemester } from "@/lib/server/semester-data";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Mutation helper: `DELETE` performs a write/change.
 export async function DELETE(request: Request) {
   try {
     const caller = await requireUser(request);

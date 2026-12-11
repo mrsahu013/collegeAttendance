@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/reset-password-dialog.tsx
+ */
 import * as React from "react";
 import { KeyRound, Loader2 } from "lucide-react";
 
@@ -15,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+// Helper function `ResetPasswordDialog`.
 export function ResetPasswordDialog({
   open,
   onOpenChange,

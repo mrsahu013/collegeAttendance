@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/cr/page.tsx
+ */
 /**
  * CR attendance page (main daily workflow).
  * - Mark Present/Absent per student (bulk actions available).
@@ -43,6 +48,7 @@ const statusLabel: Record<AttendanceStatus, string> = {
 
 const DEFAULT_ATTENDANCE: AttendanceStatus = "present";
 
+// Helper function `CrPage`.
 export default function CrPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "attendance";

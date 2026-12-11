@@ -1,7 +1,13 @@
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/table.tsx
+ */
+
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Table`.
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
@@ -14,12 +20,14 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   );
 }
 
+// Helper function `TableHeader`.
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />
   );
 }
 
+// Helper function `TableBody`.
 function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
@@ -30,6 +38,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   );
 }
 
+// Helper function `TableFooter`.
 function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   return (
     <tfoot
@@ -40,6 +49,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   );
 }
 
+// Helper function `TableRow`.
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
@@ -53,6 +63,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
+// Helper function `TableHead`.
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
@@ -66,6 +77,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   );
 }
 
+// Helper function `TableCell`.
 function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return (
     <td
@@ -76,6 +88,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   );
 }
 
+// Helper function `TableCaption`.
 function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
   return (
     <caption

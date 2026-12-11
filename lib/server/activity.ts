@@ -1,3 +1,8 @@
+/**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/activity.ts
+ */
+
 import { adminDb } from "@/lib/firebase/admin";
 
 /** Deletes old activity entries in bounded batches. Returns the number removed. */

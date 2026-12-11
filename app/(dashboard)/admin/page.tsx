@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/admin/page.tsx
+ */
 /**
  * Super Admin dashboard (tabbed single page).
  * Manages colleges, branches, HODs, all accounts, activity feed,
@@ -88,6 +93,7 @@ import { toDate } from "@/lib/firebase/converters";
 
 type AccountSortField = "name" | "username" | "role" | "branch" | "section" | "created";
 
+// Helper function `SortHeader`.
 function SortHeader({
   label,
   field,
@@ -119,6 +125,7 @@ function SortHeader({
   );
 }
 
+// Helper function `AdminPage`.
 export default function AdminPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab") ?? "overview";
@@ -1018,6 +1025,7 @@ export default function AdminPage() {
 }
 
 
+// Helper function `AdminLinksSection`.
 function AdminLinksSection({
   userList,
   branchList,
@@ -1099,6 +1107,7 @@ function AdminLinksSection({
   );
 }
 
+// Mutation helper: `CreateCollegeDialog` performs a write/change.
 function CreateCollegeDialog({
   open,
   onOpenChange,
@@ -1162,6 +1171,7 @@ function CreateCollegeDialog({
   );
 }
 
+// Mutation helper: `CreateBranchDialog` performs a write/change.
 function CreateBranchDialog({
   open,
   onOpenChange,
@@ -1236,6 +1246,7 @@ function CreateBranchDialog({
   );
 }
 
+// Mutation helper: `CreateHodDialog` performs a write/change.
 function CreateHodDialog({
   open,
   onOpenChange,
@@ -1359,6 +1370,7 @@ function CreateHodDialog({
   );
 }
 
+// Helper function `EditCollegeDialog`.
 function EditCollegeDialog({
   college,
   onOpenChange,
@@ -1447,6 +1459,7 @@ function EditCollegeDialog({
   );
 }
 
+// Helper function `EditBranchDialog`.
 function EditBranchDialog({
   branch,
   onOpenChange,
@@ -1517,6 +1530,7 @@ function EditBranchDialog({
   );
 }
 
+// Helper function `RetentionDialog`.
 function RetentionDialog({
   open,
   onOpenChange,
@@ -1582,6 +1596,7 @@ function RetentionDialog({
   );
 }
 
+// Helper function `EditEmailDialog`.
 function EditEmailDialog({
   profile,
   onOpenChange,

@@ -1,3 +1,8 @@
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/badge.tsx
+ */
+
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
@@ -22,6 +27,7 @@ const badgeVariants = cva(
   },
 );
 
+// Helper function `Badge`.
 function Badge({
   className,
   variant,

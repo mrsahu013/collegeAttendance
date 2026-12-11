@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Dashboard page (client component) rendered inside DashboardShell.
+ * File: app/(dashboard)/tg/page.tsx
+ */
 /**
  * TG dashboard (tabbed single page).
  * Shows assigned sections only, Present today, Student attendance tab
@@ -57,6 +62,7 @@ import { useAuth } from "@/lib/auth-context";
 import type { Student, UserProfile } from "@/lib/types";
 
 
+// Helper function `TgPage`.
 export default function TgPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";

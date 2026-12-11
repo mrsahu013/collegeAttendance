@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: Firebase client/admin utility (auth, Firestore, mapping).
+ * File: lib/firebase/hooks.ts
+ */
 /**
  * Realtime Firestore hooks.
  * useLiveQuery() subscribes to a query; useLiveDoc() to one document.
@@ -16,6 +21,7 @@ import {
   type QuerySnapshot,
 } from "firebase/firestore";
 
+// React hook `useLiveQuery` (state/lifecycle logic).
 export function useLiveQuery<T>(
   queryRef: Query<DocumentData> | null,
   map: (snapshot: QuerySnapshot<DocumentData>) => T,
@@ -59,6 +65,7 @@ export function useLiveQuery<T>(
   return { data, loading, error };
 }
 
+// React hook `useLiveQueries` (state/lifecycle logic).
 export function useLiveQueries<T>(
   queryRefs: Query<DocumentData>[] | null,
   map: (snapshot: QuerySnapshot<DocumentData>) => T[],
@@ -107,6 +114,7 @@ export function useLiveQueries<T>(
   return { data, loading, error };
 }
 
+// React hook `useLiveDoc` (state/lifecycle logic).
 export function useLiveDoc<T>(
   docRef: DocumentReference<DocumentData> | null,
   map: (snapshot: DocumentSnapshot<DocumentData>) => T | null,

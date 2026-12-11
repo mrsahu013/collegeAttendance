@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/confirm-dialog.tsx
+ */
 import * as React from "react";
 import { GraduationCap, Loader2, TriangleAlert } from "lucide-react";
 
@@ -14,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+// Helper function `ConfirmDialog`.
 export function ConfirmDialog({
   open,
   onOpenChange,

@@ -1,23 +1,32 @@
 "use client";
 
+
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/sheet.tsx
+ */
 import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Sheet`.
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }
 
+// Helper function `SheetTrigger`.
 function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
 }
 
+// Helper function `SheetClose`.
 function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Close>) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
+// Helper function `SheetContent`.
 function SheetContent({
   className,
   children,
@@ -55,6 +64,7 @@ function SheetContent({
   );
 }
 
+// Helper function `SheetHeader`.
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -65,6 +75,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `SheetFooter`.
 function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -75,6 +86,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
+// Helper function `SheetTitle`.
 function SheetTitle({
   className,
   ...props
@@ -88,6 +100,7 @@ function SheetTitle({
   );
 }
 
+// Helper function `SheetDescription`.
 function SheetDescription({
   className,
   ...props

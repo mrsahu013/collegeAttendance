@@ -1,8 +1,14 @@
+/**
+ * Developer note: Global stylesheet / design tokens (Tailwind theme variables).
+ * File: app/globals.css
+ */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Style block: :root */
 :root {
   --radius: 0.75rem;
 
@@ -56,6 +62,7 @@
   --sidebar-ring: oklch(0.65 0.2 277);
 }
 
+/* Style block: .dark */
 .dark {
   --background: oklch(0.145 0.02 264);
   --foreground: oklch(0.95 0.005 260);
@@ -107,6 +114,7 @@
   --sidebar-ring: oklch(0.68 0.19 277);
 }
 
+/* Style block: @theme inline */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -156,6 +164,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Style block: @layer base */
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -192,6 +201,7 @@
   border-radius: 999px;
 }
 
+/* Style block: @media (max-width: 639px) */
 @media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   select,
@@ -200,6 +210,7 @@
   }
 }
 
+/* Style block: @media (prefers-reduced-motion: reduce) */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,4 +1,9 @@
 /**
+ * Developer note: Shared project module.
+ * File: lib/utils.ts
+ */
+
+/**
  * Shared formatting helpers.
  * batchContextLabel() -> "batch · branch · sem · section".
  * cleanSectionLabel() removes duplicated prefixes from section names.
@@ -7,18 +12,22 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+// Helper function `cn`.
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Mapper/formatter: converts data into a display or app shape: `formatNumber`.
 export function formatNumber(value: number) {
   return new Intl.NumberFormat("en-IN").format(value);
 }
 
+// Mapper/formatter: converts data into a display or app shape: `formatPercent`.
 export function formatPercent(value: number) {
   return `${Math.round(value)}%`;
 }
 
+// Helper function `initials`.
 export function initials(name: string) {
   return name
     .split(" ")
@@ -28,6 +37,7 @@ export function initials(name: string) {
     .join("");
 }
 
+// Mapper/formatter: converts data into a display or app shape: `formatDate`.
 export function formatDate(value: string | Date | { toDate?: () => Date }) {
   const date = typeof value === "string" ? new Date(value) : value;
   const d: Date =
@@ -79,9 +89,11 @@ export function batchContextLabel(input: {
     .join(" · ");
 }
 
+// Mapper/formatter: converts data into a display or app shape: `toISODate`.
 export function toISODate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+// Mapper/formatter: converts data into a display or app shape: `todayISO`.
 export function todayISO() {
   return toISODate(new Date());
 }

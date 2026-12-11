@@ -1,8 +1,14 @@
 "use client";
 
+
+/**
+ * Developer note: Layout/shell component (sidebar, topbar, nav).
+ * File: components/layout/dashboard-shell.tsx
+ */
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 
+// Helper function `DashboardShell`.
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-background">

@@ -1,3 +1,8 @@
+/**
+ * Developer note: App route / root layout file.
+ * File: app/layout.tsx
+ */
+
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -36,6 +41,7 @@ export const viewport: Viewport = {
   ],
 };
 
+// Helper function `RootLayout`.
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html

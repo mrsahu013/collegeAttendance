@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Shared project module.
+ * File: components/hod/delete-semester-dialog.tsx
+ */
 import * as React from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/api-client";
 
+// Mutation helper: `DeleteSemesterDialog` performs a write/change.
 export function DeleteSemesterDialog({
   semester,
   onOpenChange,

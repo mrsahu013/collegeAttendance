@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/create-parent-dialog.tsx
+ */
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";

@@ -1,7 +1,13 @@
+/**
+ * Developer note: Reusable UI primitive (button, dialog, table, input, etc.).
+ * File: components/ui/input.tsx
+ */
+
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+// Helper function `Input`.
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input

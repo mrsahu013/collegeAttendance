@@ -1,4 +1,9 @@
 /**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/accounts.ts
+ */
+
+/**
  * Account/student creation engine.
  * Handles username reservation, batch persistence, password rules,
  * TG batch inheritance, and skipping counter update on reused numbers.
@@ -22,14 +27,17 @@ import {
 import { getBranchContext, getSectionContext } from "./org";
 import { counterUpdate, getNextUsername } from "./generated-username";
 
+// Helper function `studentInitialPassword`.
 export function studentInitialPassword(username: string) {
   return username.length >= 6 ? username : username.padStart(6, "0");
 }
 
+// Helper function `assignmentId`.
 function assignmentId(sectionId: string, uid: string) {
   return `${sectionId}__${uid}`;
 }
 
+// Boolean check used for conditional logic: `canManageTarget`.
 function canManageTarget(caller: UserProfile, target: UserProfile) {
   if (caller.role === "admin") return true;
   if (caller.role === "hod") {
@@ -45,6 +53,7 @@ function canManageTarget(caller: UserProfile, target: UserProfile) {
   return false;
 }
 
+// Mutation helper: `createAccount` performs a write/change.
 export async function createAccount(caller: UserProfile, body: Record<string, unknown>) {
   const role = body.role as Role;
   if (!["hod", "tg", "cr", "student", "parent"].includes(role)) {
@@ -352,12 +361,14 @@ async function crsInSectionsOfTg(uid: string): Promise<string[]> {
   return [...crUids];
 }
 
+// Helper function `setAccountStatus`.
 async function setAccountStatus(uid: string, status: "active" | "inactive") {
   const db = adminDb();
   await adminAuth().updateUser(uid, { disabled: status === "inactive" }).catch(() => {});
   await db.doc(`users/${uid}`).update({ status, updatedAt: new Date() }).catch(() => {});
 }
 
+// Mutation helper: `deleteCrUser` performs a write/change.
 async function deleteCrUser(crUid: string) {
   const db = adminDb();
   const snap = await db.doc(`users/${crUid}`).get();
@@ -374,6 +385,7 @@ async function deleteCrUser(crUid: string) {
   await adminAuth().deleteUser(crUid).catch(() => {});
 }
 
+// Mutation helper: `updateAccountUsername` performs a write/change.
 export async function updateAccountUsername(
   caller: UserProfile,
   body: Record<string, unknown>,
@@ -454,6 +466,7 @@ export async function updateAccountUsername(
   return { ok: true, username };
 }
 
+// Mutation helper: `updateAccountEmail` performs a write/change.
 export async function updateAccountEmail(
   caller: UserProfile,
   body: Record<string, unknown>,
@@ -499,6 +512,7 @@ export async function updateAccountEmail(
   return { ok: true, email };
 }
 
+// Mutation helper: `updateAccountStatus` performs a write/change.
 export async function updateAccountStatus(
   caller: UserProfile,
   body: Record<string, unknown>,
@@ -552,6 +566,7 @@ export async function updateAccountStatus(
   return { ok: true, uid, status };
 }
 
+// Helper function `resetAccountPassword`.
 export async function resetAccountPassword(
   caller: UserProfile,
   body: Record<string, unknown>,
@@ -597,6 +612,7 @@ export async function resetAccountPassword(
   return { ok: true };
 }
 
+// Helper function `assignSection`.
 export async function assignSection(caller: UserProfile, body: Record<string, unknown>) {
   const type = body.type === "tg" ? "tg" : body.type === "cr" ? "cr" : null;
   if (!type) throw new ApiError("Assignment type must be tg or cr.");
@@ -685,6 +701,7 @@ export async function assignSection(caller: UserProfile, body: Record<string, un
   return { ok: true };
 }
 
+// Mutation helper: `deleteAccount` performs a write/change.
 export async function deleteAccount(caller: UserProfile, body: Record<string, unknown>) {
   const uid = assertText(body.uid, "Account");
   if (uid === caller.uid) throw new ApiError("You cannot delete your own account.");

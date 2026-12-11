@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-cr.ts
+ */
 /**
  * CR dashboard data hook.
  * Supplies section, students, today's attendance, history, range and
@@ -29,6 +34,7 @@ import {
   mapUser,
 } from "./mappers";
 
+// React hook `useCrData` (state/lifecycle logic).
 export function useCrData(user: SessionUser | null, date: string, periodId = "") {
   const sectionId = user?.sectionId ?? null;
 

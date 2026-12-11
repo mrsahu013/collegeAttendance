@@ -1,3 +1,8 @@
+/**
+ * Developer note: Dashboard UI component (reusable across role pages).
+ * File: components/dashboard/badges.tsx
+ */
+
 import { Badge } from "@/components/ui/badge";
 import { attendanceBand } from "@/lib/attendance-policy";
 import { cn } from "@/lib/utils";
@@ -9,6 +14,7 @@ const bandStyle = {
   critical: { variant: "destructive" as const, label: "critical" },
 };
 
+// Helper function `AttendanceBadge`.
 export function AttendanceBadge({
   value,
   className,
@@ -28,6 +34,7 @@ export function AttendanceBadge({
   );
 }
 
+// Helper function `StatusBadge`.
 export function StatusBadge({ status }: { status: "active" | "inactive" }) {
   return (
     <Badge variant={status === "active" ? "success" : "secondary"}>
@@ -42,6 +49,7 @@ export function StatusBadge({ status }: { status: "active" | "inactive" }) {
   );
 }
 
+// Helper function `RoleBadge`.
 export function RoleBadge({ role }: { role: string }) {
   const labels: Record<string, string> = {
     admin: "Admin",

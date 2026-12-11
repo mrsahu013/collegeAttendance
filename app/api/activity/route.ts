@@ -1,4 +1,9 @@
 /**
+ * Developer note: API route (server endpoint). Validates auth/role, then performs DB work.
+ * File: app/api/activity/route.ts
+ */
+
+/**
  * Activity feed API - Admin reads platform audit events.
  */
 
@@ -15,6 +20,7 @@ import { pruneActivityLogs } from "@/lib/server/activity";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Mutation helper: `DELETE` performs a write/change.
 export async function DELETE(request: Request) {
   try {
     const caller = await requireUser(request);

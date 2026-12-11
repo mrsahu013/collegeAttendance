@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Layout/shell component (sidebar, topbar, nav).
+ * File: components/layout/notifications-menu.tsx
+ */
 import * as React from "react";
 import { Bell, BellOff, CheckCheck } from "lucide-react";
 
@@ -21,6 +26,7 @@ const toneDot: Record<string, string> = {
   danger: "bg-rose-500",
 };
 
+// Helper function `NotificationsMenu`.
 export function NotificationsMenu() {
   const { user } = useAuth();
   const { data, loading } = useNotifications(user);

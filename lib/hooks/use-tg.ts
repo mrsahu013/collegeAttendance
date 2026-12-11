@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-tg.ts
+ */
 /**
  * TG dashboard data hook.
  * Data is scoped to the TG's ASSIGNED sections only (branch-wide
@@ -19,6 +24,7 @@ import { mapAttendance, mapClass, mapSection, mapStudent, mapUser } from "./mapp
 // platform grows.
 const IN_CHUNK_SIZE = 30;
 
+// Helper function `chunk`.
 function chunk<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let index = 0; index < items.length; index += size) {
@@ -27,6 +33,7 @@ function chunk<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
+// React hook `useTgData` (state/lifecycle logic).
 export function useTgData(user: SessionUser | null) {
   const sectionsQuery = useMemo(
     () =>

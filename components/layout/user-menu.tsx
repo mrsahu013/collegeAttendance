@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Layout/shell component (sidebar, topbar, nav).
+ * File: components/layout/user-menu.tsx
+ */
 import Link from "next/link";
 import { Settings, UserRound } from "lucide-react";
 
@@ -17,6 +22,7 @@ import { useAuth } from "@/lib/auth-context";
 import { roleMeta } from "@/lib/nav";
 import { initials } from "@/lib/utils";
 
+// React hook `UserMenu` (state/lifecycle logic).
 export function UserMenu() {
   const { user } = useAuth();
   if (!user) return null;

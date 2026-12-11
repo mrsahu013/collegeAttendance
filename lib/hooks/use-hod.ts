@@ -1,6 +1,11 @@
 "use client";
 
 
+
+/**
+ * Developer note: React data hook (loads Firestore data + derived values).
+ * File: lib/hooks/use-hod.ts
+ */
 /**
  * HOD dashboard data hook.
  * Loads branch-wide sections/classes/teachers/students/attendance.
@@ -24,6 +29,7 @@ import {
 import { doc } from "firebase/firestore";
 import { useLiveDoc } from "@/lib/firebase/hooks";
 
+// React hook `useWeeklyReports` (state/lifecycle logic).
 export function useWeeklyReports(branchId: string | null) {
   const q = useMemo(
     () =>
@@ -44,6 +50,7 @@ export function useWeeklyReports(branchId: string | null) {
   );
 }
 
+// React hook `useHodData` (state/lifecycle logic).
 export function useHodData(user: SessionUser | null) {
   const branchId = user?.branchId ?? null;
 

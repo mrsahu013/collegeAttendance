@@ -1,4 +1,9 @@
 /**
+ * Developer note: Server-only business logic called by API routes.
+ * File: lib/server/generated-username.ts
+ */
+
+/**
  * Generated-username engine.
  * Preferred path: college+role+3-digit counter, checked in batches.
  * Fallback: random free 001-999 WITHOUT updating the counter (reused).
@@ -21,6 +26,7 @@ type UsernameInput = {
   sectionId?: string;
 };
 
+// Helper function `resolvePrefix`.
 async function resolvePrefix(input: UsernameInput) {
   // Prefer explicit collegeId; if only a section is given, look up its college.
   let collegeId = String(input.collegeId ?? "");

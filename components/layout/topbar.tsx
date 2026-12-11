@@ -1,5 +1,10 @@
 "use client";
 
+
+/**
+ * Developer note: Layout/shell component (sidebar, topbar, nav).
+ * File: components/layout/topbar.tsx
+ */
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { MobileSidebar } from "@/components/layout/sidebar";
@@ -8,6 +13,7 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { useAuth } from "@/lib/auth-context";
 import { roleMeta } from "@/lib/nav";
 
+// Mapper/formatter: converts data into a display or app shape: `Topbar`.
 export function Topbar() {
   const { user } = useAuth();
   if (!user) return null;
