@@ -22,6 +22,7 @@ type UsernameInput = {
 };
 
 async function resolvePrefix(input: UsernameInput) {
+  // Prefer explicit collegeId; if only a section is given, look up its college.
   let collegeId = String(input.collegeId ?? "");
   if (input.sectionId) {
     const section = await getSection(input.sectionId);
@@ -47,6 +48,7 @@ async function firstFreeNumber(
   prefix: string,
   candidates: number[],
 ): Promise<number | undefined> {
+  // Map: lowercase username -> candidate number. Titles are case-insensitive.
   const byName = new Map<string, number>();
   for (const candidate of candidates) {
     byName.set(formatGeneratedUsername(prefix, candidate).toLowerCase(), candidate);
@@ -59,6 +61,7 @@ async function firstFreeNumber(
       .collection("usernames")
       .where(FieldPath.documentId(), "in", chunk)
       .get();
+    // Any doc that exists means that username is taken -> remove from candidates.
     snap.docs.forEach((doc) => byName.delete(doc.id));
   }
 
@@ -68,22 +71,21 @@ async function firstFreeNumber(
 }
 
 /**
- * Read-only: shows the next free candidate without consuming the counter.
- * 001–999 only; no 4-digit usernames. When the counter has passed 999 we try
- * random numbers, checking `usernames/{username}` in batches, until a deleted
- * or otherwise free number is found. The counter is never changed by that path.
- */
-/**
- * Try a batch of sequential candidates first (fast, predictable).
- * If the whole 001-999 range is taken, pick a random free number and
- * mark it `reused` so the counter is NOT advanced.
+ * Get the next FREE username (read-only; never writes the counter here).
+ * Strategy:
+ *   1. Try sequential candidates from the counter in batches of 30.
+ *   2. If counter > 999, try random 001-999 numbers until a free one is found.
+ *      That path returns `reused: true` so the caller must NOT advance the counter.
+ * Only 3-digit numbers are used; no 4-digit usernames.
  */
 export async function getNextUsername(input: UsernameInput) {
   const prefix = await resolvePrefix(input);
   const db = adminDb();
+  // Read the current counter; it may lag behind real usage, so we verify each candidate.
   const snap = await db.doc(`usernameCounters/${prefix}`).get();
   let sequence = Number(snap.data()?.next ?? 1);
 
+  // Loop in batches until a free number is found (or the whole range is exhausted).
   for (;;) {
     if (sequence > 999) {
       // Counter exhausted: suggest a random, currently unused 3-digit number.
@@ -115,6 +117,7 @@ export async function getNextUsername(input: UsernameInput) {
       const username = formatGeneratedUsername(prefix, free).toLowerCase();
       return { username, prefix, sequence: free, reused: false };
     }
+    // All 30 were taken; jump the local search window forward.
     sequence += candidates.length;
   }
 }

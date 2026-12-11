@@ -9,7 +9,9 @@ import type { DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 import type { Role, SessionUser, UserProfile } from "@/lib/types";
 import { cleanSectionLabel } from "@/lib/utils";
 
+/** Normalize Firestore Timestamp / Date / number / string into a JS Date. */
 export function toDate(value: unknown): Date | null {
+  // Handle the three shapes we actually store: Date, epoch ms, ISO string.
   if (!value) return null;
   if (value instanceof Date) return value;
   if (typeof value === "number") return new Date(value);
@@ -17,6 +19,7 @@ export function toDate(value: unknown): Date | null {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date;
   }
+  // Firestore Timestamp has a .toDate() method.
   if (typeof value === "object" && value !== null && "toDate" in value) {
     const fn = (value as { toDate?: () => Date }).toDate;
     if (typeof fn === "function") return fn.call(value);
@@ -24,9 +27,11 @@ export function toDate(value: unknown): Date | null {
   return null;
 }
 
+/** Human-readable relative time for activity logs ("Just now", "3 min ago", ...). */
 export function timeAgo(value: unknown): string {
   const date = toDate(value);
   if (!date) return "—";
+  // Work in seconds so thresholds (60s, 60m, 24h, 30d) stay readable.
   const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
   if (seconds < 60) return "Just now";
   const minutes = Math.round(seconds / 60);
@@ -42,6 +47,7 @@ export function timeAgo(value: unknown): string {
   });
 }
 
+/** Render a timestamp as IST HH:mm. */
 export function formatTime(value: unknown): string {
   const date = toDate(value);
   if (!date) return "—";
@@ -51,6 +57,7 @@ export function formatTime(value: unknown): string {
   });
 }
 
+/** Display title shown under the user's name in the sidebar/topbar. */
 export function roleTitle(role: Role, profile: Partial<UserProfile>): string {
   const section = profile.sectionName
     ? ` · ${cleanSectionLabel(profile.sectionName)}`
@@ -75,6 +82,10 @@ export function roleTitle(role: Role, profile: Partial<UserProfile>): string {
   }
 }
 
+/**
+ * users/{uid} -> SessionUser held in auth context.
+ * Every new field needed by the UI must be added here or it stays invisible.
+ */
 export function toSessionUser(uid: string, data: DocumentData): SessionUser {
   const role = (data.role as Role) ?? "student";
   const profile: SessionUser = {

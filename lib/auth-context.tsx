@@ -16,6 +16,7 @@ import { auth, db } from "@/lib/firebase/client";
 import { toSessionUser } from "@/lib/firebase/converters";
 import type { Role, SessionUser } from "@/lib/types";
 
+// Where each role lands after login and after forced password change.
 export const roleHome: Record<Role, string> = {
   admin: "/admin",
   hod: "/hod",
@@ -47,8 +48,10 @@ interface AuthContextValue {
   refreshProfile: () => Promise<void>;
 }
 
+// React context consumed by useAuth() across the app.
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
+/** Fetch users/{uid} and map it to SessionUser; null if the doc is missing. */
 async function loadProfile(uid: string): Promise<SessionUser | null> {
   const snap = await getDoc(doc(db, "users", uid));
   if (!snap.exists()) return null;
@@ -56,11 +59,13 @@ async function loadProfile(uid: string): Promise<SessionUser | null> {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  // `loading` guards redirects until we know whether a session exists.
   const [user, setUser] = React.useState<SessionUser | null>(null);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      // No Firebase session -> clear app user, stop loading.
       if (!firebaseUser) {
         setUser(null);
         setLoading(false);
@@ -69,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const profile = await loadProfile(firebaseUser.uid);
+        // Inactive or missing profile -> sign out immediately (defense in depth).
         if (!profile || profile.status === "inactive") {
           await signOut(auth);
           setUser(null);
@@ -88,12 +94,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = React.useCallback(async (username: string, password: string): Promise<LoginResult> => {
+    // Normalize input once; usernames are stored lowercase.
     const handle = username.trim().toLowerCase();
     if (!handle || !password) {
       return { ok: false, error: "Enter your username and password." };
     }
 
     const loginDomain = process.env.NEXT_PUBLIC_LOGIN_EMAIL_DOMAIN ?? "";
+    // Server fallback: username/roll -> email (admin / changed-email accounts).
     const resolveEmail = async () => {
       const response = await fetch("/api/auth/resolve", {
         method: "POST",
@@ -106,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     let email = "";
+    // Already an email? use it as-is.
     if (handle.includes("@")) {
       email = handle;
     } else if (loginDomain && handle !== "admin") {

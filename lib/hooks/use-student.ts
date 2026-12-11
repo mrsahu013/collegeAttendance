@@ -33,12 +33,14 @@ export function useStudentData(user: SessionUser | null) {
         : null,
     [user],
   );
+  // Query students by linkedStudentId / roll from the signed-in user.
   const studentLive = useLiveQuery(studentQuery, (snap) =>
     snap.docs.map((d) => mapStudent(d.id, d.data())),
   );
   const student = studentLive.data?.[0] ?? null;
 
   const sectionId = student?.sectionId ?? null;
+  // section doc is the bridge from student -> class -> semester.
   const sectionRef = useMemo(
     () => (sectionId ? doc(db, "sections", sectionId) : null),
     [sectionId],
@@ -47,6 +49,7 @@ export function useStudentData(user: SessionUser | null) {
     snap.exists() ? mapSection(snap.id, snap.data()) : null,
   );
 
+  // Live class doc: semester changes on promotion propagate automatically.
   const classRef = useMemo(
     () =>
       sectionLive.data?.classId
@@ -68,11 +71,13 @@ export function useStudentData(user: SessionUser | null) {
   const branchLive = useLiveDoc(branchRef, (snap) =>
     snap.exists() ? String(snap.data().code ?? "") : "",
   );
+  // Branch code is used in the attendance context label.
   const branchCode = branchLive.data ?? "";
 
   // Filter by semester in useMemo, never inside the row mapper,
   // otherwise stale records can disappear from the list.
   const currentSemester = classLive.data?.semester ?? 1;
+  // Query only depends on sectionId, NOT on semester (avoids stale mapper bug).
   const attendanceQuery = useMemo(
     () =>
       sectionId

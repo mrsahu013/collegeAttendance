@@ -72,11 +72,13 @@ export default function TgPage() {
     () => new Set(sections.map((section) => section.classId)),
     [sections],
   );
+  // Semester comes only from classes the TG is assigned to (not branch-wide).
   const currentSemester = classes
     .filter((item) => assignedClassIds.has(item.id))
     .reduce((max, item) => Math.max(max, item.semester), 1);
   const visibleAttendance = React.useMemo(() => attendance, [attendance]);
 
+  // CR cards shown in the "CR accounts" tab.
   const crs = React.useMemo(() => users.filter((entry) => entry.role === "cr"), [users]);
   // Semester is derived from assigned classes only (branch-wide
   // semester previously hid assigned-section attendance).

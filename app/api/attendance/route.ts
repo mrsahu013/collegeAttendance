@@ -26,8 +26,10 @@ import type { AttendanceStatus } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// late/unmarked are legacy values kept for old records; CR UI now uses present/absent only.
 const VALID_STATUS: AttendanceStatus[] = ["present", "absent", "late", "unmarked"];
 
+/** Build the present/absent/late/unmarked/total counters for a records map. */
 function summarize(records: Record<string, AttendanceStatus>) {
   const summary = { present: 0, absent: 0, late: 0, unmarked: 0, total: 0 };
   Object.values(records).forEach((status) => {
@@ -40,17 +42,22 @@ function summarize(records: Record<string, AttendanceStatus>) {
 export async function POST(request: Request) {
   // Verify caller and role before touching any data.
   try {
+    // Step 1: authenticate and read the request body.
     const caller = await requireUser(request);
     const body = (await request.json()) as Record<string, unknown>;
     const sectionId = assertText(body.sectionId, "Section");
     const date = assertText(body.date, "Date", 10);
     const periodId = body.periodId ? String(body.periodId).trim() : "";
+    // queuedAt lets the API accept an offline draft saved inside the window.
     const queuedAt = body.queuedAt ? String(body.queuedAt) : "";
     const nowIST = kolkataNow();
+    // Today-only rule: compare CR date with IST date (not browser date).
     if (date !== nowIST.date) {
       throw new ApiError("Attendance can only be marked for today.");
     }
+    // Offline replay is allowed if the draft was queued while window was open.
     const replayingOffline = Boolean(queuedAt) && isWithinWindow(queuedAt);
+    // Live save must be inside the window; otherwise reject.
     if (!replayingOffline && !isAttendanceOpen(nowIST)) {
       throw new ApiError("Attendance can only be marked between 08:00 and 15:00.");
     }
@@ -58,6 +65,7 @@ export async function POST(request: Request) {
       throw new ApiError("Date must be in YYYY-MM-DD format.");
     }
 
+    // Step 2: validate the changes payload (studentId -> status).
     const rawChanges = body.changes;
     if (!rawChanges || typeof rawChanges !== "object") {
       throw new ApiError("No attendance changes were provided.");
@@ -73,6 +81,7 @@ export async function POST(request: Request) {
       throw new ApiError("No attendance changes were provided.");
     }
 
+    // Step 3: resolve section -> class -> branch/batch/semester in one helper.
     const context = await getSectionContext(sectionId);
     const section = context.section as DocumentData;
 
@@ -94,6 +103,8 @@ export async function POST(request: Request) {
       sectionName: context.sectionName,
     });
 
+    // Step 4: role+scope check. HOD limited to branch, TG to assigned sections,
+    // CR to their section. Admin is unrestricted.
     const role = caller.profile.role;
     const allowed =
       role === "admin" ||
@@ -122,11 +133,13 @@ export async function POST(request: Request) {
       }
     }
 
+    // Stable doc id: one record per section/date(/period). Two CRs edit the same doc.
     const attendanceRef = db.doc(
       `attendance/${sectionId}_${date}${periodId ? `_${periodId}` : ""}`,
     );
     const now = new Date();
 
+    // Step 5: all writes happen in ONE transaction (attendance + history + activity).
     const result = await db.runTransaction(async (transaction) => {
       const snap = await transaction.get(attendanceRef);
       const existing = snap.exists ? (snap.data() ?? {}) : {};
@@ -141,6 +154,7 @@ export async function POST(request: Request) {
       }> = [];
 
       for (const [studentId, next] of Object.entries(changes)) {
+        // Only real changes produce a history entry (no-op saves are skipped).
         const previous = current[studentId] ?? "unmarked";
         if (previous === next) continue;
         current[studentId] = next;
@@ -156,6 +170,7 @@ export async function POST(request: Request) {
         return { changed: 0, version: Number(existing.version ?? 1) };
       }
 
+      // Recompute counters and bump version for optimistic concurrency (409 on stale writes).
       const summary = summarize(current);
       const version = Number(existing.version ?? 0) + 1;
 

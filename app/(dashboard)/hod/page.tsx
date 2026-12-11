@@ -245,6 +245,7 @@ export default function HodPage() {
     },
     [sections, classes],
   );
+  // Semester filter for the WHOLE page: every list below uses scoped* values.
   const scopedSections = React.useMemo(
     () =>
       hodSemester === "all"
@@ -256,6 +257,7 @@ export default function HodPage() {
     () => (hodSemester === "all" ? classes : classes.filter((item) => item.semester === hodSemester)),
     [classes, hodSemester],
   );
+  // Students belong to a section; scope them via that section's class semester.
   const scopedStudents = React.useMemo(
     () =>
       hodSemester === "all"
@@ -263,6 +265,7 @@ export default function HodPage() {
         : students.filter((student) => semesterOfSection(student.sectionId) === hodSemester),
     [students, hodSemester, semesterOfSection],
   );
+  // sorted* values are display-ordered; visible* intersect them with scope.
   const visibleSections = React.useMemo(
     () => sortedSections.filter((section) => scopedSections.some((item) => item.id === section.id)),
     [sortedSections, scopedSections],
