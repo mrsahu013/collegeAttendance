@@ -1,6 +1,14 @@
 /**
  * Developer note: Server-only business logic called by API routes.
- * File: lib/server/accounts.ts
+ * File: lib/server/accounts.ts — SUPABASE VERSION.
+ *
+ * FIREBASE ROLLBACK NOTE:
+ *   Firestore `runTransaction` writes are now sequential PostgREST writes with
+ *   compensating cleanup on failure (Supabase has no cross-table client txn).
+ *   `adminAuth()` -> `supabaseAdmin().auth.admin`, `users/{uid}` -> public.users,
+ *   `usernames/{name}` -> public.usernames (snake_case columns). Restore the
+ *   original adminDb()/Firebase Admin file from git to roll back. Signatures
+ *   are unchanged, so API routes compile untouched.
  */
 
 /**
@@ -9,10 +17,8 @@
  * TG batch inheritance, and skipping counter update on reused numbers.
  */
 
-import type { UserRecord } from "firebase-admin/auth";
-import { FieldValue } from "firebase-admin/firestore";
-
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { mapUser } from "@/lib/supabase/mappers";
 import type { Role, UserProfile } from "@/lib/types";
 import {
   ApiError,
@@ -26,6 +32,17 @@ import {
 } from "./auth";
 import { getBranchContext, getSectionContext } from "./org";
 import { counterUpdate, getNextUsername } from "./generated-username";
+import {
+  appendToArray,
+  deleteRow,
+  getRow,
+  getRows,
+  insertRow,
+  removeFromArray,
+  updateRow,
+  upsertRow,
+  type Row,
+} from "./db-helpers";
 
 // Helper function `studentInitialPassword`.
 export function studentInitialPassword(username: string) {
@@ -35,6 +52,35 @@ export function studentInitialPassword(username: string) {
 // Helper function `assignmentId`.
 function assignmentId(sectionId: string, uid: string) {
   return `${sectionId}__${uid}`;
+}
+
+// Supabase auth admin helpers (Firebase: getUserByEmail / updateUser / deleteUser).
+async function authUserByEmail(email: string) {
+  const { data, error } = await supabaseAdmin().auth.admin.listUsers({ perPage: 1000 });
+  if (error) throw new Error(error.message);
+  return (data?.users ?? []).find(
+    (user) => (user.email ?? "").toLowerCase() === email.toLowerCase(),
+  );
+}
+
+async function authUpdate(uid: string, attributes: Record<string, unknown>) {
+  const { error } = await supabaseAdmin().auth.admin.updateUserById(uid, attributes as any);
+  if (error) throw new Error(error.message);
+}
+
+async function authDelete(uid: string) {
+  const { error } = await supabaseAdmin().auth.admin.deleteUser(uid);
+  if (error) throw new Error(error.message);
+}
+
+/** Supabase equivalent of Firestore `where("tgUids", "array-contains", uid)`. */
+async function sectionsWithTg(uid: string): Promise<Row[]> {
+  const { data, error } = await supabaseAdmin()
+    .from("sections")
+    .select("*")
+    .contains("tg_uids", [uid]);
+  if (error) throw new Error(error.message);
+  return (data as Row[]) ?? [];
 }
 
 // Boolean check used for conditional logic: `canManageTarget`.
@@ -108,18 +154,18 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     }
     sectionIds = requested;
   } else {
-    const childRef = role === "parent"
-      ? adminDb().doc(`students/${assertText(body.linkedStudentId, "Student")}`)
+    // Firestore students/{id} -> public.students (id = `${sectionId}__${username}`).
+    const child = role === "parent"
+      ? await getRow("students", "id", assertText(body.linkedStudentId, "Student"))
       : null;
-    const childSnap = childRef ? await childRef.get() : null;
-    if (role === "parent" && !childSnap?.exists) {
+    if (role === "parent" && !child) {
       throw new ApiError("Linked student not found.", 404);
     }
-    linkedStudentId = childSnap?.id ?? "";
-    linkedStudentName = String(childSnap?.data()?.name ?? "");
+    linkedStudentId = child ? String(child.id) : "";
+    linkedStudentName = String(child?.name ?? "");
 
     sectionId = role === "parent"
-      ? String(childSnap?.data()?.sectionId ?? "")
+      ? String(child?.section_id ?? "")
       : assertText(body.sectionId, "Section");
     const context = await getSectionContext(sectionId);
     if (caller.role === "hod" && context.branchId !== caller.branchId) {
@@ -180,163 +226,141 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     assertPassword(password);
   }
 
-  const db = adminDb();
   const email = loginEmailFor(username);
-  const usernameRef = db.doc(`usernames/${username}`);
-  const existing = await usernameRef.get();
-  if (existing.exists) throw new ApiError("That username is already taken.", 409);
+  const existing = await getRow("usernames", "username", username);
+  if (existing) throw new ApiError("That username is already taken.", 409);
 
   if (role === "student") {
-    const studentRef = db.doc(`students/${sectionId}__${username}`);
-    const studentSnap = await studentRef.get();
-    if (studentSnap.exists) {
+    const studentId = `${sectionId}__${username}`;
+    if (await getRow("students", "id", studentId)) {
       throw new ApiError("That roll number already exists in this section.", 409);
     }
   }
 
-  let userRecord: UserRecord;
-  try {
-    userRecord = await adminAuth().createUser({
-      email,
-      password,
-      displayName: name,
-      emailVerified: false,
-      disabled: false,
-    });
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (code === "auth/email-already-exists") {
+  // Firebase Auth -> Supabase Auth (admin.createUser). `email_confirm: true`
+  // keeps sign-in working; Firebase's emailVerified flag had no login effect.
+  const { data: created, error: createError } = await supabaseAdmin().auth.admin.createUser({
+    email,
+    password,
+    user_metadata: { name, username },
+    email_confirm: true,
+  });
+  if (createError) {
+    const message = String(createError.message ?? "").toLowerCase();
+    if (message.includes("already") || message.includes("registered") || message.includes("exists")) {
       throw new ApiError("That username is already taken.", 409);
     }
-    throw error;
+    throw createError;
   }
+  const uid = created.user?.id;
+  if (!uid) throw new Error("Could not create the auth user.");
 
-  const uid = userRecord.uid;
-  const now = new Date();
-  const profile: Record<string, unknown> = {
+  const now = new Date().toISOString();
+  // public.users columns are snake_case (see supabase/schema.sql).
+  const profile: Row = {
     uid,
     name,
     username,
     role,
     email,
     status: "active",
-    mustChangePassword: false,
-    createdAt: now,
-    updatedAt: now,
+    must_change_password: false,
+    created_at: now,
+    updated_at: now,
   };
-  if (collegeId) profile.collegeId = collegeId;
-  if (collegeName) profile.collegeName = collegeName;
-  if (branchId) profile.branchId = branchId;
-  if (branchName) profile.branchName = branchName;
-  if (classId) profile.classId = classId;
-  if (sectionId) profile.sectionId = sectionId;
-  if (sectionName) profile.sectionName = sectionName;
-  if (linkedStudentId) profile.linkedStudentId = linkedStudentId;
-  if (linkedStudentName) profile.linkedStudentName = linkedStudentName;
-  if (rollNumber) profile.rollNumber = rollNumber;
-  if (body.rollNumber && role === "cr") profile.rollNumber = String(body.rollNumber);
+  if (collegeId) profile.college_id = collegeId;
+  if (collegeName) profile.college_name = collegeName;
+  if (branchId) profile.branch_id = branchId;
+  if (branchName) profile.branch_name = branchName;
+  if (classId) profile.class_id = classId;
+  if (sectionId) profile.section_id = sectionId;
+  if (sectionName) profile.section_name = sectionName;
+  if (linkedStudentId) profile.linked_student_id = linkedStudentId;
+  if (linkedStudentName) profile.linked_student_name = linkedStudentName;
+  if (rollNumber) profile.roll_number = rollNumber;
+  if (body.rollNumber && role === "cr") profile.roll_number = String(body.rollNumber);
   if (batch) profile.batch = batch;
 
   try {
-    await db.runTransaction(async (transaction) => {
-      const claimed = await transaction.get(usernameRef);
-      if (claimed.exists) throw new ApiError("That username is already taken.", 409);
+    // FIREBASE ROLLBACK NOTE: this block was one Firestore runTransaction();
+    // Supabase applies the writes in order and rolls back manually on failure.
+    await insertRow("users", profile);
+    await insertRow("usernames", { username, uid, email, role, created_at: now });
+    // A recycled random number must not move the counter: skip the counter
+    // write entirely so `next` stays at its exhausted value.
+    if (usernameInfo && !usernameInfo.reused) {
+      await upsertRow(
+        "username_counters",
+        counterUpdate(usernameInfo.prefix, usernameInfo.sequence),
+        "prefix",
+      );
+    }
 
-      transaction.set(usernameRef, {
-        uid,
-        email,
-        role,
-        createdAt: now,
+    if (role === "hod") {
+      // FIREBASE ROLLBACK NOTE: Firestore branches/{id} stored hodUid/hodName,
+      // but the Supabase `branches` table has no such columns. The HOD link is
+      // kept on `users.branch_id`; only touch the timestamp here.
+      await updateRow("branches", "id", branchId, { updated_at: now }).catch(() => undefined);
+    }
+
+    if (role === "tg") {
+      for (const assignedSection of sectionIds) {
+        await insertRow("tg_assignments", {
+          id: assignmentId(assignedSection, uid),
+          section_id: assignedSection,
+          tg_uid: uid,
+        });
+        await appendToArray("sections", "id", assignedSection, "tg_uids", uid);
+      }
+    }
+
+    if (role === "cr") {
+      await insertRow("cr_assignments", {
+        id: assignmentId(sectionId, uid),
+        section_id: sectionId,
+        cr_uid: uid,
       });
-      transaction.set(db.doc(`users/${uid}`), profile);
-      // A recycled random number must not move the counter: skip the counter
-      // write entirely so `next` stays at its exhausted value.
-      if (usernameInfo && !usernameInfo.reused) {
-        transaction.set(
-          db.doc(`usernameCounters/${usernameInfo.prefix}`),
-          counterUpdate(usernameInfo.prefix, usernameInfo.sequence),
-          { merge: true },
-        );
-      }
+      await appendToArray("sections", "id", sectionId, "cr_uids", uid);
+    }
 
-      if (role === "hod") {
-        transaction.update(db.doc(`branches/${branchId}`), {
-          hodUid: uid,
-          hodName: name,
-          updatedAt: now,
-        });
-      }
-
-      if (role === "tg") {
-        for (const assignedSection of sectionIds) {
-          transaction.set(db.doc(`tg_assignments/${assignmentId(assignedSection, uid)}`), {
-            tgUid: uid,
-            sectionId: assignedSection,
-            collegeId,
-            branchId,
-            createdAt: now,
-          });
-          transaction.update(db.doc(`sections/${assignedSection}`), {
-            tgUids: FieldValue.arrayUnion(uid),
-            updatedAt: now,
-          });
-        }
-      }
-
-      if (role === "cr") {
-        transaction.set(db.doc(`cr_assignments/${assignmentId(sectionId, uid)}`), {
-          crUid: uid,
-          sectionId,
-          collegeId,
-          branchId,
-          createdAt: now,
-        });
-        transaction.update(db.doc(`sections/${sectionId}`), {
-          crUids: FieldValue.arrayUnion(uid),
-          updatedAt: now,
-        });
-      }
-
-      if (role === "student") {
-        const studentId = `${sectionId}__${username}`;
-        transaction.set(db.doc(`students/${studentId}`), {
-          name,
-          rollNumber,
-          username,
-          sectionId,
-          classId,
-          branchId,
-          collegeId,
-          userId: uid,
-          batch,
-          status: "active",
-          createdAt: now,
-          updatedAt: now,
-        });
-        transaction.update(db.doc(`sections/${sectionId}`), {
-          studentUids: FieldValue.arrayUnion(uid),
-          studentCount: FieldValue.increment(1),
-          ...(batch ? { batch } : {}),
-          updatedAt: now,
-        });
-      }
-
-      transaction.set(db.collection("activity_logs").doc(), {
-        actorUid: caller.uid,
-        actorName: caller.name,
-        role: caller.role,
-        action: `created ${role.toUpperCase()} account`,
-        target: name,
-        category: "user",
-        collegeId: collegeId || caller.collegeId || "",
-        branchId: branchId || caller.branchId || "",
-        createdAt: now,
+    if (role === "student") {
+      const studentId = `${sectionId}__${username}`;
+      await insertRow("students", {
+        id: studentId,
+        name,
+        roll_number: rollNumber,
+        section_id: sectionId,
+        class_id: classId,
+        branch_id: branchId,
+        college_id: collegeId,
+        batch,
+        created_at: now,
+        updated_at: now,
       });
+      // FIREBASE ROLLBACK NOTE: sections had studentUids/studentCount in
+      // Firestore; those columns do not exist in public.sections.
+      await updateRow("sections", "id", sectionId, {
+        ...(batch ? { batch } : {}),
+        updated_at: now,
+      }).catch(() => undefined);
+    }
+
+    await insertRow("activity_logs", {
+      actor_uid: caller.uid,
+      actor_name: caller.name,
+      role: caller.role,
+      action: `created ${role.toUpperCase()} account`,
+      target: name,
+      category: "user",
+      college_id: collegeId || caller.collegeId || "",
+      branch_id: branchId || caller.branchId || "",
+      created_at: now,
     });
   } catch (error) {
     await Promise.allSettled([
-      adminAuth().deleteUser(uid),
-      usernameRef.delete(),
+      authDelete(uid).catch(() => undefined),
+      deleteRow("usernames", "username", username).catch(() => undefined),
+      deleteRow("users", "uid", uid).catch(() => undefined),
     ]);
     throw error;
   }
@@ -352,37 +376,37 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
 
 // CRs in sections assigned to a TG (for cascade actions when TG removed/deactivated).
 async function crsInSectionsOfTg(uid: string): Promise<string[]> {
-  const db = adminDb();
-  const sectionsSnap = await db.collection("sections").where("tgUids", "array-contains", uid).get();
+  const sections = await sectionsWithTg(uid);
   const crUids = new Set<string>();
-  sectionsSnap.docs.forEach((doc) => {
-    (doc.data().crUids ?? []).forEach((crUid: string) => crUids.add(crUid));
+  sections.forEach((section) => {
+    ((section.cr_uids ?? []) as string[]).forEach((crUid) => crUids.add(crUid));
   });
   return [...crUids];
 }
 
 // Helper function `setAccountStatus`.
 async function setAccountStatus(uid: string, status: "active" | "inactive") {
-  const db = adminDb();
-  await adminAuth().updateUser(uid, { disabled: status === "inactive" }).catch(() => {});
-  await db.doc(`users/${uid}`).update({ status, updatedAt: new Date() }).catch(() => {});
+  // Firebase `disabled` -> Supabase Auth ban duration (login is blocked).
+  await authUpdate(uid, { ban_duration: status === "inactive" ? "876000h" : "none" }).catch(() => {});
+  await updateRow("users", "uid", uid, {
+    status,
+    updated_at: new Date().toISOString(),
+  }).catch(() => {});
 }
 
 // Mutation helper: `deleteCrUser` performs a write/change.
 async function deleteCrUser(crUid: string) {
-  const db = adminDb();
-  const snap = await db.doc(`users/${crUid}`).get();
-  if (!snap.exists) return;
-  const cr = snap.data() ?? {};
-  const sectionId = String(cr.sectionId ?? "");
+  const cr = await getRow("users", "uid", crUid);
+  if (!cr) return;
+  const sectionId = String(cr.section_id ?? "");
   const username = String(cr.username ?? "").toLowerCase();
   if (sectionId) {
-    await db.doc(`sections/${sectionId}`).update({ crUids: FieldValue.arrayRemove(crUid), updatedAt: new Date() }).catch(() => {});
-    await db.doc(`cr_assignments/${sectionId}__${crUid}`).delete().catch(() => {});
+    await removeFromArray("sections", "id", sectionId, "cr_uids", crUid).catch(() => {});
+    await deleteRow("cr_assignments", "id", `${sectionId}__${crUid}`).catch(() => {});
   }
-  if (username) await db.doc(`usernames/${username}`).delete().catch(() => {});
-  await db.doc(`users/${crUid}`).delete().catch(() => {});
-  await adminAuth().deleteUser(crUid).catch(() => {});
+  if (username) await deleteRow("usernames", "username", username).catch(() => {});
+  await deleteRow("users", "uid", crUid).catch(() => {});
+  await authDelete(crUid).catch(() => {});
 }
 
 // Mutation helper: `updateAccountUsername` performs a write/change.
@@ -398,10 +422,9 @@ export async function updateAccountUsername(
     );
   }
 
-  const db = adminDb();
-  const snap = await db.doc(`users/${uid}`).get();
-  if (!snap.exists) throw new ApiError("Account not found.", 404);
-  const target = { uid, ...snap.data() } as UserProfile;
+  const row = await getRow("users", "uid", uid);
+  if (!row) throw new ApiError("Account not found.", 404);
+  const target = mapUser(row) as UserProfile;
 
   if (target.role === "hod") requireRole(caller, ["admin"]);
   else if (target.role === "tg") requireRole(caller, ["hod"]);
@@ -414,7 +437,7 @@ export async function updateAccountUsername(
   const newUsername = username.toLowerCase();
   if (newUsername === oldUsername) return { ok: true, username: target.username };
   if (newUsername === "admin") throw new ApiError("That username is reserved.", 409);
-  if ((await db.doc(`usernames/${newUsername}`).get()).exists) {
+  if (await getRow("usernames", "username", newUsername)) {
     throw new ApiError("That username is already taken.", 409);
   }
 
@@ -424,33 +447,33 @@ export async function updateAccountUsername(
     : `@${(process.env.LOGIN_EMAIL_DOMAIN ?? "sahu.invalid").trim().replace(/^@/, "")}`;
   const newEmail = `${username}${domain}`;
 
-  try {
-    const clash = await adminAuth().getUserByEmail(newEmail);
-    if (clash.uid !== uid) throw new ApiError("That email is already in use.", 409);
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    if ((error as { code?: string }).code !== "auth/user-not-found") throw error;
-  }
+  const clash = await authUserByEmail(newEmail);
+  if (clash && clash.id !== uid) throw new ApiError("That email is already in use.", 409);
 
-  await adminAuth().updateUser(uid, { email: newEmail });
-  await db.doc(`users/${uid}`).update({
+  await authUpdate(uid, { email: newEmail });
+  await updateRow("users", "uid", uid, {
     username,
     email: newEmail,
-    updatedAt: new Date(),
+    updated_at: new Date().toISOString(),
   });
 
-  const oldRef = db.doc(`usernames/${oldUsername}`);
-  const oldSnap = await oldRef.get();
-  const mapping = {
-    ...(oldSnap.exists ? oldSnap.data() ?? {} : {}),
-    uid,
-    role: target.role,
-    username,
-    email: newEmail,
-    usernameLower: newUsername,
-  };
-  await oldRef.delete().catch(() => undefined);
-  await db.doc(`usernames/${newUsername}`).set(mapping);
+  const oldRow = oldUsername ? await getRow("usernames", "username", oldUsername) : null;
+  // FIREBASE ROLLBACK NOTE: Firestore mapping had a `usernameLower` field;
+  // Supabase uses the lowercase username itself as the primary key.
+  await upsertRow(
+    "usernames",
+    {
+      username: newUsername,
+      uid,
+      email: newEmail,
+      role: target.role,
+      created_at: oldRow?.created_at ?? new Date().toISOString(),
+    },
+    "username",
+  );
+  if (oldUsername && oldUsername !== newUsername) {
+    await deleteRow("usernames", "username", oldUsername).catch(() => undefined);
+  }
 
   await logActivity({
     actorUid: caller.uid,
@@ -478,24 +501,21 @@ export async function updateAccountEmail(
     throw new ApiError("Enter a valid email address.");
   }
 
-  const db = adminDb();
-  const snap = await db.doc(`users/${uid}`).get();
-  if (!snap.exists) throw new ApiError("Account not found.", 404);
-  const target = { uid, ...snap.data() } as UserProfile;
+  const row = await getRow("users", "uid", uid);
+  if (!row) throw new ApiError("Account not found.", 404);
+  const target = mapUser(row) as UserProfile;
 
-  try {
-    const clash = await adminAuth().getUserByEmail(email);
-    if (clash.uid !== uid) throw new ApiError("That email is already in use.", 409);
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    if ((error as { code?: string }).code !== "auth/user-not-found") throw error;
-  }
+  const clash = await authUserByEmail(email);
+  if (clash && clash.id !== uid) throw new ApiError("That email is already in use.", 409);
 
-  await adminAuth().updateUser(uid, { email });
-  await db.doc(`users/${uid}`).update({ email, updatedAt: new Date() });
+  await authUpdate(uid, { email });
+  await updateRow("users", "uid", uid, {
+    email,
+    updated_at: new Date().toISOString(),
+  });
   const username = String(target.username ?? "").toLowerCase();
   if (username) {
-    await db.doc(`usernames/${username}`).update({ email });
+    await updateRow("usernames", "username", username, { email }).catch(() => undefined);
   }
 
   await logActivity({
@@ -521,10 +541,9 @@ export async function updateAccountStatus(
   const status = body.status === "inactive" ? "inactive" : "active";
   if (uid === caller.uid) throw new ApiError("You cannot change your own status.");
 
-  const db = adminDb();
-  const snap = await db.doc(`users/${uid}`).get();
-  if (!snap.exists) throw new ApiError("Account not found.", 404);
-  const target = { uid, ...snap.data() } as UserProfile;
+  const row = await getRow("users", "uid", uid);
+  if (!row) throw new ApiError("Account not found.", 404);
+  const target = mapUser(row) as UserProfile;
 
   if (!canManageTarget(caller, target)) {
     throw new ApiError("You do not have permission for this account.", 403);
@@ -532,20 +551,20 @@ export async function updateAccountStatus(
 
   if (caller.role === "tg") {
     const section = target.sectionId
-      ? await db.doc(`sections/${target.sectionId}`).get()
+      ? await getRow("sections", "id", target.sectionId)
       : null;
-    if (!section?.exists || !(section.data()?.tgUids ?? []).includes(caller.uid)) {
+    if (!section || !((section.tg_uids ?? []) as string[]).includes(caller.uid)) {
       throw new ApiError("You do not manage this account's section.", 403);
     }
   }
 
-  await adminAuth().updateUser(uid, { disabled: status === "inactive" });
-  await db.doc(`users/${uid}`).update({
+  await authUpdate(uid, { ban_duration: status === "inactive" ? "876000h" : "none" });
+  await updateRow("users", "uid", uid, {
     status,
-    updatedAt: new Date(),
+    updated_at: new Date().toISOString(),
   });
 
-    // Cascade: TG removed/deactivated/reactivated -> its CRs in assigned sections follow.
+  // Cascade: TG removed/deactivated/reactivated -> its CRs in assigned sections follow.
   if (target.role === "tg") {
     const crUids = await crsInSectionsOfTg(uid);
     for (const crUid of crUids) {
@@ -575,10 +594,9 @@ export async function resetAccountPassword(
   const password = String(body.password ?? "");
   assertPassword(password);
 
-  const db = adminDb();
-  const snap = await db.doc(`users/${uid}`).get();
-  if (!snap.exists) throw new ApiError("Account not found.", 404);
-  const target = { uid, ...snap.data() } as UserProfile;
+  const row = await getRow("users", "uid", uid);
+  if (!row) throw new ApiError("Account not found.", 404);
+  const target = mapUser(row) as UserProfile;
 
   if (!canManageTarget(caller, target)) {
     throw new ApiError("You do not have permission for this account.", 403);
@@ -586,17 +604,17 @@ export async function resetAccountPassword(
 
   if (caller.role === "tg") {
     const section = target.sectionId
-      ? await db.doc(`sections/${target.sectionId}`).get()
+      ? await getRow("sections", "id", target.sectionId)
       : null;
-    if (!section?.exists || !(section.data()?.tgUids ?? []).includes(caller.uid)) {
+    if (!section || !((section.tg_uids ?? []) as string[]).includes(caller.uid)) {
       throw new ApiError("You do not manage this account's section.", 403);
     }
   }
 
-  await adminAuth().updateUser(uid, { password });
-  await db.doc(`users/${uid}`).update({
-    mustChangePassword: false,
-    updatedAt: new Date(),
+  await authUpdate(uid, { password });
+  await updateRow("users", "uid", uid, {
+    must_change_password: false,
+    updated_at: new Date().toISOString(),
   });
 
   await logActivity({
@@ -620,72 +638,61 @@ export async function assignSection(caller: UserProfile, body: Record<string, un
   const uid = assertText(body.uid, "Account");
   const action = body.action === "unassign" ? "unassign" : "assign";
 
-  const db = adminDb();
-  const [sectionSnap, targetSnap] = await Promise.all([
-    db.doc(`sections/${sectionId}`).get(),
-    db.doc(`users/${uid}`).get(),
+  const [section, targetRow] = await Promise.all([
+    getRow("sections", "id", sectionId),
+    getRow("users", "uid", uid),
   ]);
-  if (!sectionSnap.exists) throw new ApiError("Section not found.", 404);
-  if (!targetSnap.exists) throw new ApiError("Account not found.", 404);
+  if (!section) throw new ApiError("Section not found.", 404);
+  if (!targetRow) throw new ApiError("Account not found.", 404);
 
-  const section = sectionSnap.data() ?? {};
-  const target = { uid, ...targetSnap.data() } as UserProfile;
+  const target = mapUser(targetRow) as UserProfile;
 
   if (type === "tg") {
     requireRole(caller, ["hod"]);
     if (target.role !== "tg") throw new ApiError("Select a TG account.");
-    if (section.branchId !== caller.branchId) {
+    if (String(section.branch_id ?? "") !== caller.branchId) {
       throw new ApiError("That section is outside your branch.", 403);
     }
-    if (target.branchId !== section.branchId) {
+    if (target.branchId !== String(section.branch_id ?? "")) {
       throw new ApiError("That TG belongs to another branch.");
     }
   } else {
     requireRole(caller, ["hod", "tg"]);
     if (target.role !== "cr") throw new ApiError("Select a CR account.");
-    if (caller.role === "tg" && !(section.tgUids ?? []).includes(caller.uid)) {
+    if (caller.role === "tg" && !((section.tg_uids ?? []) as string[]).includes(caller.uid)) {
       throw new ApiError("That section is not assigned to you.", 403);
     }
-    if (caller.role === "hod" && section.branchId !== caller.branchId) {
+    if (caller.role === "hod" && String(section.branch_id ?? "") !== caller.branchId) {
       throw new ApiError("That section is outside your branch.", 403);
     }
   }
 
   const id = assignmentId(sectionId, uid);
-  const assignmentRef = db.doc(
-    `${type === "tg" ? "tg_assignments" : "cr_assignments"}/${id}`,
-  );
+  const table = type === "tg" ? "tg_assignments" : "cr_assignments";
+  const uidColumn = type === "tg" ? "tg_uid" : "cr_uid";
+  const arrayColumn = type === "tg" ? "tg_uids" : "cr_uids";
 
+  // FIREBASE ROLLBACK NOTE: the two branches below were Firestore transactions.
   if (action === "assign") {
-    await db.runTransaction(async (transaction) => {
-      transaction.set(assignmentRef, {
-        [type === "tg" ? "tgUid" : "crUid"]: uid,
-        sectionId,
-        collegeId: section.collegeId,
-        branchId: section.branchId,
-        createdAt: new Date(),
-      });
-      transaction.update(db.doc(`sections/${sectionId}`), {
-        [type === "tg" ? "tgUids" : "crUids"]: FieldValue.arrayUnion(uid),
-        updatedAt: new Date(),
-      });
-      if (type === "cr" && !target.sectionId) {
-        transaction.update(db.doc(`users/${uid}`), {
-          sectionId,
-          classId: section.classId,
-          collegeId: section.collegeId,
-          branchId: section.branchId,
-        });
-      }
+    // FIREBASE ROLLBACK NOTE: Firestore assignment docs had collegeId/branchId/
+    // createdAt; the Supabase tables only have id, section_id and *_uid.
+    await upsertRow(table, {
+      id,
+      [uidColumn]: uid,
+      section_id: sectionId,
     });
+    await appendToArray("sections", "id", sectionId, arrayColumn, uid);
+    if (type === "cr" && !target.sectionId) {
+      await updateRow("users", "uid", uid, {
+        section_id: sectionId,
+        class_id: String(section.class_id ?? ""),
+        college_id: String(section.college_id ?? ""),
+        branch_id: String(section.branch_id ?? ""),
+      });
+    }
   } else {
-    await db.runTransaction(async (transaction) => {
-      transaction.delete(assignmentRef);
-      transaction.update(db.doc(`sections/${sectionId}`), {
-        [type === "tg" ? "tgUids" : "crUids"]: FieldValue.arrayRemove(uid),
-        updatedAt: new Date(),
-      });
-    });
+    await deleteRow(table, "id", id);
+    await removeFromArray("sections", "id", sectionId, arrayColumn, uid);
   }
 
   await logActivity({
@@ -694,8 +701,8 @@ export async function assignSection(caller: UserProfile, body: Record<string, un
     role: caller.role,
     action: `${action === "assign" ? "assigned" : "unassigned"} ${type.toUpperCase()}`,
     target: `${target.name} · ${sectionId}`,
-    collegeId: section.collegeId,
-    branchId: section.branchId,
+    collegeId: String(section.college_id ?? ""),
+    branchId: String(section.branch_id ?? ""),
   });
 
   return { ok: true };
@@ -706,10 +713,9 @@ export async function deleteAccount(caller: UserProfile, body: Record<string, un
   const uid = assertText(body.uid, "Account");
   if (uid === caller.uid) throw new ApiError("You cannot delete your own account.");
   // Hard lines: never remove safety/oversight — target a CR/HOD/TG/student you manage.
-  const db = adminDb();
-  const snap = await db.doc(`users/${uid}`).get();
-  if (!snap.exists) throw new ApiError("Account not found.", 404);
-  const target = { uid, ...snap.data() } as UserProfile;
+  const row = await getRow("users", "uid", uid);
+  if (!row) throw new ApiError("Account not found.", 404);
+  const target = mapUser(row) as UserProfile;
 
   if (!canManageTarget(caller, target)) {
     throw new ApiError("You do not have permission for this account.", 403);
@@ -719,8 +725,8 @@ export async function deleteAccount(caller: UserProfile, body: Record<string, un
   if (caller.role === "tg" && target.role === "cr") {
     const sectionId = target.sectionId;
     if (sectionId) {
-      const section = await db.doc(`sections/${sectionId}`).get();
-      if (!section.exists || !(section.data()?.tgUids ?? []).includes(caller.uid)) {
+      const section = await getRow("sections", "id", sectionId);
+      if (!section || !((section.tg_uids ?? []) as string[]).includes(caller.uid)) {
         throw new ApiError("You do not manage this account's section.", 403);
       }
     }
@@ -730,12 +736,12 @@ export async function deleteAccount(caller: UserProfile, body: Record<string, un
   const sectionId = target.sectionId;
   if (sectionId) {
     if (target.role === "cr") {
-      await db.doc(`sections/${sectionId}`).update({ crUids: FieldValue.arrayRemove(uid), updatedAt: new Date() });
+      await removeFromArray("sections", "id", sectionId, "cr_uids", uid);
     }
   }
-  // Delete assignment docs
+  // Delete assignment rows
   if (target.role === "cr" && sectionId) {
-    await db.doc(`cr_assignments/${sectionId}__${uid}`).delete().catch(() => {});
+    await deleteRow("cr_assignments", "id", `${sectionId}__${uid}`).catch(() => {});
   }
 
   // Cascade: TG removed -> its CRs in assigned sections are deleted too.
@@ -745,19 +751,22 @@ export async function deleteAccount(caller: UserProfile, body: Record<string, un
   }
 
   // Delete username + profile + auth user
-  if (target.username) await db.doc(`usernames/${String(target.username).toLowerCase()}`).delete().catch(() => {});
-  await db.doc(`users/${uid}`).delete();
-  await adminAuth().deleteUser(uid).catch(() => {});
+  if (target.username) {
+    await deleteRow("usernames", "username", String(target.username).toLowerCase()).catch(() => {});
+  }
+  await deleteRow("users", "uid", uid);
+  await authDelete(uid).catch(() => {});
 
-  // Remove TG from sections' tgUids
+  // Remove TG from sections' tg_uids and its assignment rows
   if (target.role === "tg") {
-    const sectionsSnap = await db.collection("sections").where("tgUids", "array-contains", uid).get();
-    for (const secDoc of sectionsSnap.docs) {
-      await secDoc.ref.update({ tgUids: FieldValue.arrayRemove(uid), updatedAt: new Date() }).catch(() => {});
+    const sections = await sectionsWithTg(uid);
+    for (const section of sections) {
+      await removeFromArray("sections", "id", String(section.id), "tg_uids", uid).catch(() => {});
     }
-    // delete `tg_assignments` for this TG
-    const tgAssign = await db.collection("tg_assignments").where("tgUid", "==", uid).get();
-    for (const a of tgAssign.docs) await a.ref.delete().catch(() => {});
+    const assignments = await getRows("tg_assignments", "tg_uid", uid);
+    for (const assignment of assignments) {
+      await deleteRow("tg_assignments", "id", String(assignment.id)).catch(() => {});
+    }
     // delete its CRs
     for (const crUid of crUidsToDelete) {
       await deleteCrUser(crUid);

@@ -12,7 +12,6 @@
  */
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
-import { collection, doc, query, where } from "firebase/firestore";
 import { ArrowLeft, CalendarCheck, CheckCircle2, Download, XCircle } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -20,9 +19,8 @@ import { AttendanceBadge } from "@/components/dashboard/badges";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { db } from "@/lib/firebase/client";
 import { formatISODate } from "@/lib/utils";
-import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveRow, useLiveTable } from "@/lib/supabase/hooks";
 import { mapAttendance, mapSection, mapStudent } from "@/lib/hooks/mappers";
 import type { AttendanceStatus } from "@/lib/types";
 
@@ -32,35 +30,16 @@ export default function TgAttendanceDetailPage() {
   const router = useRouter();
   const attendanceId = decodeURIComponent(String(params?.id ?? ""));
 
-  const attendanceRef = React.useMemo(
-    () => (attendanceId ? doc(db, "attendance", attendanceId) : null),
-    [attendanceId],
-  );
-  const attendanceLive = useLiveDoc(attendanceRef, (snap) =>
-    snap.exists() ? mapAttendance(snap.id, snap.data()) : null,
-  );
+  const attendanceLive = useLiveRow("attendance", attendanceId || null, mapAttendance);
   const attendance = attendanceLive.data;
 
   const sectionId = attendance?.sectionId ?? attendanceId.split("_")[0] ?? "";
   const date = attendance?.date ?? "";
 
-  const sectionRef = React.useMemo(
-    () => (sectionId ? doc(db, "sections", sectionId) : null),
-    [sectionId],
-  );
-  const sectionLive = useLiveDoc(sectionRef, (snap) =>
-    snap.exists() ? mapSection(snap.id, snap.data()) : null,
-  );
+  const sectionLive = useLiveRow("sections", sectionId || null, mapSection);
 
-  const studentsQuery = React.useMemo(
-    () => (sectionId ? query(collection(db, "students"), where("sectionId", "==", sectionId)) : null),
-    [sectionId],
-  );
-  const studentsLive = useLiveQuery(studentsQuery, (snap) =>
-    snap.docs
-      .map((d) => mapStudent(d.id, d.data()))
-      .sort((a, b) => a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true })),
-  );
+  const studentsLive = useLiveTable("students", mapStudent,
+    sectionId ? { column: "section_id", value: sectionId } : undefined, [sectionId]);
   const students = studentsLive.data ?? [];
 
   const records = attendance?.records ?? {};

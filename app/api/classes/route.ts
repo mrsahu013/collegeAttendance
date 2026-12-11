@@ -9,7 +9,7 @@
 
 import { NextResponse } from "next/server";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   ApiError,
   assertText,
@@ -19,6 +19,9 @@ import {
   requireUser,
 } from "@/lib/server/auth";
 import { getBranch } from "@/lib/server/org";
+
+// FIREBASE ROLLBACK NOTE: replaced adminDb() Firestore writes with
+// supabaseAdmin() snake_case row writes. Restore @/lib/firebase/admin to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,17 +50,21 @@ export async function POST(request: Request) {
       throw new ApiError("Semester must be between 1 and 8.");
     }
 
-    const db = adminDb();
-    const ref = await db.collection("classes").add({
-      collegeId: branch.collegeId,
-      branchId,
+    const db = supabaseAdmin();
+    // Firestore `.add()` -> explicit uuid; classes table has no status/created_by.
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const { error: insertError } = await db.from("classes").upsert({
+      id,
+      college_id: String(branch.collegeId ?? ""),
+      branch_id: branchId,
       name,
       year: name,
       semester,
-      status: "active",
-      createdAt: new Date(),
-      createdBy: caller.uid,
+      created_at: now,
+      updated_at: now,
     });
+    if (insertError) throw new Error(insertError.message);
 
     await logActivity({
       actorUid: caller.uid,
@@ -69,7 +76,7 @@ export async function POST(request: Request) {
       branchId,
     });
 
-    return NextResponse.json({ ok: true, classId: ref.id });
+    return NextResponse.json({ ok: true, classId: id });
   } catch (error) {
     return handleApiError(error);
   }
@@ -84,30 +91,38 @@ export async function DELETE(request: Request) {
     const { classId } = await request.json();
     if (!classId) throw new ApiError("Class ID is required.", 400);
 
-    const db = adminDb();
-    const classRef = db.collection("classes").doc(classId);
-    const classDoc = await classRef.get();
-    if (!classDoc.exists) throw new ApiError("Class not found.", 404);
+    const db = supabaseAdmin();
+    const { data: classDoc } = await db
+      .from("classes")
+      .select("*")
+      .eq("id", classId)
+      .maybeSingle();
+    if (!classDoc) throw new ApiError("Class not found.", 404);
 
-    const cls = classDoc.data() as { name?: string; collegeId?: string; branchId?: string; };
+    const cls = classDoc as any;
     // Verify HOD owns this class's branch
-    if (caller.profile.role === "hod" && cls.branchId !== caller.profile.branchId) {
+    if (caller.profile.role === "hod" && cls.branch_id !== caller.profile.branchId) {
       throw new ApiError("That class is outside your department.", 403);
     }
 
-    const used = await db.collection("sections").where("classId", "==", classId).limit(1).get();
-    if (!used.empty) throw new ApiError("Delete this class's sections first.", 409);
+    const { data: used } = await db
+      .from("sections")
+      .select("id")
+      .eq("class_id", classId)
+      .limit(1);
+    if (used?.length) throw new ApiError("Delete this class's sections first.", 409);
 
-    await classRef.delete();
+    const { error: deleteError } = await db.from("classes").delete().eq("id", classId);
+    if (deleteError) throw new Error(deleteError.message);
 
     await logActivity({
       actorUid: caller.uid,
       actorName: caller.profile.name,
       role: caller.profile.role,
       action: "deleted class",
-      target: cls.name ?? "unknown",
-      collegeId: String(cls.collegeId),
-      branchId: String(cls.branchId),
+      target: String(cls.name ?? "unknown"),
+      collegeId: String(cls.college_id ?? ""),
+      branchId: String(cls.branch_id ?? ""),
     });
 
     return NextResponse.json({ ok: true });
@@ -124,13 +139,16 @@ export async function PATCH(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
 
     const classId = assertText(body.classId, "Class ID", 200);
-    const db = adminDb();
-    const classRef = db.collection("classes").doc(classId);
-    const classDoc = await classRef.get();
-    if (!classDoc.exists) throw new ApiError("Class not found.", 404);
+    const db = supabaseAdmin();
+    const { data: classDoc } = await db
+      .from("classes")
+      .select("*")
+      .eq("id", classId)
+      .maybeSingle();
+    if (!classDoc) throw new ApiError("Class not found.", 404);
 
-    const cls = classDoc.data() as { name?: string; branchId?: string; collegeId?: string; semester?: number; };
-    if (caller.profile.role === "hod" && cls.branchId !== caller.profile.branchId) {
+    const cls = classDoc as any;
+    if (caller.profile.role === "hod" && cls.branch_id !== caller.profile.branchId) {
       throw new ApiError("That class is outside your department.", 403);
     }
 
@@ -140,7 +158,16 @@ export async function PATCH(request: Request) {
       throw new ApiError("Semester must be between 1 and 8.");
     }
 
-    await classRef.update({ name, semester, year: name, updatedAt: new Date() });
+    const { error: updateError } = await db
+      .from("classes")
+      .update({
+        name,
+        semester,
+        year: name,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", classId);
+    if (updateError) throw new Error(updateError.message);
 
     await logActivity({
       actorUid: caller.uid,
@@ -148,8 +175,8 @@ export async function PATCH(request: Request) {
       role: caller.profile.role,
       action: "updated class",
       target: name,
-      collegeId: String(cls.collegeId ?? ""),
-      branchId: String(cls.branchId ?? ""),
+      collegeId: String(cls.college_id ?? ""),
+      branchId: String(cls.branch_id ?? ""),
     });
 
     return NextResponse.json({ ok: true, classId });

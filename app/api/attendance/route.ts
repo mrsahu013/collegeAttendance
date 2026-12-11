@@ -10,12 +10,17 @@
  * 3. Write attendance + attendance_history + activity_logs in ONE transaction.
  * 4. Sync low-attendance alerts in the background via after().
  * Rejects stale writes with 409 so two CRs cannot overwrite silently.
+ *
+ * FIREBASE ROLLBACK NOTE: the original used db.runTransaction() over Firestore
+ * with adminDb() refs. Supabase has no client-side transaction API, so the
+ * attendance upsert/history/activity writes run sequentially; a client-supplied
+ * `version` is checked against the stored one for the same 409 conflict guard.
+ * Restore @/lib/firebase/admin and the runTransaction block to roll back.
  */
 
 import { after, NextResponse } from "next/server";
-import type { DocumentData } from "firebase-admin/firestore";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   ApiError,
   assertText,
@@ -89,15 +94,21 @@ export async function POST(request: Request) {
 
     // Step 3: resolve section -> class -> branch/batch/semester in one helper.
     const context = await getSectionContext(sectionId);
-    const section = context.section as DocumentData;
+    const section = context.section as Record<string, any>;
+    const db = supabaseAdmin();
 
     let periodName = "";
     if (periodId) {
-      const periodSnap = await adminDb().doc(`periods/${sectionId}_${periodId}`).get();
-      if (!periodSnap.exists || periodSnap.data()?.sectionId !== sectionId) {
+      // Firestore periods/{sectionId}_{periodId} -> PK lookup on public.periods.
+      const { data: period } = await db
+        .from("periods")
+        .select("*")
+        .eq("id", `${sectionId}_${periodId}`)
+        .maybeSingle();
+      if (!period || String((period as any).section_id ?? "") !== sectionId) {
         throw new ApiError("That timetable period does not belong to this section.", 404);
       }
-      periodName = String(periodSnap.data()?.name ?? periodId);
+      periodName = String((period as any).name ?? periodId);
     }
     // getSectionContext already read the class document — reuse it.
     const semester = Number(context.classDoc.semester ?? 1);
@@ -123,14 +134,14 @@ export async function POST(request: Request) {
       throw new ApiError("You do not have permission to mark this section.", 403);
     }
 
-    const db = adminDb();
-    const studentsSnap = await db
-      .collection("students")
-      .where("sectionId", "==", sectionId)
-      .get();
+    const { data: studentRows, error: studentsError } = await db
+      .from("students")
+      .select("id, name")
+      .eq("section_id", sectionId);
+    if (studentsError) throw new Error(studentsError.message);
     const studentNames = new Map<string, string>();
-    studentsSnap.docs.forEach((doc) => {
-      studentNames.set(doc.id, String(doc.data().name ?? "Student"));
+    (studentRows ?? []).forEach((row: any) => {
+      studentNames.set(String(row.id), String(row.name ?? "Student"));
     });
 
     for (const studentId of Object.keys(changes)) {
@@ -139,100 +150,121 @@ export async function POST(request: Request) {
       }
     }
 
-    // Stable doc id: one record per section/date(/period). Two CRs edit the same doc.
-    const attendanceRef = db.doc(
-      `attendance/${sectionId}_${date}${periodId ? `_${periodId}` : ""}`,
-    );
+    // Stable PK: one row per section/date(/period). Two CRs edit the same row.
+    const attendanceId = `${sectionId}_${date}${periodId ? `_${periodId}` : ""}`;
     const now = new Date();
+    const nowIso = now.toISOString();
 
-    // Step 5: all writes happen in ONE transaction (attendance + history + activity).
-    const result = await db.runTransaction(async (transaction) => {
-      const snap = await transaction.get(attendanceRef);
-      const existing = snap.exists ? (snap.data() ?? {}) : {};
-      // current holds studentId -> status for the existing record.
-      const current = { ...((existing.records ?? {}) as Record<string, AttendanceStatus>) };
+    // Step 5: FIREBASE ROLLBACK NOTE — Firestore used one runTransaction() for
+    // the three writes below. Supabase applies them in order; a client-supplied
+    // version is checked first so stale writers still get the same 409 guard.
+    const { data: existing, error: readError } = await db
+      .from("attendance")
+      .select("*")
+      .eq("id", attendanceId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
 
-      const historyChanges: Array<{
-        studentId: string;
-        studentName: string;
-        from: AttendanceStatus;
-        to: AttendanceStatus;
-      }> = [];
+    const requestedVersion =
+      body.version === undefined || body.version === null ? null : Number(body.version);
+    if (
+      requestedVersion !== null &&
+      Number.isFinite(requestedVersion) &&
+      existing &&
+      requestedVersion !== Number((existing as any).version ?? 1)
+    ) {
+      throw new ApiError("Attendance was updated by someone else. Refresh and try again.", 409);
+    }
 
-      for (const [studentId, next] of Object.entries(changes)) {
-        // Only real changes produce a history entry (no-op saves are skipped).
-        const previous = current[studentId] ?? "unmarked";
-        if (previous === next) continue;
-        current[studentId] = next;
-        historyChanges.push({
-          studentId,
-          studentName: studentNames.get(studentId) ?? "Student",
-          from: previous,
-          to: next,
-        });
-      }
+    // current holds studentId -> status for the existing record.
+    const current = { ...(((existing as any)?.records ?? {}) as Record<string, AttendanceStatus>) };
 
-      if (historyChanges.length === 0) {
-        return { changed: 0, version: Number(existing.version ?? 1) };
-      }
+    const historyChanges: Array<{
+      studentId: string;
+      studentName: string;
+      from: AttendanceStatus;
+      to: AttendanceStatus;
+    }> = [];
 
-      // Recompute counters and bump version for optimistic concurrency (409 on stale writes).
+    for (const [studentId, next] of Object.entries(changes)) {
+      // Only real changes produce a history entry (no-op saves are skipped).
+      const previous = current[studentId] ?? "unmarked";
+      if (previous === next) continue;
+      current[studentId] = next;
+      historyChanges.push({
+        studentId,
+        studentName: studentNames.get(studentId) ?? "Student",
+        from: previous,
+        to: next,
+      });
+    }
+
+    // No-op saves skip every write (same as the old transaction callback),
+    // but still reach the after() alert refresh below.
+    let result: { changed: number; version: number };
+    if (historyChanges.length === 0) {
+      result = { changed: 0, version: Number((existing as any)?.version ?? 1) };
+    } else {
+      // Recompute counters and bump version for optimistic concurrency.
       const summary = summarize(current);
-      const version = Number(existing.version ?? 0) + 1;
+      const version = Number((existing as any)?.version ?? 0) + 1;
 
-      transaction.set(
-        attendanceRef,
-        {
-          collegeId: context.collegeId,
-          branchId: context.branchId,
-          classId: context.classId,
-          semester,
-          batch: context.batch,
-          label: contextLabel,
-          sectionId,
-          date,
-          ...(periodId ? { periodId, periodName } : {}),
-          records: current,
-          summary,
-          updatedBy: caller.uid,
-          updatedByName: caller.profile.name,
-          updatedAt: now,
-          version,
-          ...(snap.exists ? {} : { createdAt: now }),
-        },
-        { merge: true },
-      );
+      // Firestore set(..., {merge:true}) -> Supabase upsert (snake_case columns).
+      const { error: attendanceError } = await db.from("attendance").upsert({
+        id: attendanceId,
+        college_id: context.collegeId,
+        branch_id: context.branchId,
+        class_id: context.classId,
+        semester,
+        batch: context.batch,
+        label: contextLabel,
+        section_id: sectionId,
+        date,
+        ...(periodId ? { period_id: periodId, period_name: periodName } : {}),
+        records: current,
+        summary,
+        updated_by: caller.uid,
+        updated_by_name: caller.profile.name,
+        updated_at: nowIso,
+        created_at: (existing as any)?.created_at ?? nowIso,
+        version,
+      });
+      if (attendanceError) throw new Error(attendanceError.message);
 
-      transaction.set(db.collection("attendance_history").doc(), {
-        attendanceId: attendanceRef.id,
-        sectionId,
-        collegeId: context.collegeId,
-        branchId: context.branchId,
+      const { error: historyError } = await db.from("attendance_history").upsert({
+        id: crypto.randomUUID(),
+        attendance_id: attendanceId,
+        section_id: sectionId,
+        college_id: context.collegeId,
+        branch_id: context.branchId,
         semester,
         batch: context.batch,
         date,
-        ...(periodId ? { periodId, periodName } : {}),
-        actorUid: caller.uid,
-        actorName: caller.profile.name,
-        action: snap.exists ? "updated" : "created",
+        ...(periodId ? { period_id: periodId, period_name: periodName } : {}),
+        actor_uid: caller.uid,
+        actor_name: caller.profile.name,
+        action: existing ? "updated" : "created",
         changes: historyChanges,
-        createdAt: now,
+        created_at: nowIso,
       });
+      if (historyError) throw new Error(historyError.message);
 
-      transaction.set(db.collection("activity_logs").doc(), {
-        actorUid: caller.uid,
-        actorName: caller.profile.name,
+      const { error: activityError } = await db.from("activity_logs").upsert({
+        id: crypto.randomUUID(),
+        actor_uid: caller.uid,
+        actor_name: caller.profile.name,
         role,
-        action: snap.exists ? "updated attendance" : "marked attendance",
+        action: existing ? "updated attendance" : "marked attendance",
         target: `${contextLabel}${periodName ? ` · ${periodName}` : ""} · ${date}`,
         category: "attendance",
-        collegeId: context.collegeId,
-        branchId: context.branchId,
-        createdAt: now,
+        college_id: context.collegeId,
+        branch_id: context.branchId,
+        created_at: nowIso,
       });
+      if (activityError) throw new Error(activityError.message);
 
-      return { changed: historyChanges.length, version };
-    });
+      result = { changed: historyChanges.length, version };
+    }
 
     // Alert refresh scans up to 1000 attendance docs and writes one notification
     // per student. Run it AFTER the response is sent so Save feels instant, while

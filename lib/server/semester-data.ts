@@ -1,12 +1,17 @@
 /**
  * Developer note: Server-only business logic called by API routes.
- * File: lib/server/semester-data.ts
+ * File: lib/server/semester-data.ts — SUPABASE VERSION.
+ *
+ * FIREBASE ROLLBACK NOTE:
+ *   Firestore `attendance/{id}` -> Postgres `attendance`; the archive copy goes
+ *   to `attendance_archive` with snake_case columns (`archived_semester`,
+ *   `archived_at`). Firestore batch writes are replaced with batched
+ *   PostgREST upserts/deletes. Restore the adminDb() version to roll back.
  */
 
-import type { DocumentData } from "firebase-admin/firestore";
-
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/server/auth";
+import { getRows, upsertRow, type Row } from "./db-helpers";
 import { semesterOfDoc } from "@/lib/semester";
 
 // Helper function `chunk`.
@@ -23,63 +28,87 @@ export async function deleteBranchSemester(
   branchId: string,
   requested: number,
 ) {
-  const db = adminDb();
-  const [classesSnap, sectionsSnap] = await Promise.all([
-    db.collection("classes").where("branchId", "==", branchId).get(),
-    db.collection("sections").where("branchId", "==", branchId).get(),
+  const [classRows, sectionRows] = await Promise.all([
+    getRows("classes", "branch_id", branchId),
+    getRows("sections", "branch_id", branchId),
   ]);
 
-  const classes = classesSnap.docs.map((doc) => ({
-    id: doc.id,
-    semester: Number(doc.data().semester ?? 1),
+  const classes = classRows.map((row) => ({
+    id: String(row.id),
+    semester: Number(row.semester ?? 1),
   }));
-  const sections = sectionsSnap.docs.map((doc) => ({
-    id: doc.id,
-    classId: String(doc.data().classId ?? ""),
+  const sections = sectionRows.map((row) => ({
+    id: String(row.id),
+    classId: String(row.class_id ?? ""),
   }));
   const maxSemester = classes.reduce((max, item) => Math.max(max, item.semester), 1);
   if (requested >= maxSemester) {
     throw new ApiError("Only completed (past) semesters can be deleted.", 400);
   }
 
-  const sessions: Array<{ id: string; data: DocumentData }> = [];
+  const db = supabaseAdmin();
+  const sessions: Row[] = [];
   for (const ids of chunk(sections.map((section) => section.id), 30)) {
-    const snap = await db.collection("attendance").where("sectionId", "in", ids).get();
-    snap.docs.forEach((doc) => {
-      const data = doc.data() ?? {};
-      if (semesterOfDoc({ sectionId: data.sectionId, semester: data.semester }, sections, classes) === requested) {
-        sessions.push({ id: doc.id, data });
+    // Firestore: where("sectionId", "in", ids) -> Postgres section_id IN (...).
+    const { data, error } = await db.from("attendance").select("*").in("section_id", ids);
+    if (error) throw new Error(error.message);
+    (data ?? []).forEach((row: Row) => {
+      if (
+        semesterOfDoc(
+          {
+            sectionId: String(row.section_id ?? ""),
+            semester: Number(row.semester ?? 1),
+          },
+          sections,
+          classes,
+        ) === requested
+      ) {
+        sessions.push(row);
       }
     });
   }
 
-  let batch = db.batch();
-  let operations = 0;
+  const now = new Date().toISOString();
   for (const session of sessions) {
-    batch.set(db.doc(`attendance_archive/${session.id}_s${requested}`), {
-      ...session.data,
-      archivedSemester: requested,
-      archivedAt: new Date(),
+    const id = String(session.id);
+    // FIREBASE ROLLBACK NOTE: original archived the whole Firestore doc then
+    // deleted it in one batch. Here the archive row is written first, then the
+    // live row is removed in the batched delete below.
+    await upsertRow("attendance_archive", {
+      id: `${id}_s${requested}`,
+      section_id: session.section_id,
+      college_id: session.college_id,
+      branch_id: session.branch_id,
+      class_id: session.class_id,
+      semester: Number(session.semester ?? 1),
+      archived_semester: requested,
+      batch: session.batch,
+      date: session.date,
+      records: session.records ?? {},
+      summary: session.summary ?? {},
+      archived_at: now,
     });
-    batch.delete(db.doc(`attendance/${session.id}`));
-    operations += 2;
-    if (operations >= 450) {
-      await batch.commit();
-      batch = db.batch();
-      operations = 0;
-    }
   }
-  if (operations > 0) await batch.commit();
 
-  for (const ids of chunk(sessions.map((session) => session.id), 30)) {
-    const history = await db
-      .collection("attendance_history")
-      .where("attendanceId", "in", ids)
-      .get();
-    if (history.empty) continue;
-    const historyBatch = db.batch();
-    history.docs.forEach((doc) => historyBatch.delete(doc.ref));
-    await historyBatch.commit();
+  // Two operations per session in the old batch (archive set + delete).
+  for (const batch of chunk(sessions.map((session) => String(session.id)), 225)) {
+    const { error } = await db.from("attendance").delete().in("id", batch);
+    if (error) throw new Error(error.message);
+  }
+
+  for (const ids of chunk(sessions.map((session) => String(session.id)), 30)) {
+    const { data, error } = await db
+      .from("attendance_history")
+      .select("id")
+      .in("attendance_id", ids);
+    if (error) throw new Error(error.message);
+    const historyIds = (data ?? []).map((row: Row) => String(row.id));
+    if (!historyIds.length) continue;
+    const { error: deleteError } = await db
+      .from("attendance_history")
+      .delete()
+      .in("id", historyIds);
+    if (deleteError) throw new Error(deleteError.message);
   }
 
   return { deleted: sessions.length, semester: requested };

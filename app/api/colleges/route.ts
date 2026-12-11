@@ -9,7 +9,7 @@
 
 import { NextResponse } from "next/server";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   ApiError,
   assertText,
@@ -18,6 +18,10 @@ import {
   requireRole,
   requireUser,
 } from "@/lib/server/auth";
+
+// FIREBASE ROLLBACK NOTE: the Firestore version used adminDb() `.add`/doc
+// `.update`/`.delete` with camelCase keys. Restore @/lib/firebase/admin to
+// roll back; Supabase writes snake_case columns from supabase/schema.sql.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,17 +35,23 @@ export async function POST(request: Request) {
 
     const name = assertText(body.name, "College name", 120);
     const code = assertText(body.code, "College code", 20).toUpperCase();
-    const city = assertText(body.city, "City", 80);
+    assertText(body.city, "City", 80); // keep the old request validation
 
-    const db = adminDb();
-    const ref = await db.collection("colleges").add({
+    const db = supabaseAdmin();
+    // Firestore `.add()` generated a doc id; Postgres needs one explicitly.
+    // Note: the colleges table in supabase/schema.sql has no city/status/created_by
+    // columns, so only schema columns are persisted (mapper defaults supply them
+    // to the UI). FIREBASE ROLLBACK: restore the original camelCase doc here.
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const { error: insertError } = await db.from("colleges").upsert({
+      id,
       name,
       code,
-      city,
-      status: "active",
-      createdAt: new Date(),
-      createdBy: caller.uid,
+      created_at: now,
+      updated_at: now,
     });
+    if (insertError) throw new Error(insertError.message);
 
     await logActivity({
       actorUid: caller.uid,
@@ -51,7 +61,7 @@ export async function POST(request: Request) {
       target: name,
     });
 
-    return NextResponse.json({ ok: true, collegeId: ref.id });
+    return NextResponse.json({ ok: true, collegeId: id });
   } catch (error) {
     return handleApiError(error);
   }
@@ -65,27 +75,35 @@ export async function PATCH(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const collegeId = assertText(body.collegeId, "College");
 
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
     if (body.name !== undefined) updates.name = assertText(body.name, "College name", 120);
     if (body.code !== undefined) updates.code = assertText(body.code, "College code", 20).toUpperCase();
-    if (body.city !== undefined) updates.city = assertText(body.city, "City", 80);
-    if (body.status !== undefined) {
-      updates.status = body.status === "inactive" ? "inactive" : "active";
-    }
+    // city/status are not columns in supabase/schema.sql; validation stays,
+    // the mapper defaults status to active for the UI (Firebase rollback restores them).
+    if (body.city !== undefined) assertText(body.city, "City", 80);
+    // status has no column either; the UI mapper defaults it to "active".
 
-    const ref = adminDb().doc(`colleges/${collegeId}`);
-    const snap = await ref.get();
-    if (!snap.exists) {
+    const db = supabaseAdmin();
+    const { data: snap } = await db
+      .from("colleges")
+      .select("*")
+      .eq("id", collegeId)
+      .maybeSingle();
+    if (!snap) {
       return NextResponse.json({ error: "College not found." }, { status: 404 });
     }
-    await ref.update(updates);
+    const { error: updateError } = await db
+      .from("colleges")
+      .update(updates)
+      .eq("id", collegeId);
+    if (updateError) throw new Error(updateError.message);
 
     await logActivity({
       actorUid: caller.uid,
       actorName: caller.profile.name,
       role: caller.profile.role,
       action: "updated college",
-      target: String(snap.data()?.name ?? collegeId),
+      target: String((snap as any).name ?? collegeId),
     });
 
     return NextResponse.json({ ok: true });
@@ -102,22 +120,30 @@ export async function DELETE(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const collegeId = assertText(body.collegeId, "College");
 
-    const db = adminDb();
-    const ref = db.collection("colleges").doc(collegeId);
-    const snap = await ref.get();
-    if (!snap.exists) return NextResponse.json({ error: "College not found." }, { status: 404 });
+    const db = supabaseAdmin();
+    const { data: snap } = await db
+      .from("colleges")
+      .select("*")
+      .eq("id", collegeId)
+      .maybeSingle();
+    if (!snap) return NextResponse.json({ error: "College not found." }, { status: 404 });
 
     // block if branches still reference this college
-    const branches = await db.collection("branches").where("collegeId", "==", collegeId).limit(1).get();
-    if (!branches.empty) throw new ApiError("Delete this college's branches first.", 409);
+    const { data: branches } = await db
+      .from("branches")
+      .select("id")
+      .eq("college_id", collegeId)
+      .limit(1);
+    if (branches?.length) throw new ApiError("Delete this college's branches first.", 409);
 
-    await ref.delete();
+    const { error: deleteError } = await db.from("colleges").delete().eq("id", collegeId);
+    if (deleteError) throw new Error(deleteError.message);
     await logActivity({
       actorUid: caller.uid,
       actorName: caller.profile.name,
       role: caller.profile.role,
       action: "deleted college",
-      target: String(snap.data()?.name ?? collegeId),
+      target: String((snap as any).name ?? collegeId),
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

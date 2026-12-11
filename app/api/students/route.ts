@@ -8,10 +8,8 @@
  */
 
 import { NextResponse } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
-import type { DocumentData } from "firebase-admin/firestore";
 
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { studentInitialPassword } from "@/lib/server/accounts";
 import {
   ApiError,
@@ -28,21 +26,94 @@ import type { UserProfile } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * FIREBASE ROLLBACK NOTE:
+ *   This route used adminAuth().updateUser/deleteUser and adminDb() doc/batch
+ *   writes. Restore @/lib/firebase/admin plus the old camelCase student docs
+ *   (and lib/server/*.ts) to roll back. Supabase uses snake_case rows and
+ *   Auth Admin methods; the HTTP contract is unchanged.
+ */
+
+type Db = ReturnType<typeof supabaseAdmin>;
+
+/** public.students row -> the camelCase student shape used by this route. */
+function studentFromRow(row: any) {
+  return {
+    ...row,
+    id: String(row.id ?? ""),
+    name: String(row.name ?? ""),
+    sectionId: String(row.section_id ?? ""),
+    classId: String(row.class_id ?? ""),
+    collegeId: String(row.college_id ?? ""),
+    branchId: String(row.branch_id ?? ""),
+    rollNumber: String(row.roll_number ?? ""),
+    batch: String(row.batch ?? ""),
+    email: String(row.email ?? ""),
+  } as Record<string, any>;
+}
+
+/**
+ * Firestore student docs stored `userId`/`username` directly. The Postgres
+ * students table has no such columns, so recover the link from users
+ * (linked_student_id for a parent, or section + roll number for the student).
+ */
+async function linkedUserFor(db: Db, studentId: string, student: Record<string, any>) {
+  const byLink = await db
+    .from("users")
+    .select("uid, username")
+    .eq("linked_student_id", studentId)
+    .maybeSingle();
+  if (byLink.data) {
+    student.userId = String(byLink.data.uid ?? "");
+    student.username = String(byLink.data.username ?? student.rollNumber ?? "");
+    return;
+  }
+  if (student.sectionId && student.rollNumber) {
+    const byRoll = await db
+      .from("users")
+      .select("uid, username")
+      .eq("section_id", student.sectionId)
+      .eq("roll_number", student.rollNumber)
+      .limit(1);
+    if (byRoll.data?.length) {
+      student.userId = String((byRoll.data[0] as any).uid ?? "");
+      student.username = String((byRoll.data[0] as any).username ?? student.rollNumber);
+      return;
+    }
+  }
+  student.username = String(student.rollNumber ?? "");
+}
+
 // Loader/getter: reads and returns data for `loadManagedStudent`.
 async function loadManagedStudent(caller: UserProfile, studentId: string) {
-  const db = adminDb();
-  const snap = await db.doc(`students/${studentId}`).get();
-  if (!snap.exists) throw new ApiError("Student not found.", 404);
-  const student = snap.data() as DocumentData;
+  const db = supabaseAdmin();
+  const { data: row } = await db
+    .from("students")
+    .select("*")
+    .eq("id", studentId)
+    .maybeSingle();
+  if (!row) throw new ApiError("Student not found.", 404);
+  const student = studentFromRow(row);
+  await linkedUserFor(db, studentId, student);
 
-  const sectionSnap = await db.doc(`sections/${student.sectionId}`).get();
-  if (!sectionSnap.exists) throw new ApiError("Section not found.", 404);
-  const section = sectionSnap.data() ?? {};
+  const { data: sectionRow } = await db
+    .from("sections")
+    .select("*")
+    .eq("id", student.sectionId)
+    .maybeSingle();
+  if (!sectionRow) throw new ApiError("Section not found.", 404);
+  const section = {
+    ...(sectionRow as any),
+    branchId: String((sectionRow as any).branch_id ?? ""),
+    collegeId: String((sectionRow as any).college_id ?? ""),
+    tgUids: Array.isArray((sectionRow as any).tg_uids) ? (sectionRow as any).tg_uids : [],
+    crUids: Array.isArray((sectionRow as any).cr_uids) ? (sectionRow as any).cr_uids : [],
+  };
 
   const allowed =
     caller.role === "admin" ||
     (caller.role === "hod" && section.branchId === caller.branchId) ||
-    (caller.role === "tg" && (section.tgUids ?? []).includes(caller.uid));
+    (caller.role === "tg" && section.tgUids.includes(caller.uid));
   if (!allowed) {
     throw new ApiError("You do not have permission for this student.", 403);
   }
@@ -67,8 +138,8 @@ export async function PATCH(request: Request) {
           : student.status === "inactive"
             ? "inactive"
             : "active";
-    const now = new Date();
-    const db = adminDb();
+    const now = new Date().toISOString();
+    const db = supabaseAdmin();
 
     // Edit name; optional roll number (== username). Keep student.id STABLE (attendance preserved).
     const oldUsername = String(student.username ?? "").toLowerCase();
@@ -85,41 +156,85 @@ export async function PATCH(request: Request) {
       const newLower = username.toLowerCase();
       if (newLower !== oldUsername) {
         rollChanged = true;
-        const clash = await db.doc(`usernames/${newLower}`).get();
-        if (clash.exists) throw new ApiError("That roll number (username) is already taken.", 409);
+        // Firestore usernames/{lower} doc -> public.usernames primary key.
+        const { data: clash } = await db
+          .from("usernames")
+          .select("username")
+          .eq("username", newLower)
+          .maybeSingle();
+        if (clash) throw new ApiError("That roll number (username) is already taken.", 409);
         newEmail = loginEmailFor(username);
       }
     }
 
-    await db.doc(`students/${studentId}`).update({ name, status, rollNumber, username, updatedAt: now });
+    // Firestore merge-update -> Supabase UPDATE on snake_case columns.
+    // students has no status/username columns (those live on users/usernames).
+    const { error: studentError } = await db
+      .from("students")
+      .update({ name, roll_number: rollNumber, updated_at: now })
+      .eq("id", studentId);
+    if (studentError) throw new Error(studentError.message);
+
     if (student.userId) {
-      const userUpdate: Record<string, unknown> = { name, status, rollNumber, username, updatedAt: now };
+      const userUpdate: Record<string, any> = {
+        name,
+        status,
+        roll_number: rollNumber,
+        username,
+        updated_at: now,
+      };
       if (newEmail) userUpdate.email = newEmail;
-      const authUpdate: Record<string, unknown> = { displayName: name, disabled: status === "inactive" };
+      const authUpdate: Record<string, any> = {
+        user_metadata: { name, username },
+      };
       if (newEmail) authUpdate.email = newEmail;
 
       // A roll number is also the username and the default password. If the
       // student is still using the generated password, keep that promise after
       // a roll change. Never overwrite a password the student chose themselves.
-      const userSnap = await db.doc(`users/${student.userId}`).get();
-      const usingGeneratedPassword = userSnap.exists
-        ? userSnap.data()?.mustChangePassword !== false
+      const { data: userSnap } = await db
+        .from("users")
+        .select("*")
+        .eq("uid", student.userId)
+        .maybeSingle();
+      const usingGeneratedPassword = userSnap
+        ? (userSnap as any).must_change_password !== false
         : true;
       if (rollChanged && usingGeneratedPassword) {
         initialPassword = studentInitialPassword(username);
         authUpdate.password = initialPassword;
-        userUpdate.mustChangePassword = true;
+        userUpdate.must_change_password = true;
       }
 
-      await db.doc(`users/${student.userId}`).update(userUpdate);
-      await adminAuth().updateUser(String(student.userId), authUpdate);
+      const { error: userError } = await db
+        .from("users")
+        .update(userUpdate)
+        .eq("uid", student.userId);
+      if (userError) throw new Error(userError.message);
+
+      // Supabase Auth Admin replaces adminAuth().updateUser().
+      const { error: authError } = await db.auth.admin.updateUserById(
+        String(student.userId),
+        authUpdate as any,
+      );
+      if (authError) throw new Error(authError.message);
+
       const newLower = username.toLowerCase();
-      if (newLower !== oldUsername) {
-        const unameSnap = await db.doc(`usernames/${oldUsername}`).get();
-        if (unameSnap.exists) {
-          const data = unameSnap.data() ?? {};
-          await db.doc(`usernames/${oldUsername}`).delete().catch(() => {});
-          await db.doc(`usernames/${newLower}`).set({ ...data, username, email: newEmail ?? data.email, usernameLower: newLower }, { merge: true });
+      if (newLower !== oldUsername && oldUsername) {
+        const { data: unameSnap } = await db
+          .from("usernames")
+          .select("*")
+          .eq("username", oldUsername)
+          .maybeSingle();
+        if (unameSnap) {
+          await db.from("usernames").delete().eq("username", oldUsername);
+          // Firestore set(..., {merge:true}) -> Supabase upsert (PK = username).
+          const { error: unameError } = await db.from("usernames").upsert({
+            ...(unameSnap as any),
+            username: newLower,
+            email: newEmail ?? (unameSnap as any).email,
+          });
+          if (unameError) throw new Error(unameError.message);
         }
       }
     }
@@ -151,25 +266,33 @@ export async function DELETE(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const studentId = assertText(body.studentId, "Student");
     const { student } = await loadManagedStudent(caller.profile, studentId);
-    const db = adminDb();
+    const db = supabaseAdmin();
 
     const userId = String(student.userId ?? "");
-    const username = String(student.username ?? "");
+    const username = String(student.username ?? "").toLowerCase();
 
     if (userId) {
-      await adminAuth().deleteUser(userId).catch(() => undefined);
+      // Supabase Auth Admin replaces adminAuth().deleteUser().
+      await (db.auth.admin.deleteUser(userId) as any).catch(() => undefined);
     }
 
-    const batch = db.batch();
-    batch.delete(db.doc(`students/${studentId}`));
-    if (userId) batch.delete(db.doc(`users/${userId}`));
-    if (username) batch.delete(db.doc(`usernames/${username}`));
-    batch.update(db.doc(`sections/${student.sectionId}`), {
-      studentUids: FieldValue.arrayRemove(userId),
-      studentCount: FieldValue.increment(-1),
-      updatedAt: new Date(),
-    });
-    await batch.commit();
+    // Firestore batch() -> sequential Supabase deletes/upserts.
+    const { error: studentError } = await db.from("students").delete().eq("id", studentId);
+    if (studentError) throw new Error(studentError.message);
+    if (userId) {
+      const { error: userError } = await db.from("users").delete().eq("uid", userId);
+      if (userError) throw new Error(userError.message);
+    }
+    if (username) {
+      const { error: unameError } = await db.from("usernames").delete().eq("username", username);
+      if (unameError) throw new Error(unameError.message);
+    }
+    // sections has no student_uids/student_count columns in supabase/schema.sql;
+    // the Firestore arrayRemove/increment equivalents are therefore no-ops.
+    await db
+      .from("sections")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", student.sectionId);
 
     await logActivity({
       actorUid: caller.uid,

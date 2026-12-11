@@ -89,7 +89,12 @@ import {
 } from "@/lib/hooks/use-admin";
 import type { Branch, College, Section, UserProfile } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
-import { toDate } from "@/lib/firebase/converters";
+// Local date normalizer (Firebase toDate replacement for Supabase timestamps).
+const toDate = (v: unknown): Date | null => {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(String(v));
+  return Number.isNaN(d.getTime()) ? null : d;
+};
 
 type AccountSortField = "name" | "username" | "role" | "branch" | "section" | "created";
 

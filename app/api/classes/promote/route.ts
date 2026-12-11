@@ -5,7 +5,7 @@
 
 import { NextResponse } from "next/server";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   ApiError,
   assertText,
@@ -15,6 +15,9 @@ import {
   requireUser,
 } from "@/lib/server/auth";
 import { getClass } from "@/lib/server/org";
+
+// FIREBASE ROLLBACK NOTE: Firestore batch() writes were replaced by sequential
+// Supabase upserts/deletes. Restore @/lib/firebase/admin to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,61 +47,72 @@ export async function POST(request: Request) {
       throw new ApiError("This class is already in the final semester.", 400);
     }
 
-    const db = adminDb();
-    const docs = await db.collection("attendance").where("classId", "==", id).get();
+    const db = supabaseAdmin();
+    const archivedAt = new Date().toISOString();
+    const { data: docs, error: readError } = await db
+      .from("attendance")
+      .select("*")
+      .eq("class_id", id);
+    if (readError) throw new Error(readError.message);
+    const rows = (docs ?? []) as any[];
 
-    let batch = db.batch();
-    let operations = 0;
-    for (const doc of docs.docs) {
-      if (operations >= 450) {
-        await batch.commit();
-        batch = db.batch();
-        operations = 0;
-      }
-      batch.set(db.doc(`attendance_archive/${doc.id}_s${current}`), {
-        ...doc.data(),
-        archivedSemester: current,
-        archivedAt: new Date(),
+    // Firestore batch() -> sequential Supabase upserts (same ids as before).
+    for (const row of rows) {
+      const { error: archiveError } = await db.from("attendance_archive").upsert({
+        id: `${row.id}_s${current}`,
+        section_id: row.section_id,
+        college_id: row.college_id,
+        branch_id: row.branch_id,
+        class_id: row.class_id,
+        semester: row.semester,
+        archived_semester: current,
+        batch: row.batch,
+        label: row.label,
+        date: row.date,
+        period_id: row.period_id,
+        period_name: row.period_name,
+        records: row.records ?? {},
+        summary: row.summary ?? {},
+        updated_by: row.updated_by,
+        updated_by_name: row.updated_by_name,
+        archived_at: archivedAt,
       });
-      operations += 1;
+      if (archiveError) throw new Error(archiveError.message);
     }
-    if (operations > 0) await batch.commit();
 
     // Promote starts a clean semester: archive is kept, live marks are removed.
-    batch = db.batch();
-    operations = 0;
-    for (const doc of docs.docs) {
-      batch.delete(doc.ref);
-      operations += 1;
-      if (operations >= 450) {
-        await batch.commit();
-        batch = db.batch();
-        operations = 0;
-      }
+    for (const row of rows) {
+      const { error: deleteError } = await db.from("attendance").delete().eq("id", row.id);
+      if (deleteError) throw new Error(deleteError.message);
     }
-    if (operations > 0) await batch.commit();
 
-    const sections = await db.collection("sections").where("classId", "==", id).get();
-    for (const section of sections.docs) {
+    const { data: sections } = await db.from("sections").select("id").eq("class_id", id);
+    for (const section of sections ?? []) {
       for (;;) {
-        const history = await db
-          .collection("attendance_history")
-          .where("sectionId", "==", section.id)
-          .limit(400)
-          .get();
-        if (history.empty) break;
-        const historyBatch = db.batch();
-        history.docs.forEach((doc) => historyBatch.delete(doc.ref));
-        await historyBatch.commit();
+        const { data: history } = await db
+          .from("attendance_history")
+          .select("id")
+          .eq("section_id", String((section as any).id))
+          .limit(400);
+        if (!history?.length) break;
+        const { error: historyError } = await db
+          .from("attendance_history")
+          .delete()
+          .in("id", history.map((doc: any) => String(doc.id)));
+        if (historyError) throw new Error(historyError.message);
       }
     }
 
     const next = current + 1;
-    await db.doc(`classes/${id}`).update({
-      semester: next,
-      year: String(cls.name ?? ""),
-      updatedAt: new Date(),
-    });
+    const { error: classError } = await db
+      .from("classes")
+      .update({
+        semester: next,
+        year: String(cls.name ?? ""),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id);
+    if (classError) throw new Error(classError.message);
 
     await logActivity({
       actorUid: caller.uid,
@@ -111,7 +125,7 @@ export async function POST(request: Request) {
       branchId: String(cls.branchId ?? ""),
     });
 
-    return NextResponse.json({ ok: true, semester: next, archived: docs.size, deleted: docs.size });
+    return NextResponse.json({ ok: true, semester: next, archived: rows.length, deleted: rows.length });
   } catch (error) {
     return handleApiError(error);
   }

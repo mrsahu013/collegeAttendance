@@ -10,8 +10,11 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { ApiError, handleApiError, requireRole, requireUser } from "@/lib/server/auth";
+
+// FIREBASE ROLLBACK NOTE: the old route read weekly_reports/{id} with adminDb().
+// Supabase keeps rows/studentRows/branchName inside the `payload` jsonb column.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,9 +27,23 @@ export async function GET(
   try {
     const caller = await requireUser(request);
     const { id } = await params;
-    const snap = await adminDb().doc(`weekly_reports/${id}`).get();
-    if (!snap.exists) throw new ApiError("Report not found.", 404);
-    const report = snap.data() ?? {};
+    const { data: row } = await supabaseAdmin()
+      .from("weekly_reports")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (!row) throw new ApiError("Report not found.", 404);
+    const payload = (row.payload ?? {}) as Record<string, any>;
+    // Preserve the Firestore document shape consumed by the XLSX writer.
+    const report = {
+      ...(row as any),
+      branchId: String((row as any).branch_id ?? ""),
+      branchName: payload.branchName ?? payload.branch_name ?? "",
+      startDate: payload.startDate ?? payload.start_date ?? "",
+      endDate: payload.endDate ?? payload.end_date ?? "",
+      rows: payload.rows ?? [],
+      studentRows: payload.studentRows ?? payload.student_rows ?? [],
+    };
     if (caller.profile.role === "hod" && report.branchId !== caller.profile.branchId) {
       throw new ApiError("That report is outside your branch.", 403);
     }

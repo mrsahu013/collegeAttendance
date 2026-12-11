@@ -1,34 +1,16 @@
 "use client";
 
-
-
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
- * File: lib/hooks/use-admin.ts
- */
-/**
- * Admin dashboard data hook.
+ * Admin dashboard data hook — SUPABASE VERSION.
  * Loads colleges, branches, classes, sections, students, users, activity.
+ *
+ * FIREBASE ROLLBACK NOTE: the Firestore collection/query hooks are in git
+ * history before this migration; switch the imports back to
+ * @/lib/firebase/client and @/lib/firebase/hooks to restore.
  */
 import { useMemo } from "react";
-import {
-  collection,
-  limit,
-  orderBy,
-  query,
-} from "firebase/firestore";
 
-import { db } from "@/lib/firebase/client";
-import { useLiveQuery } from "@/lib/firebase/hooks";
-import {
-  mapActivity,
-  mapAttendance,
-  mapBranch,
-  mapClass,
-  mapCollege,
-  mapSection,
-  mapUser,
-} from "./mappers";
+import { useLiveTable, type LiveState } from "@/lib/supabase/hooks";
 import type {
   ActivityItem,
   AttendanceDoc,
@@ -38,57 +20,69 @@ import type {
   Section,
   UserProfile,
 } from "@/lib/types";
+// ./mappers is the compatibility re-export of @/lib/supabase/mappers; it keeps
+// the legacy field names the page expects (see the note in that file).
+import {
+  mapActivity, mapAttendance, mapBranch, mapClass, mapCollege, mapSection, mapUser,
+} from "./mappers";
 
 // React hook `useColleges` (state/lifecycle logic).
-export function useColleges() {
-  const q = useMemo(() => query(collection(db, "colleges"), orderBy("name")), []);
-  return useLiveQuery(q, (snap) => snap.docs.map((d) => mapCollege(d.id, d.data())));
+export function useColleges(): LiveState<College[]> {
+  const live = useLiveTable("colleges", mapCollege);
+  const data = useMemo(
+    () => [...(live.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [live.data],
+  );
+  return { data, loading: live.loading, error: live.error };
 }
 
 // React hook `useBranches` (state/lifecycle logic).
-export function useBranches() {
-  const q = useMemo(() => query(collection(db, "branches"), orderBy("name")), []);
-  return useLiveQuery(q, (snap) => snap.docs.map((d) => mapBranch(d.id, d.data())));
+export function useBranches(): LiveState<Branch[]> {
+  const live = useLiveTable("branches", mapBranch);
+  const data = useMemo(
+    () => [...(live.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [live.data],
+  );
+  return { data, loading: live.loading, error: live.error };
 }
 
 // React hook `useAllUsers` (state/lifecycle logic).
-export function useAllUsers() {
-  const q = useMemo(() => collection(db, "users"), []);
-  return useLiveQuery(q, (snap) => snap.docs.map((d) => mapUser(d.id, d.data())));
+export function useAllUsers(): LiveState<UserProfile[]> {
+  return useLiveTable("users", mapUser);
 }
 
 // React hook `useAllClasses` (state/lifecycle logic).
-export function useAllClasses() {
-  const q = useMemo(() => collection(db, "classes"), []);
-  return useLiveQuery(q, (snap) => snap.docs.map((d) => mapClass(d.id, d.data())));
+export function useAllClasses(): LiveState<ClassRoom[]> {
+  return useLiveTable("classes", mapClass);
 }
 
 // React hook `useAllSections` (state/lifecycle logic).
-export function useAllSections() {
-  const q = useMemo(() => collection(db, "sections"), []);
-  return useLiveQuery(q, (snap) => snap.docs.map((d) => mapSection(d.id, d.data())));
+export function useAllSections(): LiveState<Section[]> {
+  return useLiveTable("sections", mapSection);
 }
 
 // React hook `useActivityLogs` (state/lifecycle logic).
-export function useActivityLogs(count = 120) {
-  const q = useMemo(
-    () => query(collection(db, "activity_logs"), orderBy("createdAt", "desc"), limit(count)),
-    [count],
+export function useActivityLogs(count = 120): LiveState<ActivityItem[]> {
+  const live = useLiveTable("activity_logs", mapActivity);
+  const data = useMemo(
+    () => [...(live.data ?? [])]
+      .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))
+      .slice(0, count),
+    [live.data, count],
   );
-  return useLiveQuery(q, (snap) =>
-    snap.docs.map((d) => mapActivity(d.id, d.data())),
-  );
+  return { data, loading: live.loading, error: live.error };
 }
 
 // React hook `useAllAttendance` (state/lifecycle logic).
-export function useAllAttendance(count = 400) {
-  const q = useMemo(
-    () => query(collection(db, "attendance"), orderBy("date", "desc"), limit(count)),
-    [count],
+export function useAllAttendance(count = 400): LiveState<AttendanceDoc[]> {
+  const live = useLiveTable("attendance", mapAttendance);
+  const data = useMemo(
+    () => [...(live.data ?? [])]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, count),
+    [live.data, count],
   );
-  return useLiveQuery(q, (snap) =>
-    snap.docs.map((d) => mapAttendance(d.id, d.data())),
-  );
+  return { data, loading: live.loading, error: live.error };
 }
 
 export type AdminData = {

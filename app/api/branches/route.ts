@@ -9,7 +9,7 @@
 
 import { NextResponse } from "next/server";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import {
   assertText,
   handleApiError,
@@ -18,6 +18,9 @@ import {
   requireUser,
 } from "@/lib/server/auth";
 import { getCollege } from "@/lib/server/org";
+
+// FIREBASE ROLLBACK NOTE: replaced adminDb() collection/doc writes with
+// supabaseAdmin(). Restore @/lib/firebase/admin + camelCase docs to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,16 +37,20 @@ export async function POST(request: Request) {
     const name = assertText(body.name, "Branch name", 100);
     const code = assertText(body.code, "Branch code", 20).toUpperCase();
 
-    const db = adminDb();
-    const ref = await db.collection("branches").add({
-      collegeId,
-      collegeName: college.name,
+    const db = supabaseAdmin();
+    // Firestore generated id -> explicit uuid. The branches table has no
+    // college_name/status/created_by columns in supabase/schema.sql.
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const { error: insertError } = await db.from("branches").upsert({
+      id,
+      college_id: collegeId,
       name,
       code,
-      status: "active",
-      createdAt: new Date(),
-      createdBy: caller.uid,
+      created_at: now,
+      updated_at: now,
     });
+    if (insertError) throw new Error(insertError.message);
 
     await logActivity({
       actorUid: caller.uid,
@@ -54,7 +61,7 @@ export async function POST(request: Request) {
       collegeId,
     });
 
-    return NextResponse.json({ ok: true, branchId: ref.id });
+    return NextResponse.json({ ok: true, branchId: id });
   } catch (error) {
     return handleApiError(error);
   }
@@ -68,27 +75,33 @@ export async function PATCH(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const branchId = assertText(body.branchId, "Branch");
 
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
     if (body.name !== undefined) updates.name = assertText(body.name, "Branch name", 100);
     if (body.code !== undefined) updates.code = assertText(body.code, "Branch code", 20).toUpperCase();
-    if (body.status !== undefined) {
-      updates.status = body.status === "inactive" ? "inactive" : "active";
-    }
+    // status is not a column in supabase/schema.sql; mapper defaults to active.
 
-    const ref = adminDb().doc(`branches/${branchId}`);
-    const snap = await ref.get();
-    if (!snap.exists) {
+    const db = supabaseAdmin();
+    const { data: snap } = await db
+      .from("branches")
+      .select("*")
+      .eq("id", branchId)
+      .maybeSingle();
+    if (!snap) {
       return NextResponse.json({ error: "Branch not found." }, { status: 404 });
     }
-    await ref.update(updates);
+    const { error: updateError } = await db
+      .from("branches")
+      .update(updates)
+      .eq("id", branchId);
+    if (updateError) throw new Error(updateError.message);
 
     await logActivity({
       actorUid: caller.uid,
       actorName: caller.profile.name,
       role: caller.profile.role,
       action: "updated branch",
-      target: String(snap.data()?.name ?? branchId),
-      collegeId: String(snap.data()?.collegeId ?? ""),
+      target: String((snap as any).name ?? branchId),
+      collegeId: String((snap as any).college_id ?? ""),
     });
 
     return NextResponse.json({ ok: true });
@@ -105,19 +118,23 @@ export async function DELETE(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const branchId = assertText(body.branchId, "Branch");
 
-    const db = adminDb();
-    const ref = db.collection("branches").doc(branchId);
-    const snap = await ref.get();
-    if (!snap.exists) return NextResponse.json({ error: "Branch not found." }, { status: 404 });
+    const db = supabaseAdmin();
+    const { data: snap } = await db
+      .from("branches")
+      .select("*")
+      .eq("id", branchId)
+      .maybeSingle();
+    if (!snap) return NextResponse.json({ error: "Branch not found." }, { status: 404 });
 
-    await ref.delete();
+    const { error: deleteError } = await db.from("branches").delete().eq("id", branchId);
+    if (deleteError) throw new Error(deleteError.message);
     await logActivity({
       actorUid: caller.uid,
       actorName: caller.profile.name,
       role: caller.profile.role,
       action: "deleted branch",
-      target: String(snap.data()?.name ?? branchId),
-      collegeId: String(snap.data()?.collegeId ?? ""),
+      target: String((snap as any).name ?? branchId),
+      collegeId: String((snap as any).college_id ?? ""),
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

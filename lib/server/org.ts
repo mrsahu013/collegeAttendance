@@ -1,18 +1,21 @@
 /**
  * Developer note: Server-only business logic called by API routes.
- * File: lib/server/org.ts
+ * File: lib/server/org.ts — SUPABASE VERSION.
+ *
+ * FIREBASE ROLLBACK NOTE:
+ *   Firestore collections `colleges/{id}`, `branches/{id}`, `classes/{id}` and
+ *   `sections/{id}` are now Postgres tables with snake_case columns. Restore
+ *   the adminDb() version of this file from git to roll back. The returned
+ *   objects still use the old camelCase Firestore keys so API routes are
+ *   unchanged (classDoc remains a plain object with `.semester`).
  */
 
-/**
- * Organization lookup helpers.
- * getSectionContext() resolves section -> class -> branch/batch/semester.
- * Returns classDoc so callers can reuse it instead of re-fetching.
- */
-
-import type { DocumentData } from "firebase-admin/firestore";
-
-import { adminDb } from "@/lib/firebase/admin";
+import { mapClass, mapSection } from "@/lib/supabase/mappers";
+import { getRow, type Row } from "./db-helpers";
 import { ApiError } from "./auth";
+
+/** Loose document shape, matching Firestore's `DocumentData` used previously. */
+type Doc = Record<string, any>;
 
 export interface OrgContext {
   collegeId: string;
@@ -23,38 +26,48 @@ export interface OrgContext {
   batch: string;
   classId: string;
   className: string;
-  classDoc: DocumentData;
+  classDoc: Doc;
   sectionId: string;
   sectionName: string;
-  section: DocumentData;
+  section: Doc;
 }
 
 // Loader/getter: reads and returns data for `getCollege`.
 export async function getCollege(collegeId: string) {
-  const snap = await adminDb().doc(`colleges/${collegeId}`).get();
-  if (!snap.exists) throw new ApiError("College not found.", 404);
-  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+  const row = await getRow("colleges", "id", collegeId);
+  if (!row) throw new ApiError("College not found.", 404);
+  // colleges columns (id, name, code) already match the old document keys.
+  return { ...row, id: String(row.id) } as Doc & { id: string };
 }
 
 // Loader/getter: reads and returns data for `getBranch`.
 export async function getBranch(branchId: string) {
-  const snap = await adminDb().doc(`branches/${branchId}`).get();
-  if (!snap.exists) throw new ApiError("Branch not found.", 404);
-  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+  const row = await getRow("branches", "id", branchId);
+  if (!row) throw new ApiError("Branch not found.", 404);
+  // snake_case `college_id` -> the camelCase key callers expect.
+  return {
+    ...row,
+    id: String(row.id),
+    collegeId: String(row.college_id ?? ""),
+    name: String(row.name ?? ""),
+    code: String(row.code ?? ""),
+  } as Doc & { id: string };
 }
 
 // Loader/getter: reads and returns data for `getSection`.
 export async function getSection(sectionId: string) {
-  const snap = await adminDb().doc(`sections/${sectionId}`).get();
-  if (!snap.exists) throw new ApiError("Section not found.", 404);
-  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+  const row = await getRow("sections", "id", sectionId);
+  if (!row) throw new ApiError("Section not found.", 404);
+  // Keep both shapes: raw Postgres columns + camelCase (tgUids, crUids,
+  // classId, collegeId, branchId) used by API routes.
+  return { ...row, ...mapSection(row) } as Doc & { id: string };
 }
 
 // Loader/getter: reads and returns data for `getClass`.
 export async function getClass(classId: string) {
-  const snap = await adminDb().doc(`classes/${classId}`).get();
-  if (!snap.exists) throw new ApiError("Class not found.", 404);
-  return { id: snap.id, ...snap.data() } as DocumentData & { id: string };
+  const row = await getRow("classes", "id", classId);
+  if (!row) throw new ApiError("Class not found.", 404);
+  return { ...row, ...mapClass(row) } as Doc & { id: string };
 }
 
 // Loader/getter: reads and returns data for `getSectionContext`.

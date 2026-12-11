@@ -13,14 +13,12 @@
  */
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
-import { collection, doc, query, where } from "firebase/firestore";
 import { ArrowLeft, CalendarCheck, GraduationCap, UserCog, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { db } from "@/lib/firebase/client";
-import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveRow, useLiveTable } from "@/lib/supabase/hooks";
 import { mapSection, mapStudent, mapUser, mapClass } from "@/lib/hooks/mappers";
 
 // Helper function `HodSectionDetailPage`.
@@ -29,26 +27,17 @@ export default function HodSectionDetailPage() {
   const router = useRouter();
   const sectionId = String(params?.id ?? "");
 
-  const sectionRef = React.useMemo(() => (sectionId ? doc(db, "sections", sectionId) : null), [sectionId]);
-  const sectionLive = useLiveDoc(sectionRef, (snap) => (snap.exists() ? mapSection(snap.id, snap.data()) : null));
+  const sectionLive = useLiveRow("sections", sectionId || null, mapSection);
   const section = sectionLive.data;
 
   const classId = section?.classId ?? null;
-  const classRef = React.useMemo(() => (classId ? doc(db, "classes", classId) : null), [classId]);
-  const classLive = useLiveDoc(classRef, (snap) => (snap.exists() ? mapClass(snap.id, snap.data()) : null));
+  const classLive = useLiveRow("classes", classId, mapClass);
 
-  const studentsQuery = React.useMemo(
-    () => (sectionId ? query(collection(db, "students"), where("sectionId", "==", sectionId)) : null),
-    [sectionId],
-  );
-  const studentsLive = useLiveQuery(studentsQuery, (snap) =>
-    snap.docs.map((d) => mapStudent(d.id, d.data())).sort((a, b) => a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true })),
-  );
+  const studentsLive = useLiveTable("students", mapStudent,
+    sectionId ? { column: "section_id", value: sectionId } : undefined, [sectionId]);
   const students = studentsLive.data ?? [];
 
-  const usersLive = useLiveQuery(React.useMemo(() => query(collection(db, "users")), []), (snap) =>
-    snap.docs.map((d) => mapUser(d.id, d.data())),
-  );
+  const usersLive = useLiveTable("users", mapUser);
   const users = usersLive.data ?? [];
 
   const tgUids = section?.tgUids ?? [];

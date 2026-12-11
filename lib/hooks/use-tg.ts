@@ -1,125 +1,76 @@
 "use client";
 
-
-
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
- * File: lib/hooks/use-tg.ts
- */
-/**
- * TG dashboard data hook.
+ * TG dashboard data hook — SUPABASE VERSION.
  * Data is scoped to the TG's ASSIGNED sections only (branch-wide
  * semester caused a bug where assigned attendance was hidden).
+ *
+ * FIREBASE ROLLBACK NOTE: the Firestore `tgUids array-contains` query and
+ * chunked `in` queries are in git history before this migration; switch the
+ * imports back to @/lib/firebase/client and @/lib/firebase/hooks to restore.
  */
 import { useMemo } from "react";
-import { collection, doc, limit, query, where } from "firebase/firestore";
 
-import { db } from "@/lib/firebase/client";
-import { useLiveDoc, useLiveQueries, useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveRow, useLiveTable } from "@/lib/supabase/hooks";
 import type { SessionUser } from "@/lib/types";
-import { mapAttendance, mapClass, mapSection, mapStudent, mapUser } from "./mappers";
+// ./mappers is the compatibility re-export of @/lib/supabase/mappers; it keeps
+// the legacy field names the page expects (see the note in that file).
+import {
+  mapAttendance, mapClass, mapSection, mapStudent, mapUser,
+} from "./mappers";
 
-// Firestore allows at most 30 values in an "in" filter. A teacher with more
-// sections is rare today, but chunking keeps the dashboard correct as the
-// platform grows.
-const IN_CHUNK_SIZE = 30;
-
-// Helper function `chunk`.
-function chunk<T>(items: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let index = 0; index < items.length; index += size) {
-    chunks.push(items.slice(index, index + size));
-  }
-  return chunks;
-}
+// Firestore allowed at most 30 values in an "in" filter, which is why the old
+// version chunked section ids (IN_CHUNK_SIZE = 30). Supabase has no such limit
+// and useLiveTable subscribes to the whole table, so scoping happens in useMemo
+// below; the set of assigned section ids is still the single source of truth.
 
 // React hook `useTgData` (state/lifecycle logic).
 export function useTgData(user: SessionUser | null) {
-  const sectionsQuery = useMemo(
-    () =>
-      user
-        ? query(collection(db, "sections"), where("tgUids", "array-contains", user.uid))
-        : null,
-    [user],
+  const sectionsLive = useLiveTable("sections", mapSection);
+  const sections = useMemo(
+    () => (sectionsLive.data ?? []).filter(
+      (section) => (user ? section.tgUids.includes(user.uid) : false),
+    ),
+    [sectionsLive.data, user],
   );
-  const sectionsLive = useLiveQuery(sectionsQuery, (snap) =>
-    snap.docs.map((d) => mapSection(d.id, d.data())),
-  );
-
-  const sections = useMemo(() => sectionsLive.data ?? [], [sectionsLive.data]);
   const sectionIds = useMemo(() => sections.map((section) => section.id), [sections]);
-  const sectionChunks = useMemo(() => chunk(sectionIds, IN_CHUNK_SIZE), [sectionIds]);
+  const assignedIds = useMemo(() => new Set(sectionIds), [sectionIds]);
 
-  const studentsQueries = useMemo(
-    () =>
-      sectionChunks.map((ids) =>
-        query(collection(db, "students"), where("sectionId", "in", ids)),
+  const allStudentsLive = useLiveTable("students", mapStudent);
+  const students = useMemo(
+    () => [...(allStudentsLive.data ?? [])]
+      .filter((student) => assignedIds.has(student.sectionId))
+      .sort((a, b) =>
+        a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }),
       ),
-    [sectionChunks],
-  );
-  const studentsLive = useLiveQueries(studentsQueries, (snap) =>
-    snap.docs.map((d) => mapStudent(d.id, d.data())),
+    [allStudentsLive.data, assignedIds],
   );
 
-  const usersQueries = useMemo(
-    () =>
-      sectionChunks.map((ids) =>
-        query(collection(db, "users"), where("sectionId", "in", ids)),
-      ),
-    [sectionChunks],
-  );
-  const usersLive = useLiveQueries(usersQueries, (snap) =>
-    snap.docs.map((d) => mapUser(d.id, d.data())),
+  const allUsersLive = useLiveTable("users", mapUser);
+  const users = useMemo(
+    () => [...(allUsersLive.data ?? [])].filter(
+      (account) => (account.sectionId ? assignedIds.has(account.sectionId) : false),
+    ),
+    [allUsersLive.data, assignedIds],
   );
 
   const branchId = user?.branchId ?? null;
-  const branchRef = useMemo(
-    () => (branchId ? doc(db, "branches", branchId) : null),
-    [branchId],
-  );
-  const branchLive = useLiveDoc(branchRef, (snap) =>
-    snap.exists() ? String(snap.data().code ?? "") : "",
-  );
+  const branchLive = useLiveRow("branches", branchId, (row) => String(row.code ?? ""));
   const branchCode = branchLive.data ?? "";
 
-  const classesQuery = useMemo(
-    () =>
-      branchId
-        ? query(collection(db, "classes"), where("branchId", "==", branchId))
-        : null,
+  const classesLive = useLiveTable(
+    "classes",
+    mapClass,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
   );
-  const classesLive = useLiveQuery(classesQuery, (snap) =>
-    snap.docs.map((d) => mapClass(d.id, d.data())),
-  );
 
-  const attendanceQueries = useMemo(
-    () =>
-      sectionChunks.map((ids) =>
-        query(
-          collection(db, "attendance"),
-          where("sectionId", "in", ids),
-          limit(300),
-        ),
-      ),
-    [sectionChunks],
-  );
-  const attendanceLive = useLiveQueries(attendanceQueries, (snap) =>
-    snap.docs.map((d) => mapAttendance(d.id, d.data())),
-  );
-
-  const students = useMemo(
-    () =>
-      [...(studentsLive.data ?? [])].sort((a, b) =>
-        a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }),
-      ),
-    [studentsLive.data],
-  );
-
+  const allAttendanceLive = useLiveTable("attendance", mapAttendance);
   const attendance = useMemo(
-    () =>
-      [...(attendanceLive.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
-    [attendanceLive.data],
+    () => [...(allAttendanceLive.data ?? [])]
+      .filter((doc) => assignedIds.has(doc.sectionId))
+      .sort((a, b) => b.date.localeCompare(a.date)),
+    [allAttendanceLive.data, assignedIds],
   );
 
   return {
@@ -127,21 +78,21 @@ export function useTgData(user: SessionUser | null) {
     branchCode,
     classes: classesLive.data ?? [],
     students,
-    users: usersLive.data ?? [],
-    crs: (usersLive.data ?? []).filter((account) => account.role === "cr"),
+    users,
+    crs: users.filter((account) => account.role === "cr"),
     attendance,
     loading:
       sectionsLive.loading ||
-      studentsLive.loading ||
-      usersLive.loading ||
-      attendanceLive.loading ||
+      allStudentsLive.loading ||
+      allUsersLive.loading ||
+      allAttendanceLive.loading ||
       classesLive.loading ||
       branchLive.loading,
     error:
       sectionsLive.error ||
-      studentsLive.error ||
-      usersLive.error ||
-      attendanceLive.error ||
+      allStudentsLive.error ||
+      allUsersLive.error ||
+      allAttendanceLive.error ||
       classesLive.error ||
       branchLive.error,
   };

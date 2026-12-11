@@ -1,10 +1,17 @@
 /**
  * Developer note: Server-only business logic called by API routes.
- * File: lib/server/reset.ts
+ * File: lib/server/reset.ts — SUPABASE VERSION.
+ *
+ * FIREBASE ROLLBACK NOTE:
+ *   Old version deleted Firestore docs in batches of 400 and removed Auth users
+ *   with adminAuth().deleteUser(). Here we batch-delete Postgres rows and use
+ *   supabaseAdmin().auth.admin.deleteUser(). Restore the adminDb() file from
+ *   git to roll back; `resetWorkspace()` keeps the same return shape.
  */
 
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/server/auth";
+import { deleteRow, getRows, type Row } from "./db-helpers";
 
 const DATA_COLLECTIONS = [
   "students",
@@ -23,17 +30,19 @@ const DATA_COLLECTIONS = [
   "activity_logs",
 ];
 
-// Helper function `clearCollection`.
+// Helper function `clearCollection` (Postgres batch delete by primary key).
 async function clearCollection(name: string) {
-  const db = adminDb();
+  const db = supabaseAdmin();
   let deleted = 0;
   for (;;) {
-    const snap = await db.collection(name).limit(400).get();
-    if (snap.empty) return deleted;
-    const batch = db.batch();
-    snap.docs.forEach((doc) => batch.delete(doc.ref));
-    await batch.commit();
-    deleted += snap.size;
+    const { data, error } = await db.from(name).select("id").limit(400);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Row[];
+    if (!rows.length) return deleted;
+    const ids = rows.map((row) => row.id);
+    const { error: deleteError } = await db.from(name).delete().in("id", ids);
+    if (deleteError) throw new Error(deleteError.message);
+    deleted += ids.length;
   }
 }
 
@@ -42,55 +51,36 @@ async function clearCollection(name: string) {
  * username mapping. Intended as a full workspace reset from the website.
  */
 export async function resetWorkspace() {
-  const db = adminDb();
-  const auth = adminAuth();
-
-  const usersSnap = await db.collection("users").get();
+  const users = await getRows("users");
   const removedUsers: string[] = [];
   const usernameRefs: string[] = [];
 
-  for (const doc of usersSnap.docs) {
-    const data = doc.data() ?? {};
-    if (data.role === "admin") continue;
-    removedUsers.push(doc.id);
-    const username = String(data.username ?? "").toLowerCase();
+  for (const row of users) {
+    if (row.role === "admin") continue;
+    removedUsers.push(String(row.uid));
+    const username = String(row.username ?? "").toLowerCase();
     if (username && username !== "admin") usernameRefs.push(username);
   }
 
   for (const uid of removedUsers) {
-    await auth.deleteUser(uid).catch(() => undefined);
+    await supabaseAdmin().auth.admin.deleteUser(uid).catch(() => undefined);
   }
 
-  let batch = db.batch();
-  let operations = 0;
   for (const username of usernameRefs) {
-    batch.delete(db.doc(`usernames/${username}`));
-    operations += 1;
-    if (operations >= 400) {
-      await batch.commit();
-      batch = db.batch();
-      operations = 0;
-    }
+    await deleteRow("usernames", "username", username).catch(() => undefined);
   }
   for (const uid of removedUsers) {
-    batch.delete(db.doc(`users/${uid}`));
-    operations += 1;
-    if (operations >= 400) {
-      await batch.commit();
-      batch = db.batch();
-      operations = 0;
-    }
+    await deleteRow("users", "uid", uid).catch(() => undefined);
   }
-  if (operations > 0) await batch.commit();
 
   const cleared: Record<string, number> = {};
   for (const name of DATA_COLLECTIONS) {
     cleared[name] = await clearCollection(name);
   }
 
-  const adminProfile = usersSnap.docs.find((doc) => doc.data()?.role === "admin");
+  const adminProfile = users.find((row) => row.role === "admin");
   await logActivity({
-    actorUid: adminProfile?.id ?? "system",
+    actorUid: adminProfile ? String(adminProfile.uid) : "system",
     actorName: "System",
     role: "admin",
     action: "reset workspace",

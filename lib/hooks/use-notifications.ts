@@ -1,45 +1,29 @@
 "use client";
 
-
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
- * File: lib/hooks/use-notifications.ts
+ * Developer note: React data hook — SUPABASE VERSION.
+ * FIREBASE ROLLBACK NOTE: old version used Firestore array-contains query.
  */
-import { useMemo } from "react";
-import { collection, limit, query, where } from "firebase/firestore";
-
-import { db } from "@/lib/firebase/client";
-import { useLiveQuery } from "@/lib/firebase/hooks";
+import { supabase } from "@/lib/supabase/client";
+import { useLiveTable } from "@/lib/supabase/hooks";
 import type { SessionUser } from "@/lib/types";
-import { timeAgo, toDate } from "@/lib/firebase/converters";
 
-// React hook `useNotifications` (state/lifecycle logic).
 export function useNotifications(user: SessionUser | null) {
-  const q = useMemo(
-    () =>
-      user
-        ? query(
-            collection(db, "notifications"),
-            where("userIds", "array-contains", user.uid),
-            limit(30),
-          )
-        : null,
-    [user],
-  );
+  // Notifications store userIds inside payload jsonb; filter client-side.
+  const live = useLiveTable("notifications", (row) => {
+    const payload = (row.payload && typeof row.payload === "object" ? row.payload : {}) as Record<string, any>;
+    const created = String(row.created_at ?? "");
+    return {
+      id: String(row.id ?? ""),
+      title: String(payload.title ?? ""),
+      body: String(payload.body ?? ""),
+      at: created ? new Date(created).toLocaleString("en-IN") : "",
+      read: false,
+      tone: (payload.tone as "default" | "success" | "warning" | "danger") ?? "default",
+      userIds: Array.isArray(payload.userIds) ? payload.userIds.map(String) : [],
+    };
+  });
 
-  return useLiveQuery(q, (snap) =>
-    snap.docs
-      .sort((a, b) => (toDate(b.data().createdAt)?.getTime() ?? 0) - (toDate(a.data().createdAt)?.getTime() ?? 0))
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          title: String(data.title ?? ""),
-          body: String(data.body ?? ""),
-          at: timeAgo(data.createdAt),
-          read: false,
-          tone: (data.tone as "default" | "success" | "warning" | "danger") ?? "default",
-        };
-      }),
-  );
+  const data = (live.data ?? []).filter((n) => !user || n.userIds.includes(user.uid)).slice(0, 30);
+  return { ...live, data };
 }

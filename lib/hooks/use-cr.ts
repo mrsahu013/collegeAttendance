@@ -1,131 +1,90 @@
 "use client";
 
-
-
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
- * File: lib/hooks/use-cr.ts
- */
-/**
- * CR dashboard data hook.
+ * CR dashboard data hook — SUPABASE VERSION.
  * Supplies section, students, today's attendance, history, range and
- * semester from the live class document.
+ * semester from the live class row.
+ *
+ * FIREBASE ROLLBACK NOTE: the Firestore query/doc-ref version is in git history
+ * before this migration; switch back to @/lib/firebase/client
+ * and @/lib/firebase/hooks to restore it.
  */
 import { useMemo } from "react";
-import {
-  collection,
-  doc,
-  limit,
-  orderBy,
-  query,
-  where,
-} from "firebase/firestore";
 
-import { db } from "@/lib/firebase/client";
-import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveRow, useLiveTable } from "@/lib/supabase/hooks";
 import type { AttendanceDoc, SessionUser } from "@/lib/types";
+// ./mappers is the compatibility re-export of @/lib/supabase/mappers; it keeps
+// the legacy field names the page expects (see the note in that file).
 import {
-  mapAttendance,
-  mapClass,
-  mapHistory,
-  mapPeriod,
-  mapSection,
-  mapStudent,
-  mapUser,
+  mapAttendance, mapClass, mapHistory, mapPeriod, mapSection, mapStudent, mapUser,
 } from "./mappers";
 
 // React hook `useCrData` (state/lifecycle logic).
 export function useCrData(user: SessionUser | null, date: string, periodId = "") {
   const sectionId = user?.sectionId ?? null;
 
-  const sectionRef = useMemo(
-    () => (sectionId ? doc(db, "sections", sectionId) : null),
+  const sectionLive = useLiveRow("sections", sectionId, mapSection);
+
+  const studentsLive = useLiveTable(
+    "students",
+    mapStudent,
+    sectionId ? { column: "section_id", value: sectionId } : undefined,
     [sectionId],
   );
-  const sectionLive = useLiveDoc(sectionRef, (snap) =>
-    snap.exists() ? mapSection(snap.id, snap.data()) : null,
+  const students = useMemo(
+    () => [...(studentsLive.data ?? [])].sort((a, b) =>
+      a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }),
+    ),
+    [studentsLive.data],
   );
 
-  const studentsQuery = useMemo(
-    () =>
-      sectionId
-        ? query(collection(db, "students"), where("sectionId", "==", sectionId))
-        : null,
+  // Attendance documents keep the composite id used by the Firestore version.
+  const attendanceId = sectionId && date
+    ? `${sectionId}_${date}${periodId ? `_${periodId}` : ""}`
+    : null;
+  const attendanceLive = useLiveRow("attendance", attendanceId, mapAttendance);
+
+  const periodsLive = useLiveTable(
+    "periods",
+    mapPeriod,
+    sectionId ? { column: "section_id", value: sectionId } : undefined,
     [sectionId],
   );
-  const studentsLive = useLiveQuery(studentsQuery, (snap) =>
-    snap.docs
-      .map((d) => mapStudent(d.id, d.data()))
-      .sort((a, b) =>
-        a.rollNumber.localeCompare(b.rollNumber, undefined, { numeric: true }),
-      ),
+  const periods = useMemo(
+    () => [...(periodsLive.data ?? [])].sort((a, b) =>
+      a.order - b.order || a.name.localeCompare(b.name),
+    ),
+    [periodsLive.data],
   );
 
-  const attendanceRef = useMemo(
-    () =>
-      sectionId && date
-        ? doc(db, "attendance", `${sectionId}_${date}${periodId ? `_${periodId}` : ""}`)
-        : null,
-    [sectionId, date, periodId],
-  );
-  const attendanceLive = useLiveDoc(attendanceRef, (snap) =>
-    snap.exists() ? mapAttendance(snap.id, snap.data()) : null,
-  );
-
-  const periodsQuery = useMemo(
-    () =>
-      sectionId
-        ? query(collection(db, "periods"), where("sectionId", "==", sectionId))
-        : null,
+  const historyLive = useLiveTable(
+    "attendance_history",
+    mapHistory,
+    sectionId ? { column: "section_id", value: sectionId } : undefined,
     [sectionId],
   );
-  const periodsLive = useLiveQuery(periodsQuery, (snap) =>
-    snap.docs
-      .map((d) => mapPeriod(d.id, d.data()))
-      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+  const history = useMemo(
+    () => [...(historyLive.data ?? [])]
+      .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))
+      .slice(0, 40),
+    [historyLive.data],
   );
 
-  const historyQuery = useMemo(
-    () =>
-      sectionId
-        ? query(
-            collection(db, "attendance_history"),
-            where("sectionId", "==", sectionId),
-            orderBy("createdAt", "desc"),
-            limit(40),
-          )
-        : null,
+  const rangeLive = useLiveTable(
+    "attendance",
+    mapAttendance,
+    sectionId ? { column: "section_id", value: sectionId } : undefined,
     [sectionId],
   );
-  const historyLive = useLiveQuery(historyQuery, (snap) =>
-    snap.docs.map((d) => mapHistory(d.id, d.data())),
+  const range = useMemo(
+    () => [...(rangeLive.data ?? [])]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 120),
+    [rangeLive.data],
   );
 
-  const rangeQuery = useMemo(
-    () =>
-      sectionId
-        ? query(
-            collection(db, "attendance"),
-            where("sectionId", "==", sectionId),
-            orderBy("date", "desc"),
-            limit(120),
-          )
-        : null,
-    [sectionId],
-  );
-  const rangeLive = useLiveQuery(rangeQuery, (snap) =>
-    snap.docs.map((d) => mapAttendance(d.id, d.data())),
-  );
-
-  const usersLive = useLiveQuery(
-    useMemo(() => query(collection(db, "users")), []),
-    (snap) => snap.docs.map((d) => mapUser(d.id, d.data())),
-  );
-
-  const classesLive = useLiveQuery(
-    useMemo(() => query(collection(db, "classes")), []),
-    (snap) => snap.docs.map((d) => mapClass(d.id, d.data())),
-  );
+  const usersLive = useLiveTable("users", mapUser);
+  const classesLive = useLiveTable("classes", mapClass);
 
   const currentSemester = useMemo(() => {
     const cls = classesLive.data?.find(
@@ -139,13 +98,13 @@ export function useCrData(user: SessionUser | null, date: string, periodId = "")
 
   return {
     section: sectionLive.data,
-    periods: periodsLive.data ?? [],
-    students: studentsLive.data ?? [],
+    periods,
+    students,
     attendance: attendanceLive.data && inSemester(attendanceLive.data)
       ? attendanceLive.data
       : null,
-    history: historyLive.data ?? [],
-    range: (rangeLive.data ?? []).filter(inSemester),
+    history,
+    range: range.filter(inSemester),
     users: usersLive.data ?? [],
     classes: classesLive.data ?? [],
     semester: currentSemester,

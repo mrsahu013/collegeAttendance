@@ -1,120 +1,84 @@
 "use client";
 
-
-
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
- * File: lib/hooks/use-hod.ts
- */
-/**
- * HOD dashboard data hook.
+ * HOD dashboard data hook — SUPABASE VERSION.
  * Loads branch-wide sections/classes/teachers/students/attendance.
  * Page-level scoped* values narrow this by the selected semester.
+ *
+ * FIREBASE ROLLBACK NOTE: the Firestore query/doc-ref version (including the
+ * weekly_reports query below) is in git history before this migration; switch
+ * the imports back to @/lib/firebase/client and @/lib/firebase/hooks to restore.
  */
 import { useMemo } from "react";
-import { collection, limit, query, where } from "firebase/firestore";
 
-import { db } from "@/lib/firebase/client";
-import { useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveRow, useLiveTable } from "@/lib/supabase/hooks";
 import type { SessionUser } from "@/lib/types";
+// ./mappers is the compatibility re-export of @/lib/supabase/mappers; it keeps
+// the legacy field names the page expects (see the note in that file).
 import {
-  mapAttendance,
-  mapBranch,
-  mapClass,
-  mapSection,
-  mapStudent,
-  mapUser,
-  mapWeeklyReport,
+  mapAttendance, mapBranch, mapClass, mapSection, mapStudent, mapUser, mapWeeklyReport,
 } from "./mappers";
-import { doc } from "firebase/firestore";
-import { useLiveDoc } from "@/lib/firebase/hooks";
 
 // React hook `useWeeklyReports` (state/lifecycle logic).
 export function useWeeklyReports(branchId: string | null) {
-  const q = useMemo(
-    () =>
-      branchId
-        ? query(
-            collection(db, "weekly_reports"),
-            where("branchId", "==", branchId),
-            limit(50),
-          )
-        : null,
+  const reportsLive = useLiveTable(
+    "weekly_reports",
+    mapWeeklyReport,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
   );
-  return useLiveQuery(q, (snap) =>
-    snap.docs
-      .map((d) => mapWeeklyReport(d.id, d.data()))
+  const data = useMemo(
+    () => [...(reportsLive.data ?? [])]
       .sort((a, b) => b.week.localeCompare(a.week))
       .slice(0, 8),
+    [reportsLive.data],
   );
+  return { data, loading: reportsLive.loading, error: reportsLive.error };
 }
 
 // React hook `useHodData` (state/lifecycle logic).
 export function useHodData(user: SessionUser | null) {
   const branchId = user?.branchId ?? null;
 
-  const branchRef = useMemo(
-    () => (branchId ? doc(db, "branches", branchId) : null),
+  const branchLive = useLiveRow("branches", branchId, mapBranch);
+
+  const usersLive = useLiveTable(
+    "users",
+    mapUser,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
-  );
-  const branchLive = useLiveDoc(branchRef, (snap) =>
-    snap.exists() ? mapBranch(snap.id, snap.data()) : null,
   );
 
-  const usersQuery = useMemo(
-    () =>
-      branchId
-        ? query(collection(db, "users"), where("branchId", "==", branchId))
-        : null,
+  const sectionsLive = useLiveTable(
+    "sections",
+    mapSection,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
-  );
-  const usersLive = useLiveQuery(usersQuery, (snap) =>
-    snap.docs.map((d) => mapUser(d.id, d.data())),
   );
 
-  const sectionsQuery = useMemo(
-    () =>
-      branchId
-        ? query(collection(db, "sections"), where("branchId", "==", branchId))
-        : null,
+  const classesLive = useLiveTable(
+    "classes",
+    mapClass,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
-  );
-  const sectionsLive = useLiveQuery(sectionsQuery, (snap) =>
-    snap.docs.map((d) => mapSection(d.id, d.data())),
   );
 
-  const classesQuery = useMemo(
-    () =>
-      branchId
-        ? query(collection(db, "classes"), where("branchId", "==", branchId))
-        : null,
+  const studentsLive = useLiveTable(
+    "students",
+    mapStudent,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
-  );
-  const classesLive = useLiveQuery(classesQuery, (snap) =>
-    snap.docs.map((d) => mapClass(d.id, d.data())),
   );
 
-  const studentsQuery = useMemo(
-    () =>
-      branchId
-        ? query(collection(db, "students"), where("branchId", "==", branchId))
-        : null,
+  const attendanceLive = useLiveTable(
+    "attendance",
+    mapAttendance,
+    branchId ? { column: "branch_id", value: branchId } : undefined,
     [branchId],
   );
-  const studentsLive = useLiveQuery(studentsQuery, (snap) =>
-    snap.docs.map((d) => mapStudent(d.id, d.data())),
-  );
-
-  const attendanceQuery = useMemo(
-    () =>
-      branchId
-        ? query(collection(db, "attendance"), where("branchId", "==", branchId))
-        : null,
-    [branchId],
-  );
-  const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
-    snap.docs.map((d) => mapAttendance(d.id, d.data())).sort((a, b) => b.date.localeCompare(a.date)),
+  const attendance = useMemo(
+    () => [...(attendanceLive.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)),
+    [attendanceLive.data],
   );
 
   const loading =
@@ -139,7 +103,7 @@ export function useHodData(user: SessionUser | null) {
     sections: sectionsLive.data ?? [],
     classes: classesLive.data ?? [],
     students: studentsLive.data ?? [],
-    attendance: attendanceLive.data ?? [],
+    attendance,
     loading,
     error,
   };

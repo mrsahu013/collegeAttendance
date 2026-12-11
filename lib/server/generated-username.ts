@@ -1,6 +1,11 @@
 /**
  * Developer note: Server-only business logic called by API routes.
- * File: lib/server/generated-username.ts
+ * File: lib/server/generated-username.ts — SUPABASE VERSION.
+ *
+ * FIREBASE ROLLBACK NOTE:
+ *   Firestore collection `usernameCounters` -> Postgres table
+ *   `username_counters` (prefix primary key); `usernames` stays `usernames`.
+ *   Restore the FieldPath/adminDb() version from git to roll back.
  */
 
 /**
@@ -9,11 +14,10 @@
  * Fallback: random free 001-999 WITHOUT updating the counter (reused).
  */
 
-import { FieldPath } from "firebase-admin/firestore";
-
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { ApiError } from "@/lib/server/auth";
 import { getCollege, getSection } from "@/lib/server/org";
+import { getRow } from "./db-helpers";
 import {
   formatGeneratedUsername,
   usernamePrefix,
@@ -45,15 +49,11 @@ async function resolvePrefix(input: UsernameInput) {
 }
 
 /**
- * Check up to 30 candidate ids per Firestore query instead of one get() each.
- * `usernameCounters` was often 300+ behind, so the old loop caused hundreds of
+ * Check up to 30 candidate ids per query instead of one get() each.
+ * `username_counters` was often 300+ behind, so the old loop caused hundreds of
  * sequential network reads on every create dialog and account creation.
  */
-async function firstFreeNumber(
-  db: ReturnType<typeof adminDb>,
-  prefix: string,
-  candidates: number[],
-): Promise<number | undefined> {
+async function firstFreeNumber(prefix: string, candidates: number[]): Promise<number | undefined> {
   // Map: lowercase username -> candidate number. Titles are case-insensitive.
   const byName = new Map<string, number>();
   for (const candidate of candidates) {
@@ -63,12 +63,18 @@ async function firstFreeNumber(
   const names = [...byName.keys()];
   for (let index = 0; index < names.length; index += 30) {
     const chunk = names.slice(index, index + 30);
-    const snap = await db
-      .collection("usernames")
-      .where(FieldPath.documentId(), "in", chunk)
-      .get();
-    // Any doc that exists means that username is taken -> remove from candidates.
-    snap.docs.forEach((doc) => byName.delete(doc.id));
+    // Firestore: where(FieldPath.documentId(), "in", chunk).
+    // Postgres: primary-key `username` IN (...).
+    const { data, error } = await supabaseAdmin()
+      .from("usernames")
+      .select("username")
+      .in("username", chunk);
+    if (error) throw new Error(error.message);
+    // Any row that exists means that username is taken -> remove from candidates.
+    (data ?? []).forEach((row: { username?: string }) => {
+      const taken = String(row.username ?? "").toLowerCase();
+      if (taken) byName.delete(taken);
+    });
   }
 
   // Map keeps insertion order, so the first remaining entry is the preferred
@@ -86,10 +92,9 @@ async function firstFreeNumber(
  */
 export async function getNextUsername(input: UsernameInput) {
   const prefix = await resolvePrefix(input);
-  const db = adminDb();
   // Read the current counter; it may lag behind real usage, so we verify each candidate.
-  const snap = await db.doc(`usernameCounters/${prefix}`).get();
-  let sequence = Number(snap.data()?.next ?? 1);
+  const counter = await getRow("username_counters", "prefix", prefix);
+  let sequence = Number(counter?.next ?? 1);
 
   // Loop in batches until a free number is found (or the whole range is exhausted).
   for (;;) {
@@ -105,7 +110,7 @@ export async function getNextUsername(input: UsernameInput) {
           tried.add(candidate);
           candidates.push(candidate);
         }
-        const free = await firstFreeNumber(db, prefix, candidates);
+        const free = await firstFreeNumber(prefix, candidates);
         if (free !== undefined) {
           const username = formatGeneratedUsername(prefix, free).toLowerCase();
           return { username, prefix, sequence: free, reused: true };
@@ -118,7 +123,7 @@ export async function getNextUsername(input: UsernameInput) {
       { length: Math.min(30, 1000 - sequence) },
       (_, index) => sequence + index,
     );
-    const free = await firstFreeNumber(db, prefix, candidates);
+    const free = await firstFreeNumber(prefix, candidates);
     if (free !== undefined) {
       const username = formatGeneratedUsername(prefix, free).toLowerCase();
       return { username, prefix, sequence: free, reused: false };
@@ -128,10 +133,12 @@ export async function getNextUsername(input: UsernameInput) {
   }
 }
 
-/** Call inside the account-creation transaction so the number advances only on success. */
+/** Call inside the account-creation write path so the number advances only on success. */
 export function counterUpdate(prefix: string, sequence: number) {
   return {
+    // `prefix` is the primary key of username_counters (needed for upsert).
+    prefix,
     next: sequence + 1,
-    updatedAt: new Date(),
+    updated_at: new Date().toISOString(),
   };
 }

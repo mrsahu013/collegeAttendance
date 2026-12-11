@@ -1,72 +1,48 @@
 "use client";
 
-
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
- * File: lib/hooks/use-parent.ts
+ * Parent dashboard data hook — SUPABASE VERSION.
+ * FIREBASE ROLLBACK NOTE: the Firestore version (doc refs + useLiveDoc/useLiveQuery)
+ * is in git history before this migration; switch the imports back to
+ * @/lib/firebase/client and @/lib/firebase/hooks to restore it.
  */
 import { useMemo } from "react";
-import { collection, doc, limit, query, where } from "firebase/firestore";
 
-import { db } from "@/lib/firebase/client";
-import { useLiveDoc, useLiveQuery } from "@/lib/firebase/hooks";
+import { useLiveRow, useLiveTable } from "@/lib/supabase/hooks";
 import type { SessionUser } from "@/lib/types";
-import { mapAttendance, mapSection, mapStudent } from "./mappers";
+// ./mappers is the compatibility re-export of @/lib/supabase/mappers; it keeps
+// the legacy field names the page expects (see the note in that file).
+import {
+  mapAttendance, mapClass, mapSection, mapStudent,
+} from "./mappers";
 
 /** Read-only data for a parent/guardian account linked to one student. */
 export function useParentData(user: SessionUser | null) {
   const linkedStudentId = user?.linkedStudentId ?? null;
-  const studentRef = useMemo(
-    () => (linkedStudentId ? doc(db, "students", linkedStudentId) : null),
-    [linkedStudentId],
-  );
-  const studentLive = useLiveDoc(studentRef, (snap) =>
-    snap.exists() ? mapStudent(snap.id, snap.data()) : null,
-  );
+  const studentLive = useLiveRow("students", linkedStudentId, mapStudent);
 
   const sectionId = studentLive.data?.sectionId ?? null;
-  const sectionRef = useMemo(
-    () => (sectionId ? doc(db, "sections", sectionId) : null),
-    [sectionId],
-  );
-  const sectionLive = useLiveDoc(sectionRef, (snap) =>
-    snap.exists() ? mapSection(snap.id, snap.data()) : null,
-  );
+  const sectionLive = useLiveRow("sections", sectionId, mapSection);
 
-  const classRef = useMemo(
-    () =>
-      sectionLive.data?.classId
-        ? doc(db, "classes", sectionLive.data.classId)
-        : null,
-    [sectionLive.data],
-  );
-  const classLive = useLiveDoc(classRef, (snap) =>
-    snap.exists()
-      ? { id: snap.id, semester: Number(snap.data().semester ?? 1) }
-      : null,
-  );
+  const classId = sectionLive.data?.classId ?? null;
+  const classLive = useLiveRow("classes", classId, mapClass);
   const currentSemester = classLive.data?.semester ?? 1;
 
-  const attendanceQuery = useMemo(
-    () =>
-      sectionId
-        ? query(collection(db, "attendance"), where("sectionId", "==", sectionId), limit(180))
-        : null,
+  const attendanceLive = useLiveTable(
+    "attendance",
+    mapAttendance,
+    sectionId ? { column: "section_id", value: sectionId } : undefined,
     [sectionId],
   );
-  const attendanceLive = useLiveQuery(attendanceQuery, (snap) =>
-    snap.docs
-      .map((d) => mapAttendance(d.id, d.data()))
-      .sort((a, b) => b.date.localeCompare(a.date)),
-  );
-  // currentSemester arrives from the class document after the attendance query has
-  // already subscribed. Filtering inside the mapper would freeze the first (default)
-  // semester value, so recompute here whenever either input changes.
+
+  // The current semester arrives with the class row after the attendance
+  // subscription is already open. Filtering inside the mapper would freeze the
+  // first (default) semester, so recompute here whenever either input changes.
   const attendance = useMemo(
-    () =>
-      attendanceLive.data?.filter(
-        (doc) => (doc.semester ?? currentSemester) === currentSemester,
-      ) ?? [],
+    () => [...(attendanceLive.data ?? [])]
+      .filter((doc) => (doc.semester ?? currentSemester) === currentSemester)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 180),
     [attendanceLive.data, currentSemester],
   );
 

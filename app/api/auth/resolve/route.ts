@@ -5,8 +5,11 @@
 
 import { NextResponse } from "next/server";
 
-import { adminDb } from "@/lib/firebase/admin";
+import { supabaseAdmin } from "@/lib/supabase/server";
 import { normalizeUsername } from "@/lib/server/auth";
+
+// FIREBASE ROLLBACK NOTE: this used adminDb() on `users` and `usernames`.
+// Restore the @/lib/firebase/admin import to return to Firestore lookups.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,18 +32,25 @@ export async function POST(request: Request) {
     }
 
     let email = "";
+    const db = supabaseAdmin();
     if (isEmail) {
-      const snap = await adminDb()
-        .collection("users")
-        .where("email", "==", raw.toLowerCase())
-        .limit(1)
-        .get();
-      if (snap.empty) return NextResponse.json(INVALID, { status: 404 });
-      email = String(snap.docs[0].data().email ?? "");
+      // Firestore .where("email","==",...).limit(1) -> Supabase eq + limit.
+      const { data } = await db
+        .from("users")
+        .select("email")
+        .eq("email", raw.toLowerCase())
+        .limit(1);
+      if (!data?.length) return NextResponse.json(INVALID, { status: 404 });
+      email = String((data[0] as any).email ?? "");
     } else {
-      const usernameSnap = await adminDb().doc(`usernames/${username}`).get();
-      if (!usernameSnap.exists) return NextResponse.json(INVALID, { status: 404 });
-      email = String(usernameSnap.data()?.email ?? "");
+      // Firestore doc lookup by document id -> primary-key lookup on usernames.
+      const { data } = await db
+        .from("usernames")
+        .select("email")
+        .eq("username", username)
+        .maybeSingle();
+      if (!data) return NextResponse.json(INVALID, { status: 404 });
+      email = String((data as any).email ?? "");
     }
 
     if (!email) return NextResponse.json(INVALID, { status: 404 });
