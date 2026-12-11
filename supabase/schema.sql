@@ -226,3 +226,44 @@ alter publication supabase_realtime add table public.sections;
 alter publication supabase_realtime add table public.classes;
 alter publication supabase_realtime add table public.users;
 alter publication supabase_realtime add table public.attendance_archive;
+
+-- ---------------------------------------------------------------------------
+-- RLS: server uses secret key (bypasses RLS). Browser uses anon/publishable key.
+-- Allow authenticated reads for dashboards; allow anon read of usernames for login.
+-- ---------------------------------------------------------------------------
+alter table public.users enable row level security;
+alter table public.usernames enable row level security;
+alter table public.username_counters enable row level security;
+alter table public.colleges enable row level security;
+alter table public.branches enable row level security;
+alter table public.classes enable row level security;
+alter table public.sections enable row level security;
+alter table public.students enable row level security;
+alter table public.periods enable row level security;
+alter table public.attendance enable row level security;
+alter table public.attendance_history enable row level security;
+alter table public.attendance_archive enable row level security;
+alter table public.notifications enable row level security;
+alter table public.weekly_reports enable row level security;
+alter table public.tg_assignments enable row level security;
+alter table public.cr_assignments enable row level security;
+alter table public.activity_logs enable row level security;
+
+create policy "users_select_auth" on public.users for select to authenticated using (true);
+create policy "usernames_select_auth" on public.usernames for select to authenticated using (true);
+create policy "usernames_select_anon" on public.usernames for select to anon using (true);
+create policy "username_counters_select_auth" on public.username_counters for select to authenticated using (true);
+create policy "colleges_select_auth" on public.colleges for select to authenticated using (true);
+create policy "branches_select_auth" on public.branches for select to authenticated using (true);
+create policy "classes_select_auth" on public.classes for select to authenticated using (true);
+create policy "sections_select_auth" on public.sections for select to authenticated using (true);
+create policy "students_select_auth" on public.students for select to authenticated using (true);
+create policy "periods_select_auth" on public.periods for select to authenticated using (true);
+create policy "attendance_select_auth" on public.attendance for select to authenticated using (true);
+create policy "attendance_history_select_auth" on public.attendance_history for select to authenticated using (true);
+create policy "attendance_archive_select_auth" on public.attendance_archive for select to authenticated using (true);
+create policy "notifications_select_auth" on public.notifications for select to authenticated using (true);
+create policy "weekly_reports_select_auth" on public.weekly_reports for select to authenticated using (true);
+create policy "tg_assignments_select_auth" on public.tg_assignments for select to authenticated using (true);
+create policy "cr_assignments_select_auth" on public.cr_assignments for select to authenticated using (true);
+create policy "activity_logs_select_auth" on public.activity_logs for select to authenticated using (true);
