@@ -35,7 +35,8 @@ import { toast } from "sonner";
 import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
-import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
+import { BulkParentDialog } from "@/components/dashboard/bulk-parent-dialog";
+import { EditParentDialog } from "@/components/dashboard/edit-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
@@ -133,7 +134,8 @@ export default function HodPage() {
 
   const [sectionOpen, setSectionOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
-  const [parentOpen, setParentOpen] = React.useState(false);
+  const [bulkParentOpen, setBulkParentOpen] = React.useState(false);
+  const [editingParent, setEditingParent] = React.useState<UserProfile | null>(null);
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [selectedTgs, setSelectedTgs] = React.useState<string[]>([]);
@@ -450,6 +452,24 @@ const branchTgs = React.useMemo(
       },
     });
 
+
+  const deleteParent = (parent: UserProfile) =>
+    setPendingConfirm({
+      title: `Delete ${parent.name}?`,
+      description: "This parent login will be removed. This cannot be undone.",
+      action: async () => {
+        try {
+          await apiFetch("/api/accounts", {
+            method: "DELETE",
+            body: JSON.stringify({ uid: parent.uid }),
+          });
+          toast.success("Parent deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete parent.");
+          throw error;
+        }
+      },
+    });
 
   const totals = React.useMemo(
     () =>
@@ -822,8 +842,10 @@ const branchTgs = React.useMemo(
               ? "Classes & sections"
               : tab === "students"
                   ? "Students"
-                  : tab === "student-attendance"
-                    ? "Student attendance"
+                  : tab === "parents"
+                    ? "Parents"
+                    : tab === "student-attendance"
+                      ? "Student attendance"
                     : tab === "archive"
                       ? "Archive data"
                       : tab === "reports"
@@ -837,6 +859,8 @@ const branchTgs = React.useMemo(
               ? "Create classes and sections for your branch."
               : tab === "students"
                   ? "Add, edit and review students under your care."
+              : tab === "parents"
+                  ? "Parent accounts linked to students in your branch."
                 : tab === "student-attendance"
                   ? "Every student's present, absent, marked days and attendance percentage."
                 : tab === "archive"
@@ -876,6 +900,11 @@ const branchTgs = React.useMemo(
             {tab === "students" ? (
               <Button onClick={() => setStudentOpen(true)}>
                 <Plus className="size-4" /> Add student
+              </Button>
+            ) : null}
+            {tab === "parents" ? (
+              <Button variant="outline" onClick={() => setBulkParentOpen(true)}>
+                <Users className="size-4" /> Bulk add parents
               </Button>
             ) : null}
             {tab === "teachers" ? (
@@ -1238,9 +1267,6 @@ const branchTgs = React.useMemo(
                   <Upload className="size-3.5" />
                   Bulk add
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setParentOpen(true)}>
-                  Add parent
-                </Button>
                 <Button size="sm" onClick={() => setStudentOpen(true)}>
                   <Plus className="size-3.5" />
                   Add student
@@ -1368,6 +1394,66 @@ const branchTgs = React.useMemo(
             </Card>
           ) : null}
         </div>
+      ) : null}
+
+      {tab === "parents" ? (
+        <Card>
+          <CardHeader className="flex-row flex-wrap items-center justify-between gap-4">
+            <div>
+              <CardTitle>Parents</CardTitle>
+              <CardDescription>
+                Parent accounts linked to students in your branch. Edit names/mobile numbers or delete accounts.
+              </CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setBulkParentOpen(true)}>
+              <Users className="size-3.5" /> Bulk add parents
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {users.filter((account) => account.role === "parent").length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="No parents yet"
+                description="Use Bulk add parents to create parent accounts from roll numbers."
+              />
+            ) : (
+              <div className="w-full overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student name</TableHead>
+                      <TableHead>Roll number</TableHead>
+                      <TableHead>Parent name</TableHead>
+                      <TableHead>Mobile number</TableHead>
+                      <TableHead></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {users
+                      .filter((account) => account.role === "parent")
+                      .map((parent) => {
+                        const child = students.find((student) => student.id === parent.linkedStudentId);
+                        return (
+                          <TableRow key={parent.uid}>
+                            <TableCell className="font-medium">{child?.name ?? parent.linkedStudentName ?? "—"}</TableCell>
+                            <TableCell>{child?.rollNumber ?? "—"}</TableCell>
+                            <TableCell>{parent.name}</TableCell>
+                            <TableCell className="font-mono text-xs">{parent.username}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-2">
+                                <Button variant="outline" size="sm" onClick={() => setEditingParent(parent)}>Edit</Button>
+                                <Button variant="destructive" size="sm" onClick={() => deleteParent(parent)}>Delete</Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       ) : null}
 
       {tab === "archive" ? (
@@ -1695,11 +1781,15 @@ const branchTgs = React.useMemo(
         sections={visibleSections}
         classes={scopedClasses}
       />
-      <CreateParentDialog
-        open={parentOpen}
-        onOpenChange={setParentOpen}
-        students={scopedStudents}
-      />
+      <BulkParentDialog open={bulkParentOpen} onOpenChange={setBulkParentOpen} />
+      {editingParent ? (
+        <EditParentDialog
+          key={editingParent.uid}
+          parent={editingParent}
+          student={students.find((student) => student.id === editingParent.linkedStudentId)}
+          onOpenChange={(open) => (open ? undefined : setEditingParent(null))}
+        />
+      ) : null}
       <CreateTgDialog
         open={tgOpen}
         onOpenChange={setTgOpen}

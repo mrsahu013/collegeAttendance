@@ -144,6 +144,7 @@ export const navGroups: Record<Role, NavGroup[]> = {
       items: [
         { label: "Teachers", href: "/hod?tab=teachers", icon: UserCog, tab: "teachers" },
         { label: "Students", href: "/hod?tab=students", icon: UserRound, tab: "students" },
+        { label: "Parents", href: "/hod?tab=parents", icon: Users, tab: "parents" },
       ],
     },
     {
