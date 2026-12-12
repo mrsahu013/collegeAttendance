@@ -136,6 +136,7 @@ export default function HodPage() {
   const [studentOpen, setStudentOpen] = React.useState(false);
   const [bulkParentOpen, setBulkParentOpen] = React.useState(false);
   const [editingParent, setEditingParent] = React.useState<UserProfile | null>(null);
+  const [parentSearch, setParentSearch] = React.useState("");
   const [tgOpen, setTgOpen] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
   const [selectedTgs, setSelectedTgs] = React.useState<string[]>([]);
@@ -452,6 +453,23 @@ const branchTgs = React.useMemo(
       },
     });
 
+
+  const parentRows = React.useMemo(() => {
+    const query = parentSearch.trim().toLowerCase();
+    return users
+      .filter((account) => account.role === "parent")
+      .filter((parent) => {
+        if (!query) return true;
+        const child = students.find((student) => student.id === parent.linkedStudentId);
+        return [
+          child?.name,
+          child?.rollNumber,
+          parent.linkedStudentName,
+          parent.name,
+          parent.username,
+        ].some((value) => String(value ?? "").toLowerCase().includes(query));
+      });
+  }, [users, students, parentSearch]);
 
   const deleteParent = (parent: UserProfile) =>
     setPendingConfirm({
@@ -1405,16 +1423,27 @@ const branchTgs = React.useMemo(
                 Parent accounts linked to students in your branch. Edit names/mobile numbers or delete accounts.
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setBulkParentOpen(true)}>
-              <Users className="size-3.5" /> Bulk add parents
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full max-w-xs">
+                <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="h-9 pl-9"
+                  placeholder="Search student, roll, parent or mobile…"
+                  value={parentSearch}
+                  onChange={(event) => setParentSearch(event.target.value)}
+                />
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setBulkParentOpen(true)}>
+                <Users className="size-3.5" /> Bulk add parents
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
-            {users.filter((account) => account.role === "parent").length === 0 ? (
+            {parentRows.length === 0 ? (
               <EmptyState
                 icon={Users}
-                title="No parents yet"
-                description="Use Bulk add parents to create parent accounts from roll numbers."
+                title={parentSearch ? "No matching parents" : "No parents yet"}
+                description={parentSearch ? "Try a different student name, roll number, parent name or mobile." : "Use Bulk add parents to create parent accounts from roll numbers."}
               />
             ) : (
               <div className="w-full overflow-x-auto">
@@ -1429,9 +1458,7 @@ const branchTgs = React.useMemo(
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {users
-                      .filter((account) => account.role === "parent")
-                      .map((parent) => {
+                    {parentRows.map((parent) => {
                         const child = students.find((student) => student.id === parent.linkedStudentId);
                         return (
                           <TableRow key={parent.uid}>
