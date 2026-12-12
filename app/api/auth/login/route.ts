@@ -20,7 +20,6 @@ const roleLabel: Record<string, string> = {
 
 /**
  * Records a successful sign-in in the user-activity feed.
- * Called by the client after Firebase Auth succeeds; the ID token proves
  * the identity, so the client cannot forge another user's login.
  */
 export async function POST(request: Request) {

@@ -89,7 +89,6 @@ import {
 } from "@/lib/hooks/use-admin";
 import type { Branch, College, Section, UserProfile } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
-// Local date normalizer (Firebase toDate replacement for Supabase timestamps).
 const toDate = (v: unknown): Date | null => {
   if (!v) return null;
   const d = v instanceof Date ? v : new Date(String(v));
@@ -710,7 +709,7 @@ export default function AdminPage() {
             <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
               <p className="font-semibold">This cannot be undone.</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Firebase Auth users are deleted too. Only this admin login and the platform
+                Account users are deleted too. Only this admin login and the platform
                 configuration remain.
               </p>
             </div>

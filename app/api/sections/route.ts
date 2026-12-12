@@ -20,8 +20,6 @@ import {
 } from "@/lib/server/auth";
 import { getClass } from "@/lib/server/org";
 
-// FIREBASE ROLLBACK NOTE: Firestore doc/collection writes were replaced by
-// supabaseAdmin() snake_case rows. Restore @/lib/firebase/admin to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -15,9 +15,7 @@ import { handleApiError } from "@/lib/server/auth";
 import { assertCron } from "@/lib/server/cron";
 import { isoWeekKey } from "@/lib/server/alerts";
 
-// FIREBASE ROLLBACK NOTE: Firestore collection queries became Supabase
 // from() queries; weekly_reports stores the old document fields in `payload`.
-// Restore @/lib/firebase/admin to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,7 +98,6 @@ export async function GET(request: Request) {
         };
       });
 
-      // Firestore set({...}) -> Supabase upsert. weekly_reports has only
       // branch_id/week/payload columns, so the old doc fields live in payload.
       const { error: upsertError } = await db.from("weekly_reports").upsert({
         id: `${branchId}_${week}`,

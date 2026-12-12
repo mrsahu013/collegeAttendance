@@ -1,7 +1,6 @@
 /**
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/activity.ts — SUPABASE VERSION.
- * FIREBASE ROLLBACK NOTE: old version used adminDb() + batch deletes; restore from git.
  */
 import { supabaseAdmin } from "@/lib/supabase/server";
 

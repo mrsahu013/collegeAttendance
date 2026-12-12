@@ -15,15 +15,11 @@ import {
 } from "@/lib/server/auth";
 import { getSection } from "@/lib/server/org";
 
-// FIREBASE ROLLBACK NOTE: the old route queried Firestore `attendance_archive`
-// with adminDb(). To restore, reinstate the firebase-admin imports and Query type.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Read-only archive access for HOD/Admin. Firestore rules deny direct browser
- * reads of attendance_archive, so the Admin SDK serves it here with branch
  * scoping for HODs.
  */
 export async function GET(request: Request) {
@@ -43,7 +39,6 @@ export async function GET(request: Request) {
     if (error) throw new Error(error.message);
 
     // Map snake_case rows back to the camelCase docs the HOD page consumes,
-    // including the ISO archivedAt string the Firestore version returned.
     const docs: Array<Record<string, unknown> & { id: string }> = (rows ?? []).map((row: any) => ({
       id: String(row.id),
       sectionId: row.section_id,
@@ -114,7 +109,6 @@ export async function DELETE(request: Request) {
       .filter((row: any) => Number(row.archived_semester ?? row.semester ?? 0) === semester)
       .map((row: any) => String(row.id));
 
-    // Step 4: Firestore batch() -> chunked Supabase deletes (400 per request).
     for (let index = 0; index < ids.length; index += 400) {
       const { error: deleteError } = await db
         .from("attendance_archive")

@@ -19,8 +19,6 @@ import {
   requireUser,
 } from "@/lib/server/auth";
 
-// FIREBASE ROLLBACK NOTE: the Firestore version used adminDb() `.add`/doc
-// `.update`/`.delete` with camelCase keys. Restore @/lib/firebase/admin to
 // roll back; Supabase writes snake_case columns from supabase/schema.sql.
 
 export const runtime = "nodejs";
@@ -38,10 +36,8 @@ export async function POST(request: Request) {
     assertText(body.city, "City", 80); // keep the old request validation
 
     const db = supabaseAdmin();
-    // Firestore `.add()` generated a doc id; Postgres needs one explicitly.
     // Note: the colleges table in supabase/schema.sql has no city/status/created_by
     // columns, so only schema columns are persisted (mapper defaults supply them
-    // to the UI). FIREBASE ROLLBACK: restore the original camelCase doc here.
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const { error: insertError } = await db.from("colleges").upsert({
@@ -79,7 +75,6 @@ export async function PATCH(request: Request) {
     if (body.name !== undefined) updates.name = assertText(body.name, "College name", 120);
     if (body.code !== undefined) updates.code = assertText(body.code, "College code", 20).toUpperCase();
     // city/status are not columns in supabase/schema.sql; validation stays,
-    // the mapper defaults status to active for the UI (Firebase rollback restores them).
     if (body.city !== undefined) assertText(body.city, "City", 80);
     // status has no column either; the UI mapper defaults it to "active".
 

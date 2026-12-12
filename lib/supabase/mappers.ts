@@ -1,7 +1,6 @@
 /**
  * Row (snake_case, Supabase) -> app type (camelCase) mappers.
  * Drop-in replacement for the mapping part of lib/hooks/mappers.ts.
- * FIELD MAP mirrors the old Firestore document keys so UI code is unchanged.
  */
 
 import type { AccountStatus, AttendanceRecords, Role } from "@/lib/types";

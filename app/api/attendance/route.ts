@@ -11,11 +11,9 @@
  * 4. Sync low-attendance alerts in the background via after().
  * Rejects stale writes with 409 so two CRs cannot overwrite silently.
  *
- * FIREBASE ROLLBACK NOTE: the original used db.runTransaction() over Firestore
  * with adminDb() refs. Supabase has no client-side transaction API, so the
  * attendance upsert/history/activity writes run sequentially; a client-supplied
  * `version` is checked against the stored one for the same 409 conflict guard.
- * Restore @/lib/firebase/admin and the runTransaction block to roll back.
  */
 
 import { after, NextResponse } from "next/server";
@@ -99,7 +97,6 @@ export async function POST(request: Request) {
 
     let periodName = "";
     if (periodId) {
-      // Firestore periods/{sectionId}_{periodId} -> PK lookup on public.periods.
       const { data: period } = await db
         .from("periods")
         .select("*")
@@ -155,7 +152,6 @@ export async function POST(request: Request) {
     const now = new Date();
     const nowIso = now.toISOString();
 
-    // Step 5: FIREBASE ROLLBACK NOTE — Firestore used one runTransaction() for
     // the three writes below. Supabase applies them in order; a client-supplied
     // version is checked first so stale writers still get the same 409 guard.
     const { data: existing, error: readError } = await db
@@ -209,7 +205,6 @@ export async function POST(request: Request) {
       const summary = summarize(current);
       const version = Number((existing as any)?.version ?? 0) + 1;
 
-      // Firestore set(..., {merge:true}) -> Supabase upsert (snake_case columns).
       const { error: attendanceError } = await db.from("attendance").upsert({
         id: attendanceId,
         college_id: context.collegeId,

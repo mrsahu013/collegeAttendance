@@ -4,9 +4,7 @@
  * Admin dashboard data hook — SUPABASE VERSION.
  * Loads colleges, branches, classes, sections, students, users, activity.
  *
- * FIREBASE ROLLBACK NOTE: the Firestore collection/query hooks are in git
  * history before this migration; switch the imports back to
- * @/lib/firebase/client and @/lib/firebase/hooks to restore.
  */
 import { useMemo } from "react";
 

@@ -2,11 +2,8 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/org.ts — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Firestore collections `colleges/{id}`, `branches/{id}`, `classes/{id}` and
  *   `sections/{id}` are now Postgres tables with snake_case columns. Restore
  *   the adminDb() version of this file from git to roll back. The returned
- *   objects still use the old camelCase Firestore keys so API routes are
  *   unchanged (classDoc remains a plain object with `.semester`).
  */
 
@@ -14,7 +11,6 @@ import { mapClass, mapSection } from "@/lib/supabase/mappers";
 import { getRow, type Row } from "./db-helpers";
 import { ApiError } from "./auth";
 
-/** Loose document shape, matching Firestore's `DocumentData` used previously. */
 type Doc = Record<string, any>;
 
 export interface OrgContext {

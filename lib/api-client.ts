@@ -2,8 +2,6 @@
 
 /**
  * API helper — SUPABASE VERSION.
- * FIREBASE ROLLBACK NOTE: old version took the token from Firebase auth.currentUser.
- * Restore from git history and use @/lib/firebase/client to roll back.
  */
 import { supabase } from "@/lib/supabase/client";
 

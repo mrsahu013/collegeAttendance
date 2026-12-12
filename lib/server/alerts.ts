@@ -2,8 +2,6 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/alerts.ts — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Firestore collections `sections`, `students`, `attendance` and
  *   `notifications` are now Postgres tables with snake_case columns; the
  *   alert fields live in the `payload` jsonb column. Restore the adminDb()
  *   version from git to roll back.
@@ -44,7 +42,6 @@ export async function syncSectionAlerts(sectionId: string) {
   const docs = (attendanceRes.data ?? []) as Record<string, any>[];
   let alerts = 0;
 
-  // FIREBASE ROLLBACK NOTE: Firestore student docs had `userId`; public.students
   // has no such column, so resolve it once from public.users by roll number.
   const usersRes = await db.from("users").select("uid, roll_number").eq("role", "student");
   const uidByRoll = new Map<string, string>();

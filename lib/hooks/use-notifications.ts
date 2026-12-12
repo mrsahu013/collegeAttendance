@@ -2,7 +2,6 @@
 
 /**
  * Developer note: React data hook — SUPABASE VERSION.
- * FIREBASE ROLLBACK NOTE: old version used Firestore array-contains query.
  */
 import { supabase } from "@/lib/supabase/client";
 import { useLiveTable } from "@/lib/supabase/hooks";

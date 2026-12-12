@@ -12,8 +12,6 @@
  *  1. Read username/roll/email + password.
  *  2. Build email directly for normal users (fast path).
  *  3. Fallback to /api/auth/resolve for admin / changed-email accounts.
- *  4. Firebase signInWithEmailAndPassword, then redirect to roleHome.
- * Files used: lib/auth-context.tsx, lib/firebase/client.ts, api/auth/resolve.
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";

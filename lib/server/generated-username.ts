@@ -2,8 +2,6 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/generated-username.ts — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Firestore collection `usernameCounters` -> Postgres table
  *   `username_counters` (prefix primary key); `usernames` stays `usernames`.
  *   Restore the FieldPath/adminDb() version from git to roll back.
  */
@@ -63,7 +61,6 @@ async function firstFreeNumber(prefix: string, candidates: number[]): Promise<nu
   const names = [...byName.keys()];
   for (let index = 0; index < names.length; index += 30) {
     const chunk = names.slice(index, index + 30);
-    // Firestore: where(FieldPath.documentId(), "in", chunk).
     // Postgres: primary-key `username` IN (...).
     const { data, error } = await supabaseAdmin()
       .from("usernames")

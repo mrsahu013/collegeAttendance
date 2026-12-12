@@ -20,8 +20,6 @@ import {
 } from "@/lib/server/auth";
 import { getBranch } from "@/lib/server/org";
 
-// FIREBASE ROLLBACK NOTE: replaced adminDb() Firestore writes with
-// supabaseAdmin() snake_case row writes. Restore @/lib/firebase/admin to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,7 +49,6 @@ export async function POST(request: Request) {
     }
 
     const db = supabaseAdmin();
-    // Firestore `.add()` -> explicit uuid; classes table has no status/created_by.
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     const { error: insertError } = await db.from("classes").upsert({

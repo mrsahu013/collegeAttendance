@@ -2,10 +2,7 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/semester-data.ts — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Firestore `attendance/{id}` -> Postgres `attendance`; the archive copy goes
  *   to `attendance_archive` with snake_case columns (`archived_semester`,
- *   `archived_at`). Firestore batch writes are replaced with batched
  *   PostgREST upserts/deletes. Restore the adminDb() version to roll back.
  */
 
@@ -49,7 +46,6 @@ export async function deleteBranchSemester(
   const db = supabaseAdmin();
   const sessions: Row[] = [];
   for (const ids of chunk(sections.map((section) => section.id), 30)) {
-    // Firestore: where("sectionId", "in", ids) -> Postgres section_id IN (...).
     const { data, error } = await db.from("attendance").select("*").in("section_id", ids);
     if (error) throw new Error(error.message);
     (data ?? []).forEach((row: Row) => {
@@ -71,7 +67,6 @@ export async function deleteBranchSemester(
   const now = new Date().toISOString();
   for (const session of sessions) {
     const id = String(session.id);
-    // FIREBASE ROLLBACK NOTE: original archived the whole Firestore doc then
     // deleted it in one batch. Here the archive row is written first, then the
     // live row is removed in the batched delete below.
     await upsertRow("attendance_archive", {

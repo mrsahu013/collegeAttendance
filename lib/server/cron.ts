@@ -2,8 +2,6 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/cron.ts
  *
- * FIREBASE ROLLBACK NOTE: this module is backend-agnostic (it only checks the
- * CRON_SECRET header) and needs no changes when rolling back to Firebase.
  */
 
 import { ApiError } from "./auth";

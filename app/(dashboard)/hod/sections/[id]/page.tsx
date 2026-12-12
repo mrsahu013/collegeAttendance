@@ -9,7 +9,6 @@
 /**
  * HOD section detail (read-only).
  * Route param id -> section doc -> class doc -> students + assigned TGs.
- * Uses Firestore live hooks; no API mutations here.
  */
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";

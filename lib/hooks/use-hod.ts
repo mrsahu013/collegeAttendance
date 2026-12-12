@@ -5,9 +5,7 @@
  * Loads branch-wide sections/classes/teachers/students/attendance.
  * Page-level scoped* values narrow this by the selected semester.
  *
- * FIREBASE ROLLBACK NOTE: the Firestore query/doc-ref version (including the
  * weekly_reports query below) is in git history before this migration; switch
- * the imports back to @/lib/firebase/client and @/lib/firebase/hooks to restore.
  */
 import { useMemo } from "react";
 

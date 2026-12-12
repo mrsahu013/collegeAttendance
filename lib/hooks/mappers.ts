@@ -7,11 +7,7 @@
  * studentUids, username, ...), so every existing import keeps its old return
  * shape. Callers may use either `(row)` or the old `(id, data)` signature.
  *
- * FIREBASE ROLLBACK NOTE:
- *   The old Firestore version of this file (with `DocumentData` and
- *   `toDate`/`timeAgo` from lib/firebase/converters) is in git history before
  *   this migration. Restore it and switch lib/hooks/* imports back to
- *   @/lib/firebase/hooks + @/lib/firebase/converters to roll back.
  */
 
 import { inferActivityCategory } from "@/lib/activity";
@@ -67,7 +63,6 @@ const json = (value: unknown): Row =>
 const snakeKey = (key: string) => key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
 /**
- * Old callers pass camelCase Firestore data and a separate document id.
  * Supabase mappers read snake_case columns, so copy camelCase keys into their
  * snake_case aliases before delegating. Both call styles then work.
  */
@@ -92,7 +87,6 @@ function toRow(idOrRow: Row | string, data?: Row): Row {
 
 const activeStatus = (value: unknown) => (str(value) === "inactive" ? "inactive" : "active");
 
-// No firebase/firestore import: handle Date, ISO string, epoch ms and the old
 // Timestamp-like `{ toDate() }` shape with plain duck typing.
 function toDate(value: unknown): Date | null {
   if (!value) return null;

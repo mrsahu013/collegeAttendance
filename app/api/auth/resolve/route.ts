@@ -8,8 +8,6 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { normalizeUsername } from "@/lib/server/auth";
 
-// FIREBASE ROLLBACK NOTE: this used adminDb() on `users` and `usernames`.
-// Restore the @/lib/firebase/admin import to return to Firestore lookups.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +16,6 @@ const INVALID = { error: "Invalid username or password." };
 
 /**
  * Accepts either a username / roll number or an email address and returns the
- * internal Firebase Auth email. Passwords are never checked here; that happens
  * in signInWithEmailAndPassword on the client.
  */
 export async function POST(request: Request) {
@@ -34,7 +31,6 @@ export async function POST(request: Request) {
     let email = "";
     const db = supabaseAdmin();
     if (isEmail) {
-      // Firestore .where("email","==",...).limit(1) -> Supabase eq + limit.
       const { data } = await db
         .from("users")
         .select("email")
@@ -43,7 +39,6 @@ export async function POST(request: Request) {
       if (!data?.length) return NextResponse.json(INVALID, { status: 404 });
       email = String((data[0] as any).email ?? "");
     } else {
-      // Firestore doc lookup by document id -> primary-key lookup on usernames.
       const { data } = await db
         .from("usernames")
         .select("email")
@@ -56,7 +51,6 @@ export async function POST(request: Request) {
     if (!email) return NextResponse.json(INVALID, { status: 404 });
 
     // Profile (role, status, mustChangePassword) is read once by loadProfile()
-    // after Firebase Auth succeeds, and the inactive check is re-applied there —
     // avoids a redundant users/ read.
     return NextResponse.json({ email });
   } catch (error) {

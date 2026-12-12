@@ -11,9 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * FIREBASE ROLLBACK NOTE:
  *   The old check read `usernames/admin` with adminDb() and inspected the
- *   FIREBASE_SERVICE_ACCOUNT JSON. Restore @/lib/firebase/admin to roll back.
  *   The `commit` and `ok` fields are kept unchanged for deployment diagnostics.
  */
 
@@ -24,7 +22,6 @@ export async function GET() {
 
   let adminCheck = "ok";
   try {
-    // Supabase connectivity + seeded admin username (Firestore doc -> PK row).
     const { data, error } = await supabaseAdmin()
       .from("usernames")
       .select("username")

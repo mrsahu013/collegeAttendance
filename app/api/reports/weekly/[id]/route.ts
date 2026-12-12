@@ -13,7 +13,6 @@ import * as XLSX from "xlsx";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { ApiError, handleApiError, requireRole, requireUser } from "@/lib/server/auth";
 
-// FIREBASE ROLLBACK NOTE: the old route read weekly_reports/{id} with adminDb().
 // Supabase keeps rows/studentRows/branchName inside the `payload` jsonb column.
 
 export const runtime = "nodejs";
@@ -34,7 +33,6 @@ export async function GET(
       .maybeSingle();
     if (!row) throw new ApiError("Report not found.", 404);
     const payload = (row.payload ?? {}) as Record<string, any>;
-    // Preserve the Firestore document shape consumed by the XLSX writer.
     const report = {
       ...(row as any),
       branchId: String((row as any).branch_id ?? ""),

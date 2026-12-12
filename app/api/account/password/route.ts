@@ -16,9 +16,6 @@ import {
   requireUser,
 } from "@/lib/server/auth";
 
-// FIREBASE ROLLBACK NOTE: the old version used adminAuth().updateUser() and
-// adminDb().doc(`users/${uid}`).update(). Restore @/lib/firebase/admin imports
-// (and lib/server/*.ts) to roll this endpoint back to Firebase Auth/Firestore.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +28,6 @@ export async function POST(request: Request) {
     const password = String(body.password ?? "");
     assertPassword(password); // mandatory
 
-    // Supabase Auth admin replaces Firebase Admin's updateUser().
     const db = supabaseAdmin();
     const { error: authError } = await db.auth.admin.updateUserById(
       caller.uid,
@@ -39,7 +35,6 @@ export async function POST(request: Request) {
     );
     if (authError) throw new Error(authError.message);
 
-    // Firestore merge-update -> Supabase UPDATE (snake_case columns).
     // passwordChangedAt has no column in supabase/schema.sql; updated_at carries it.
     const { error: profileError } = await db
       .from("users")

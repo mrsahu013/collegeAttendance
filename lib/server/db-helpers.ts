@@ -2,8 +2,6 @@
  * Developer note: Server-only Supabase helpers shared by lib/server/* modules.
  * File: lib/server/db-helpers.ts
  *
- * FIREBASE ROLLBACK NOTE:
- *   These helpers replace the Firestore `doc()/collection()/batch()` calls.
  *   When rolling back, restore the original adminDb()-based lib/server/*.ts
  *   files from git and delete this module.
  *
@@ -58,7 +56,6 @@ export async function insertRow(table: string, row: Row): Promise<Row> {
   return (data as Row) ?? row;
 }
 
-/** Upsert a row on a primary-key column (Firestore `set(..., {merge:true})`). */
 export async function upsertRow(table: string, row: Row, onConflict = "id"): Promise<void> {
   const { error } = await supabaseAdmin().from(table).upsert(row, { onConflict });
   if (error) throw new Error(error.message);
@@ -85,7 +82,6 @@ export async function deleteRow(
   if (error) throw new Error(error.message);
 }
 
-/** Append a uid to a Postgres `text[]` column (Firestore `arrayUnion`). */
 export async function appendToArray(
   table: string,
   idColumn: string,
@@ -99,7 +95,6 @@ export async function appendToArray(
   await updateRow(table, idColumn, id, { [arrayColumn]: [...current, value] });
 }
 
-/** Remove a uid from a Postgres `text[]` column (Firestore `arrayRemove`). */
 export async function removeFromArray(
   table: string,
   idColumn: string,

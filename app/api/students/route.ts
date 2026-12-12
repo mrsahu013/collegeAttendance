@@ -27,9 +27,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * FIREBASE ROLLBACK NOTE:
  *   This route used adminAuth().updateUser/deleteUser and adminDb() doc/batch
- *   writes. Restore @/lib/firebase/admin plus the old camelCase student docs
  *   (and lib/server/*.ts) to roll back. Supabase uses snake_case rows and
  *   Auth Admin methods; the HTTP contract is unchanged.
  */
@@ -53,7 +51,6 @@ function studentFromRow(row: any) {
 }
 
 /**
- * Firestore student docs stored `userId`/`username` directly. The Postgres
  * students table has no such columns, so recover the link from users
  * (linked_student_id for a parent, or section + roll number for the student).
  */
@@ -156,7 +153,6 @@ export async function PATCH(request: Request) {
       const newLower = username.toLowerCase();
       if (newLower !== oldUsername) {
         rollChanged = true;
-        // Firestore usernames/{lower} doc -> public.usernames primary key.
         const { data: clash } = await db
           .from("usernames")
           .select("username")
@@ -167,7 +163,6 @@ export async function PATCH(request: Request) {
       }
     }
 
-    // Firestore merge-update -> Supabase UPDATE on snake_case columns.
     // students has no status/username columns (those live on users/usernames).
     const { error: studentError } = await db
       .from("students")
@@ -228,7 +223,6 @@ export async function PATCH(request: Request) {
           .maybeSingle();
         if (unameSnap) {
           await db.from("usernames").delete().eq("username", oldUsername);
-          // Firestore set(..., {merge:true}) -> Supabase upsert (PK = username).
           const { error: unameError } = await db.from("usernames").upsert({
             ...(unameSnap as any),
             username: newLower,
@@ -276,7 +270,6 @@ export async function DELETE(request: Request) {
       await (db.auth.admin.deleteUser(userId) as any).catch(() => undefined);
     }
 
-    // Firestore batch() -> sequential Supabase deletes/upserts.
     const { error: studentError } = await db.from("students").delete().eq("id", studentId);
     if (studentError) throw new Error(studentError.message);
     if (userId) {
@@ -288,7 +281,6 @@ export async function DELETE(request: Request) {
       if (unameError) throw new Error(unameError.message);
     }
     // sections has no student_uids/student_count columns in supabase/schema.sql;
-    // the Firestore arrayRemove/increment equivalents are therefore no-ops.
     await db
       .from("sections")
       .update({ updated_at: new Date().toISOString() })

@@ -2,7 +2,6 @@
 
 
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
  * File: lib/hooks/use-offline-attendance.ts
  */
 import * as React from "react";

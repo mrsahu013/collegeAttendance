@@ -2,9 +2,7 @@
 
 /**
  * Parent dashboard data hook — SUPABASE VERSION.
- * FIREBASE ROLLBACK NOTE: the Firestore version (doc refs + useLiveDoc/useLiveQuery)
  * is in git history before this migration; switch the imports back to
- * @/lib/firebase/client and @/lib/firebase/hooks to restore it.
  */
 import { useMemo } from "react";
 

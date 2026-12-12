@@ -16,8 +16,6 @@ import {
 } from "@/lib/server/auth";
 import { getClass } from "@/lib/server/org";
 
-// FIREBASE ROLLBACK NOTE: Firestore batch() writes were replaced by sequential
-// Supabase upserts/deletes. Restore @/lib/firebase/admin to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,7 +54,6 @@ export async function POST(request: Request) {
     if (readError) throw new Error(readError.message);
     const rows = (docs ?? []) as any[];
 
-    // Firestore batch() -> sequential Supabase upserts (same ids as before).
     for (const row of rows) {
       const { error: archiveError } = await db.from("attendance_archive").upsert({
         id: `${row.id}_s${current}`,

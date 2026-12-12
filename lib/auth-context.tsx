@@ -3,9 +3,6 @@
 /**
  * Global auth/session provider — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Old version used Firebase onAuthStateChanged + users/{uid} Firestore doc.
- *   Restore from git and switch imports to @/lib/firebase/client to roll back.
  *   Public API is unchanged: user, loading, login(), logout(), refreshProfile().
  */
 import * as React from "react";
@@ -60,7 +57,6 @@ async function resolveEmail(handle: string): Promise<string> {
     .eq("username", handle.toLowerCase())
     .maybeSingle();
   if (data?.email) return String(data.email);
-  // Fast path matches the old Firebase domain convention.
   const domain = process.env.NEXT_PUBLIC_LOGIN_EMAIL_DOMAIN ?? "sirt.in";
   return `${handle.toLowerCase()}@${domain}`;
 }

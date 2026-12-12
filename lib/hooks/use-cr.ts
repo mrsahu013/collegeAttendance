@@ -5,9 +5,6 @@
  * Supplies section, students, today's attendance, history, range and
  * semester from the live class row.
  *
- * FIREBASE ROLLBACK NOTE: the Firestore query/doc-ref version is in git history
- * before this migration; switch back to @/lib/firebase/client
- * and @/lib/firebase/hooks to restore it.
  */
 import { useMemo } from "react";
 
@@ -38,7 +35,6 @@ export function useCrData(user: SessionUser | null, date: string, periodId = "")
     [studentsLive.data],
   );
 
-  // Attendance documents keep the composite id used by the Firestore version.
   const attendanceId = sectionId && date
     ? `${sectionId}_${date}${periodId ? `_${periodId}` : ""}`
     : null;

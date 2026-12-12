@@ -5,9 +5,7 @@
  * Data is scoped to the TG's ASSIGNED sections only (branch-wide
  * semester caused a bug where assigned attendance was hidden).
  *
- * FIREBASE ROLLBACK NOTE: the Firestore `tgUids array-contains` query and
  * chunked `in` queries are in git history before this migration; switch the
- * imports back to @/lib/firebase/client and @/lib/firebase/hooks to restore.
  */
 import { useMemo } from "react";
 
@@ -19,7 +17,6 @@ import {
   mapAttendance, mapClass, mapSection, mapStudent, mapUser,
 } from "./mappers";
 
-// Firestore allowed at most 30 values in an "in" filter, which is why the old
 // version chunked section ids (IN_CHUNK_SIZE = 30). Supabase has no such limit
 // and useLiveTable subscribes to the whole table, so scoping happens in useMemo
 // below; the set of assigned section ids is still the single source of truth.

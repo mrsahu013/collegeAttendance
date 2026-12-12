@@ -2,8 +2,6 @@
 
 /**
  * Student dashboard data hook — SUPABASE VERSION.
- * FIREBASE ROLLBACK NOTE: old Firestore version is in git history before this
- * migration; switch imports back to @/lib/firebase/hooks to restore it.
  */
 import { useMemo } from "react";
 
@@ -36,7 +34,6 @@ export function useStudentData(user: SessionUser | null) {
   const attendanceLive = useLiveTable("attendance", mapAttendance,
     sectionId ? { column: "section_id", value: sectionId } : undefined, [sectionId]);
 
-  // Semester filter in useMemo (never inside the mapper) — same as Firebase version.
   const attendance = useMemo(
     () => (attendanceLive.data ?? []).filter(
       (doc) => (doc.semester ?? currentSemester) === currentSemester,

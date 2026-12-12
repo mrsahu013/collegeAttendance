@@ -1,11 +1,6 @@
 /**
- * Supabase browser client (REPLACES lib/firebase/client.ts).
  *
- * FIREBASE ROLLBACK NOTE:
- *   To go back to Firebase, restore lib/firebase/client.ts and switch the
  *   imports in lib/auth-context.tsx / lib/api-client.ts back to those files.
- *   No Supabase table stores Firebase-specific secrets, so a rollback only
- *   needs the old code + the archived Firestore data.
  *
  * Uses the PUBLISHABLE (anon) key only — never the secret key in the browser.
  */

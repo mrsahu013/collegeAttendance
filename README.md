@@ -6,14 +6,14 @@ Guardians (TG), Class Representatives (CR) and students.
 **Super Admin → College → Branch → HOD → Teacher Guardian (TG) → Class Representative (CR) → Student**
 
 Every section keeps one shared attendance record. Multiple CRs assigned to one
-section see and edit the same live record (saved through a Firestore
-transaction with edit history). TGs supervise assigned sections, HODs oversee a
+section see and edit the same live record (saved through a transactional
+upsert with edit history). TGs supervise assigned sections, HODs oversee a
 branch, and the Super Admin operates colleges, branches and every account
 across the platform.
 
 Built with Next.js (App Router), Tailwind CSS, shadcn-style UI components, Recharts
-and Firebase (Authentication + Cloud Firestore), plus the Firebase Admin SDK for
-server-side account management.
+and Supabase (PostgreSQL, Authentication, Realtime). Server routes use the
+Supabase secret key for trusted account and attendance operations.
 
 ## How the platform fits together
 
@@ -39,7 +39,7 @@ server-side account management.
 - Minimum attendance is **60%**, students are flagged at **75%**, and 85%+ is
   shown as excellent. All three are configurable.
 - A CR edit writes `attendance_history` and a live activity entry in one
-  Firestore transaction, so co-CRs never overwrite each other silently.
+  database transaction, so co-CRs never overwrite each other silently.
 - Marks stay as a local draft until the CR clicks **Save attendance**; changing
   date/period or leaving the page warns about unsaved changes.
 - If a CR loses connection, marks are queued in the browser and synced on
@@ -114,9 +114,9 @@ CSV.
 - HOD creates TGs; HOD and TG can create CRs and add/edit students
 - Section-first setup: section + semester auto-creates the matching class
 - CRs mark and edit attendance without separate approval; shared section record
-- Attendance writes go through `/api/attendance` inside a Firestore transaction,
+- Attendance writes go through `/api/attendance` inside a version-checked database transaction,
   producing edit history in `attendance_history` and activity entries
-- Live attendance via Firestore `onSnapshot` (real-time shared records)
+- Live attendance via Supabase Realtime (shared records update without refresh)
 - All accounts table with role filters, search, sorting, email editing and account deletion
 - Admin can change HOD usernames; HOD can change TG usernames — login follows the new username
 - New staff accounts get auto-generated usernames like `0133T03001`
@@ -154,24 +154,18 @@ CSV.
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the Firebase web config and service account
+cp .env.example .env.local   # then fill in the Supabase URL and keys
 npm run dev
 ```
 
 ## Environment variables
 
 ```
-# Firebase web app config
-NEXT_PUBLIC_FIREBASE_API_KEY=
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-NEXT_PUBLIC_FIREBASE_APP_ID=
-NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
-
-# Server-only Admin SDK credentials
-FIREBASE_SERVICE_ACCOUNT={...service account json...}
+# Supabase project config
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# Server-only secret key (never expose to the browser)
+SUPABASE_SECRET_KEY=sb_secret_...
 
 # Domain used for generated account emails (default: sahu.invalid)
 LOGIN_EMAIL_DOMAIN=sirt.in
@@ -193,51 +187,29 @@ NEXT_PUBLIC_ATTENDANCE_EXCELLENT=85
 ACTIVITY_RETENTION_DAYS=365
 ```
 
-Note: `NEXT_PUBLIC_MASTER_ADMIN_EMAIL`, `NEXT_PUBLIC_CONTACT_EMAIL` and
-`NEXT_PUBLIC_FIREBASE_DATABASE_URL` are **not read by the app** and can be
-omitted (Firestore, not Realtime Database, is used). `NEW_ADMIN_EMAIL` is only
-set temporarily when running `npm run admin:email`.
-
-`FIREBASE_SERVICE_ACCOUNT` is required for the account management API routes
-(`/api/accounts`, `/api/attendance`, password resets, …).
+Note: `SUPABASE_SECRET_KEY` is required for the account management and
+attendance API routes (`/api/accounts`, `/api/attendance`, password resets, …)
+and must stay server-side. Apply `supabase/schema.sql` in the Supabase SQL
+Editor before running the app.
 
 ## First super admin
 
-Create the initial Super Admin account (Firebase Auth + Firestore profile):
+Create/reset the Super Admin account (Supabase Auth + `users` row):
 
 ```bash
-npm run seed:admin
+npm run seed:supabase-admin
 ```
 
-The default credentials are `admin@sahu.invalid` / `Admin@2026` and can be
-overridden with `SAHU_ADMIN_EMAIL`, `SAHU_ADMIN_PASSWORD` and
+The default credentials are `admin@sirt.in` / `Admin@2026` (username `admin`)
+and can be overridden with `SAHU_ADMIN_EMAIL`, `SAHU_ADMIN_PASSWORD` and
 `SAHU_ADMIN_NAME`.
 
-### Change the Super Admin email
+## Database schema and policies
 
-Login resolves `username → usernames/admin → email → Firebase Auth`, so the
-email must be updated in all three places. Run:
-
-```bash
-NEW_ADMIN_EMAIL=admin@sirt.in npm run admin:email
-```
-
-The username stays `admin` — only the email changes. Then update
-`SAHU_ADMIN_EMAIL` in `.env.local` so any future `npm run seed:admin` uses the
-new address. The script refuses to overwrite an email already used by another
-account.
-
-## Database rules and indexes
-
-- Firestore rules live in `firestore.rules` (deployed with
-  `firebase deploy --only firestore:rules`).
-- Composite indexes live in `firestore.indexes.json` (deployed with
-  `firebase deploy --only firestore:indexes`).
-
-```bash
-firebase login
-firebase deploy --only firestore:rules,firestore:indexes
-```
+- The SQL schema lives in `supabase/schema.sql` — run it once in the Supabase
+  Dashboard → SQL Editor. It creates all tables, indexes and realtime tables.
+- Client reads use the publishable key with row level security policies;
+  server routes use the secret key, which bypasses RLS.
 
 ## Scripts
 
@@ -245,7 +217,7 @@ firebase deploy --only firestore:rules,firestore:indexes
 npm run dev       # start the Next.js dev server
 npm run build     # production build
 npm run lint      # eslint over app/, lib/ and components/
-npm run seed:admin
+npm run seed:supabase-admin   # create/reset the Super Admin
 ```
 
 ## Vercel deployment
@@ -253,20 +225,19 @@ npm run seed:admin
 Add every variable from `.env.example` under **Project Settings → Environment
 Variables** (Production, Preview and Development as needed).
 
-- `FIREBASE_SERVICE_ACCOUNT` must be the full service-account JSON on a **single
-  line**. Never commit it to Git.
+- `SUPABASE_SECRET_KEY` is server-only. Never commit it to Git or expose it to
+  the browser (never use a `NEXT_PUBLIC_` prefix for it).
 - Set `CRON_SECRET` in Vercel too — Vercel Cron automatically sends it as
   `Authorization: Bearer <CRON_SECRET>` to the paths in `vercel.json`.
 - `NEXT_PUBLIC_*` values are embedded in the browser bundle at build time, so
   redeploy after changing any of them.
-- The `attendance_archive` rules are admin-only; no browser code reads them.
 
 ## Deployment notes
 
 - Account creation, password resets and attendance writes must stay server-side
-  (Firebase Admin SDK). Client writes to accounts are not trusted.
-- Firestore security rules isolate colleges / branches and scope HOD, TG, CR and
-  student reads. Deploy before using the workspace beyond local development.
+  (Supabase secret-key client). Client writes to accounts are not trusted.
+- Apply the RLS policies in `supabase/schema.sql` before using the workspace
+  beyond local development.
 
 ## Roadmap / future improvements
 

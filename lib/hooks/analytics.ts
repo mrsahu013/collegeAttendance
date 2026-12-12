@@ -1,5 +1,4 @@
 /**
- * Developer note: React data hook (loads Firestore data + derived values).
  * File: lib/hooks/analytics.ts
  */
 

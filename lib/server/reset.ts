@@ -2,8 +2,6 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/reset.ts — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Old version deleted Firestore docs in batches of 400 and removed Auth users
  *   with adminAuth().deleteUser(). Here we batch-delete Postgres rows and use
  *   supabaseAdmin().auth.admin.deleteUser(). Restore the adminDb() file from
  *   git to roll back; `resetWorkspace()` keeps the same return shape.

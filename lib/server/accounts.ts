@@ -2,12 +2,9 @@
  * Developer note: Server-only business logic called by API routes.
  * File: lib/server/accounts.ts — SUPABASE VERSION.
  *
- * FIREBASE ROLLBACK NOTE:
- *   Firestore `runTransaction` writes are now sequential PostgREST writes with
  *   compensating cleanup on failure (Supabase has no cross-table client txn).
  *   `adminAuth()` -> `supabaseAdmin().auth.admin`, `users/{uid}` -> public.users,
  *   `usernames/{name}` -> public.usernames (snake_case columns). Restore the
- *   original adminDb()/Firebase Admin file from git to roll back. Signatures
  *   are unchanged, so API routes compile untouched.
  */
 
@@ -54,7 +51,6 @@ function assignmentId(sectionId: string, uid: string) {
   return `${sectionId}__${uid}`;
 }
 
-// Supabase auth admin helpers (Firebase: getUserByEmail / updateUser / deleteUser).
 async function authUserByEmail(email: string) {
   const { data, error } = await supabaseAdmin().auth.admin.listUsers({ perPage: 1000 });
   if (error) throw new Error(error.message);
@@ -73,7 +69,6 @@ async function authDelete(uid: string) {
   if (error) throw new Error(error.message);
 }
 
-/** Supabase equivalent of Firestore `where("tgUids", "array-contains", uid)`. */
 async function sectionsWithTg(uid: string): Promise<Row[]> {
   const { data, error } = await supabaseAdmin()
     .from("sections")
@@ -154,7 +149,6 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     }
     sectionIds = requested;
   } else {
-    // Firestore students/{id} -> public.students (id = `${sectionId}__${username}`).
     const child = role === "parent"
       ? await getRow("students", "id", assertText(body.linkedStudentId, "Student"))
       : null;
@@ -237,8 +231,6 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     }
   }
 
-  // Firebase Auth -> Supabase Auth (admin.createUser). `email_confirm: true`
-  // keeps sign-in working; Firebase's emailVerified flag had no login effect.
   const { data: created, error: createError } = await supabaseAdmin().auth.admin.createUser({
     email,
     password,
@@ -282,7 +274,6 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
   if (batch) profile.batch = batch;
 
   try {
-    // FIREBASE ROLLBACK NOTE: this block was one Firestore runTransaction();
     // Supabase applies the writes in order and rolls back manually on failure.
     await insertRow("users", profile);
     await insertRow("usernames", { username, uid, email, role, created_at: now });
@@ -297,7 +288,6 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
     }
 
     if (role === "hod") {
-      // FIREBASE ROLLBACK NOTE: Firestore branches/{id} stored hodUid/hodName,
       // but the Supabase `branches` table has no such columns. The HOD link is
       // kept on `users.branch_id`; only touch the timestamp here.
       await updateRow("branches", "id", branchId, { updated_at: now }).catch(() => undefined);
@@ -337,8 +327,6 @@ export async function createAccount(caller: UserProfile, body: Record<string, un
         created_at: now,
         updated_at: now,
       });
-      // FIREBASE ROLLBACK NOTE: sections had studentUids/studentCount in
-      // Firestore; those columns do not exist in public.sections.
       await updateRow("sections", "id", sectionId, {
         ...(batch ? { batch } : {}),
         updated_at: now,
@@ -386,7 +374,6 @@ async function crsInSectionsOfTg(uid: string): Promise<string[]> {
 
 // Helper function `setAccountStatus`.
 async function setAccountStatus(uid: string, status: "active" | "inactive") {
-  // Firebase `disabled` -> Supabase Auth ban duration (login is blocked).
   await authUpdate(uid, { ban_duration: status === "inactive" ? "876000h" : "none" }).catch(() => {});
   await updateRow("users", "uid", uid, {
     status,
@@ -458,7 +445,6 @@ export async function updateAccountUsername(
   });
 
   const oldRow = oldUsername ? await getRow("usernames", "username", oldUsername) : null;
-  // FIREBASE ROLLBACK NOTE: Firestore mapping had a `usernameLower` field;
   // Supabase uses the lowercase username itself as the primary key.
   await upsertRow(
     "usernames",
@@ -672,9 +658,7 @@ export async function assignSection(caller: UserProfile, body: Record<string, un
   const uidColumn = type === "tg" ? "tg_uid" : "cr_uid";
   const arrayColumn = type === "tg" ? "tg_uids" : "cr_uids";
 
-  // FIREBASE ROLLBACK NOTE: the two branches below were Firestore transactions.
   if (action === "assign") {
-    // FIREBASE ROLLBACK NOTE: Firestore assignment docs had collegeId/branchId/
     // createdAt; the Supabase tables only have id, section_id and *_uid.
     await upsertRow(table, {
       id,

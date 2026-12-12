@@ -19,8 +19,6 @@ import {
 } from "@/lib/server/auth";
 import { getCollege } from "@/lib/server/org";
 
-// FIREBASE ROLLBACK NOTE: replaced adminDb() collection/doc writes with
-// supabaseAdmin(). Restore @/lib/firebase/admin + camelCase docs to roll back.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +36,6 @@ export async function POST(request: Request) {
     const code = assertText(body.code, "Branch code", 20).toUpperCase();
 
     const db = supabaseAdmin();
-    // Firestore generated id -> explicit uuid. The branches table has no
     // college_name/status/created_by columns in supabase/schema.sql.
     const id = crypto.randomUUID();
     const now = new Date().toISOString();

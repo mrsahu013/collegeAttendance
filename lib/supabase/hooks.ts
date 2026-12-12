@@ -1,9 +1,6 @@
 /**
- * Realtime hooks that replace lib/firebase/hooks.ts (useLiveQuery/useLiveDoc).
  *
- * FIREBASE ROLLBACK NOTE:
  *   These are the only places that subscribe to realtime changes. To roll back,
- *   switch hook imports in lib/hooks/* back to @/lib/firebase/hooks.
  *
  * Supabase realtime = postgres_changes on a table + a refetch on any event.
  */
