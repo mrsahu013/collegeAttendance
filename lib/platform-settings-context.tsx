@@ -7,6 +7,7 @@
 
 /** Runtime platform settings fetched from the public /api/settings endpoint. */
 import * as React from "react";
+import { X } from "lucide-react";
 
 import { DEFAULT_SETTINGS, normalizeSettings, type PlatformSettings } from "@/lib/platform-settings";
 
@@ -48,16 +49,48 @@ export function usePlatformSettings() {
   return context;
 }
 
+const BANNER_DISMISSED_KEY = "college-attendance-banner-dismissed";
+
 /** Optional global maintenance strip shown when an admin sets a banner. */
 export function MaintenanceBanner() {
   const { settings } = usePlatformSettings();
-  if (!settings.maintenanceBanner) return null;
+  const [dismissedText, setDismissedText] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    // Read on mount only: SSR-safe. Storing the message (not a boolean) means
+    // a NEW admin message is shown again, while the old one stays closed.
+    try {
+      setDismissedText(localStorage.getItem(BANNER_DISMISSED_KEY));
+    } catch {
+      setDismissedText(null);
+    }
+  }, []);
+
+  const message = settings.maintenanceBanner.trim();
+  if (!message || dismissedText === message) return null;
+
   return (
     <div
       role="status"
-      className="bg-amber-500 px-4 py-2 text-center text-sm font-medium text-amber-950"
+      className="flex items-center justify-center gap-3 bg-amber-500 px-4 py-2 text-center text-sm font-medium text-amber-950"
     >
-      {settings.maintenanceBanner}
+      <span>{message}</span>
+      <button
+        type="button"
+        aria-label="Dismiss notice"
+        title="Dismiss notice"
+        className="rounded-full p-0.5 hover:bg-amber-600/30 focus-visible:outline-2 focus-visible:outline-offset-2"
+        onClick={() => {
+          try {
+            localStorage.setItem(BANNER_DISMISSED_KEY, message);
+          } catch {
+            // Ignore storage failures (private mode) — banner still hides now.
+          }
+          setDismissedText(message);
+        }}
+      >
+        <X className="size-4" />
+      </button>
     </div>
   );
 }
