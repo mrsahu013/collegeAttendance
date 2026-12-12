@@ -329,6 +329,23 @@ const [crOpen, setCrOpen] = React.useState(false);
     action: () => Promise<void>;
   } | null>(null);
 
+  const parentRows = React.useMemo(() => {
+    const query = parentSearch.trim().toLowerCase();
+    return users
+      .filter((account) => account.role === "parent")
+      .filter((parent) => {
+        if (!query) return true;
+        const child = students.find((student) => student.id === parent.linkedStudentId);
+        return [
+          child?.name,
+          child?.rollNumber,
+          parent.linkedStudentName,
+          parent.name,
+          parent.username,
+        ].some((value) => String(value ?? "").toLowerCase().includes(query));
+      });
+  }, [users, students, parentSearch]);
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -415,23 +432,6 @@ const [crOpen, setCrOpen] = React.useState(false);
         }
       },
     });
-
-  const parentRows = React.useMemo(() => {
-    const query = parentSearch.trim().toLowerCase();
-    return users
-      .filter((account) => account.role === "parent")
-      .filter((parent) => {
-        if (!query) return true;
-        const child = students.find((student) => student.id === parent.linkedStudentId);
-        return [
-          child?.name,
-          child?.rollNumber,
-          parent.linkedStudentName,
-          parent.name,
-          parent.username,
-        ].some((value) => String(value ?? "").toLowerCase().includes(query));
-      });
-  }, [users, students, parentSearch]);
 
   const deleteParent = (parent: UserProfile) =>
     setPendingConfirm({
