@@ -28,6 +28,7 @@ import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
 import { BulkParentDialog } from "@/components/dashboard/bulk-parent-dialog";
+import { EditParentDialog } from "@/components/dashboard/edit-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -317,6 +318,7 @@ const [crOpen, setCrOpen] = React.useState(false);
   const [bulkParentOpen, setBulkParentOpen] = React.useState(false);
   const [selectedCrs, setSelectedCrs] = React.useState<string[]>([]);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
+  const [editingParent, setEditingParent] = React.useState<UserProfile | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserProfile | null>(null);
   const [pendingConfirm, setPendingConfirm] = React.useState<{
     title: string;
@@ -347,7 +349,9 @@ const [crOpen, setCrOpen] = React.useState(false);
           ? "CR accounts"
         : tab === "students"
           ? "Students"
-          : tab === "student-attendance"
+          : tab === "parents"
+            ? "Parents"
+            : tab === "student-attendance"
             ? "Student attendance"
             : tab === "attendance"
               ? "Report and export"
@@ -405,6 +409,24 @@ const [crOpen, setCrOpen] = React.useState(false);
           toast.success("CR deleted");
         } catch (error) {
           toast.error(error instanceof Error ? error.message : "Could not delete CR.");
+          throw error;
+        }
+      },
+    });
+
+  const deleteParent = (parent: UserProfile) =>
+    setPendingConfirm({
+      title: `Delete ${parent.name}?`,
+      description: "This parent login will be removed. This cannot be undone.",
+      action: async () => {
+        try {
+          await apiFetch("/api/accounts", {
+            method: "DELETE",
+            body: JSON.stringify({ uid: parent.uid }),
+          });
+          toast.success("Parent deleted");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Could not delete parent.");
           throw error;
         }
       },
@@ -607,6 +629,65 @@ const [crOpen, setCrOpen] = React.useState(false);
         </Card>
       ) : null}
 
+      {tab === "parents" ? (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Parents</CardTitle>
+              <CardDescription>Parent accounts linked to students in your assigned sections.</CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setBulkParentOpen(true)}>
+              <Users className="size-3.5" />
+              Bulk add parents
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {users.filter((account) => account.role === "parent").length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="No parents yet"
+                description="Use Bulk add parents to create parent accounts from roll numbers."
+              />
+            ) : (
+              <div className="w-full overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student name</TableHead>
+                      <TableHead>Roll number</TableHead>
+                      <TableHead>Parent name</TableHead>
+                      <TableHead>Mobile number</TableHead>
+                      <TableHead></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {users
+                      .filter((account) => account.role === "parent")
+                      .map((parent) => {
+                        const child = students.find((student) => student.id === parent.linkedStudentId);
+                        return (
+                          <TableRow key={parent.uid}>
+                            <TableCell className="font-medium">{child?.name ?? parent.linkedStudentName ?? "—"}</TableCell>
+                            <TableCell>{child?.rollNumber ?? "—"}</TableCell>
+                            <TableCell>{parent.name}</TableCell>
+                            <TableCell className="font-mono text-xs">{parent.username}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-2">
+                                <Button variant="outline" size="sm" onClick={() => setEditingParent(parent)}>Edit</Button>
+                                <Button variant="destructive" size="sm" onClick={() => deleteParent(parent)}>Delete</Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
       {tab === "student-attendance" ? (
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -800,6 +881,14 @@ const [crOpen, setCrOpen] = React.useState(false);
           key={editingStudent.id}
           student={editingStudent}
           onOpenChange={(open) => (open ? undefined : setEditingStudent(null))}
+        />
+      ) : null}
+      {editingParent ? (
+        <EditParentDialog
+          key={editingParent.uid}
+          parent={editingParent}
+          student={students.find((student) => student.id === editingParent.linkedStudentId)}
+          onOpenChange={(open) => (open ? undefined : setEditingParent(null))}
         />
       ) : null}
       {resetTarget ? (

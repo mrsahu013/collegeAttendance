@@ -415,9 +415,19 @@ export async function updateAccountUsername(
 
   if (target.role === "hod") requireRole(caller, ["admin"]);
   else if (target.role === "tg") requireRole(caller, ["hod"]);
-  else throw new ApiError("Username editing is only available for HOD and TG accounts.");
+  else if (target.role !== "parent") {
+    throw new ApiError("Username editing is only available for HOD, TG and parent accounts.");
+  }
   if (!canManageTarget(caller, target)) {
     throw new ApiError("You do not have permission for this account.", 403);
+  }
+  if (caller.role === "tg") {
+    const section = target.sectionId
+      ? await getRow("sections", "id", target.sectionId)
+      : null;
+    if (!section || !((section.tg_uids ?? []) as string[]).includes(caller.uid)) {
+      throw new ApiError("You do not manage this account's section.", 403);
+    }
   }
 
   const oldUsername = String(target.username ?? "").toLowerCase();
@@ -473,6 +483,62 @@ export async function updateAccountUsername(
   });
 
   return { ok: true, username };
+}
+
+// Mutation helper: `updateParentAccount` edits a parent's name and mobile (username).
+export async function updateParentAccount(
+  caller: UserProfile,
+  body: Record<string, unknown>,
+) {
+  const uid = assertText(body.uid, "Account");
+  const row = await getRow("users", "uid", uid);
+  if (!row) throw new ApiError("Account not found.", 404);
+  const target = mapUser(row) as UserProfile;
+  if (target.role !== "parent") throw new ApiError("This is not a parent account.");
+  if (!canManageTarget(caller, target)) {
+    throw new ApiError("You do not have permission for this account.", 403);
+  }
+  if (caller.role === "tg") {
+    const section = target.sectionId
+      ? await getRow("sections", "id", target.sectionId)
+      : null;
+    if (!section || !((section.tg_uids ?? []) as string[]).includes(caller.uid)) {
+      throw new ApiError("You do not manage this account's section.", 403);
+    }
+  }
+
+  const name = body.name === undefined ? String(target.name ?? "") : assertText(body.name, "Parent name", 100);
+  const mobile = body.mobile === undefined
+    ? String(target.username ?? "")
+    : normalizeUsername(String(body.mobile ?? "").replace(/[\s-]/g, ""));
+  if (!/^[0-9]{10,15}$/.test(mobile)) {
+    throw new ApiError("Father mobile must be 10–15 digits.");
+  }
+
+  if (mobile !== String(target.username ?? "")) {
+    await updateAccountUsername(caller, { uid, username: mobile });
+  }
+  if (name !== String(target.name ?? "")) {
+    await updateRow("users", "uid", uid, {
+      name,
+      updated_at: new Date().toISOString(),
+    });
+    await authUpdate(uid, {
+      user_metadata: { name, username: mobile },
+    } as Record<string, unknown>);
+    await logActivity({
+      actorUid: caller.uid,
+      actorName: caller.name,
+      role: caller.role,
+      action: "updated parent account",
+      target: `${target.name} → ${name}`,
+      category: "user",
+      collegeId: target.collegeId,
+      branchId: target.branchId,
+    });
+  }
+
+  return { ok: true, name, mobile };
 }
 
 // Mutation helper: `updateAccountEmail` performs a write/change.
@@ -705,8 +771,8 @@ export async function deleteAccount(caller: UserProfile, body: Record<string, un
     throw new ApiError("You do not have permission for this account.", 403);
   }
 
-  // CR scoping for TG
-  if (caller.role === "tg" && target.role === "cr") {
+  // CR/parent scoping for TG
+  if (caller.role === "tg" && (target.role === "cr" || target.role === "parent")) {
     const sectionId = target.sectionId;
     if (sectionId) {
       const section = await getRow("sections", "id", sectionId);
