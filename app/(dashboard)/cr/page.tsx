@@ -33,6 +33,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch } from "@/lib/api-client";
 import { formatISODate } from "@/lib/utils";
 import { isAttendanceOpen, kolkataNow } from "@/lib/attendance-window";
+import { minutesToTime } from "@/lib/platform-settings";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import { studentRows } from "@/lib/hooks/analytics";
 import { useCrData } from "@/lib/hooks/use-cr";
 import { useOfflineAttendance } from "@/lib/hooks/use-offline-attendance";
@@ -53,9 +55,15 @@ export default function CrPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "attendance";
   const { user } = useAuth();
+  const { settings } = usePlatformSettings();
+  const windowLabel = `${minutesToTime(settings.attendanceStartMinutes)}–${minutesToTime(settings.attendanceEndMinutes)}`;
+  const windowOverride = {
+    startMinutes: settings.attendanceStartMinutes,
+    endMinutes: settings.attendanceEndMinutes,
+  };
   const [clock, setClock] = React.useState(() => kolkataNow());
   const date = clock.date;
-  const windowOpen = isAttendanceOpen(clock);
+  const windowOpen = isAttendanceOpen(clock, windowOverride) && !settings.markingPaused;
   const [periodId, setPeriodId] = React.useState("");
   const { section, students, attendance, history, range, users, classes, periods, semester, loading, error } =
     useCrData(user, date, periodId);
@@ -166,7 +174,11 @@ export default function CrPage() {
 
   const save = async () => {
     if (!windowOpen) {
-      toast.error("Attendance can only be marked between 08:00 and 15:00.");
+      toast.error(
+        settings.markingPaused
+          ? "Attendance marking is temporarily paused by the administrator."
+          : `Attendance can only be marked between ${minutesToTime(settings.attendanceStartMinutes)} and ${minutesToTime(settings.attendanceEndMinutes)}.`,
+      );
       return;
     }
     const changes: Record<string, AttendanceStatus> = {};
@@ -321,8 +333,10 @@ export default function CrPage() {
               <CardContent>
                 {!windowOpen ? (
                   <div className="mb-3 rounded-lg border border-rose-300 bg-rose-500/10 px-3 py-2 text-xs text-rose-700">
-                    <strong>Time out · {clock.time}</strong> — attendance can only be marked between 08:00
-                    and 15:00 today. Marking is disabled.
+                    <strong>Time out · {clock.time}</strong> —{" "}
+                    {settings.markingPaused
+                      ? "attendance marking is paused by the administrator."
+                      : `attendance can only be marked between ${windowLabel} today. Marking is disabled.`}
                   </div>
                 ) : null}
                 {dirty ? (

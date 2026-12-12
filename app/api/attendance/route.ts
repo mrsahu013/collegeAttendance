@@ -28,6 +28,8 @@ import {
 import { getSectionContext } from "@/lib/server/org";
 import { syncSectionAlerts } from "@/lib/server/alerts";
 import { isAttendanceOpen, isWithinWindow, kolkataNow } from "@/lib/attendance-window";
+import { minutesToTime } from "@/lib/platform-settings";
+import { assertMarkingEnabled } from "@/lib/server/settings";
 import { batchContextLabel } from "@/lib/utils";
 import type { AttendanceStatus } from "@/lib/types";
 
@@ -59,16 +61,24 @@ export async function POST(request: Request) {
     const periodId = body.periodId ? String(body.periodId).trim() : "";
     // queuedAt lets the API accept an offline draft saved inside the window.
     const queuedAt = body.queuedAt ? String(body.queuedAt) : "";
+    // Admin-controlled settings (window + global pause) are read at runtime.
+    const settings = await assertMarkingEnabled();
+    const windowOverride = {
+      startMinutes: settings.attendanceStartMinutes,
+      endMinutes: settings.attendanceEndMinutes,
+    };
     const nowIST = kolkataNow();
     // Today-only rule: compare CR date with IST date (not browser date).
     if (date !== nowIST.date) {
       throw new ApiError("Attendance can only be marked for today.");
     }
     // Offline replay is allowed if the draft was queued while window was open.
-    const replayingOffline = Boolean(queuedAt) && isWithinWindow(queuedAt);
+    const replayingOffline = Boolean(queuedAt) && isWithinWindow(queuedAt, windowOverride);
     // Live save must be inside the window; otherwise reject.
-    if (!replayingOffline && !isAttendanceOpen(nowIST)) {
-      throw new ApiError("Attendance can only be marked between 08:00 and 15:00.");
+    if (!replayingOffline && !isAttendanceOpen(nowIST, windowOverride)) {
+      throw new ApiError(
+        `Attendance can only be marked between ${minutesToTime(settings.attendanceStartMinutes)} and ${minutesToTime(settings.attendanceEndMinutes)}.`,
+      );
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new ApiError("Date must be in YYYY-MM-DD format.");

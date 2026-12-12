@@ -96,6 +96,7 @@ export const navGroups: Record<Role, NavGroup[]> = {
       label: "Command centre",
       items: [
         { label: "Overview", href: "/admin", icon: LayoutDashboard },
+        { label: "Control", href: "/admin?tab=control", icon: Settings, tab: "control" },
         {
           label: "User activity",
           href: "/admin?tab=activity",

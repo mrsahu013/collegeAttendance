@@ -8,7 +8,7 @@
  */
 
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM, needsAttention } from "@/lib/attendance-policy";
+import { getPlatformSettings } from "./settings";
 
 // Boolean check used for conditional logic: `isoWeekKey`.
 export function isoWeekKey(date = new Date()) {
@@ -28,6 +28,7 @@ export function isoWeekKey(date = new Date()) {
  * TGs all receive it. Deterministic ids keep repeated saves from spamming.
  */
 export async function syncSectionAlerts(sectionId: string) {
+  const settings = await getPlatformSettings();
   const db = supabaseAdmin();
   const [sectionRes, studentsRes, attendanceRes] = await Promise.all([
     db.from("sections").select("*").eq("id", sectionId).maybeSingle(),
@@ -67,7 +68,7 @@ export async function syncSectionAlerts(sectionId: string) {
     const percent = marked ? Math.round(((present + late) / marked) * 100) : 0;
     const notificationId = `${studentId}_low_${week}`;
 
-    if (marked > 0 && needsAttention(percent)) {
+    if (marked > 0 && percent < settings.attendanceAlert) {
       const userIds = [
         uidByRoll.get(String(student.roll_number ?? "")) ?? "",
         ...((section.cr_uids ?? []) as string[]),
@@ -84,8 +85,8 @@ export async function syncSectionAlerts(sectionId: string) {
           payload: {
             userIds,
             title: "Attendance alert",
-            body: `${student.name ?? "A student"} is at ${percent}% — minimum attendance is ${ATTENDANCE_MINIMUM}% (alert at ${ATTENDANCE_ALERT}%).`,
-            tone: percent < ATTENDANCE_MINIMUM ? "danger" : "warning",
+            body: `${student.name ?? "A student"} is at ${percent}% — minimum attendance is ${settings.attendanceMinimum}% (alert at ${settings.attendanceAlert}%).`,
+            tone: percent < settings.attendanceMinimum ? "danger" : "warning",
             percent,
           },
           created_at: new Date().toISOString(),

@@ -35,6 +35,7 @@ import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
 import { activityCategoryLabel, isUserActivity } from "@/lib/activity";
 
+import { AdminControlPanel } from "@/components/dashboard/admin-control-panel";
 import { RoleBadge, StatusBadge } from "@/components/dashboard/badges";
 import { EditUsernameDialog } from "@/components/dashboard/edit-username-dialog";
 import { AutoUsernameField } from "@/components/dashboard/auto-username-field";
@@ -456,7 +457,9 @@ export default function AdminPage() {
                   ? "Danger zone"
                   : tab === "activity"
                   ? "User activity"
-                  : `Welcome, ${user?.name ?? "admin"}`
+                  : tab === "control"
+                    ? "Control centre"
+                    : `Welcome, ${user?.name ?? "admin"}`
         }
         description={
           tab === "colleges"
@@ -469,6 +472,8 @@ export default function AdminPage() {
                   ? "Permanently remove every account and record except this Super Admin account."
                   : tab === "activity"
                   ? "Sign-ins, account changes and campus setup, newest first."
+                  : tab === "control"
+                    ? "Runtime settings, data controls and live system health in one place."
                 : "Create colleges and branches, assign HOD accounts and review who is using the platform."
         }
         actions={
@@ -494,6 +499,8 @@ export default function AdminPage() {
           </>
         }
       />
+
+      {tab === "control" ? <AdminControlPanel /> : null}
 
       {tab === "overview" ? (
         <>

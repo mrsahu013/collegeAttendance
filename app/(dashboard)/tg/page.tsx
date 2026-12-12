@@ -51,7 +51,6 @@ import {
 import { apiFetch } from "@/lib/api-client";
 import { cleanSectionLabel, formatISODate, todayISO } from "@/lib/utils";
 import { semesterOfDoc } from "@/lib/semester";
-import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,6 +60,7 @@ import { useTgData } from "@/lib/hooks/use-tg";
 import { percentage } from "@/lib/hooks/mappers";
 
 import { useAuth } from "@/lib/auth-context";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import type { Student, UserProfile } from "@/lib/types";
 
 
@@ -70,6 +70,7 @@ export default function TgPage() {
   const tab = searchParams.get("tab") ?? "overview";
   const router = useRouter();
   const { user } = useAuth();
+  const { settings } = usePlatformSettings();
   const { sections, branchCode, classes, students, users, attendance, loading, error } = useTgData(user);
 
   // A TG supervises specific sections, which may span different semesters.
@@ -150,8 +151,8 @@ export default function TgPage() {
   }, [visibleAttendance, students, today]);
 
   const studentAttendanceRows = React.useMemo(() => {
-    if (attendanceFilter === "critical") return perStudentRows.filter((row) => row.percent < ATTENDANCE_MINIMUM);
-    if (attendanceFilter === "alert") return perStudentRows.filter((row) => row.percent < ATTENDANCE_ALERT);
+    if (attendanceFilter === "critical") return perStudentRows.filter((row) => row.percent < settings.attendanceMinimum);
+    if (attendanceFilter === "alert") return perStudentRows.filter((row) => row.percent < settings.attendanceAlert);
     return perStudentRows;
   }, [perStudentRows, attendanceFilter]);
 
@@ -204,8 +205,8 @@ export default function TgPage() {
       Absent: totalAbsent,
       "Marked days": totalMarked,
       "Overall attendance (%)": overallPercent,
-      "Minimum (%)": ATTENDANCE_MINIMUM,
-      "Alert (%)": ATTENDANCE_ALERT,
+      "Minimum (%)": settings.attendanceMinimum,
+      "Alert (%)": settings.attendanceAlert,
     }];
 
     const sectionRows = sections
@@ -735,8 +736,8 @@ const [crOpen, setCrOpen] = React.useState(false);
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All students</SelectItem>
-                  <SelectItem value="critical">Below {ATTENDANCE_MINIMUM}%</SelectItem>
-                  <SelectItem value="alert">Below {ATTENDANCE_ALERT}%</SelectItem>
+                  <SelectItem value="critical">Below {settings.attendanceMinimum}%</SelectItem>
+                  <SelectItem value="alert">Below {settings.attendanceAlert}%</SelectItem>
                 </SelectContent>
               </Select>
               <Button variant="outline" size="sm" onClick={downloadStudentAttendanceExcel}>
@@ -749,9 +750,9 @@ const [crOpen, setCrOpen] = React.useState(false);
             <p className="mb-3 text-xs text-muted-foreground">
               {studentAttendanceRows.length} of {students.length} students
               {attendanceFilter === "critical"
-                ? ` below ${ATTENDANCE_MINIMUM}%`
+                ? ` below ${settings.attendanceMinimum}%`
                 : attendanceFilter === "alert"
-                  ? ` below ${ATTENDANCE_ALERT}%`
+                  ? ` below ${settings.attendanceAlert}%`
                   : ""}
             </p>
             {studentAttendanceRows.length === 0 ? (

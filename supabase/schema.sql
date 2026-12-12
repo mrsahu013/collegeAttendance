@@ -267,3 +267,28 @@ create policy "weekly_reports_select_auth" on public.weekly_reports for select t
 create policy "tg_assignments_select_auth" on public.tg_assignments for select to authenticated using (true);
 create policy "cr_assignments_select_auth" on public.cr_assignments for select to authenticated using (true);
 create policy "activity_logs_select_auth" on public.activity_logs for select to authenticated using (true);
+
+-- ---------------------------------------------------------------------------
+-- Platform settings: Super Admin controls these at /admin?tab=control.
+-- Values are read at runtime, so no redeploy is needed after a change.
+-- ---------------------------------------------------------------------------
+create table if not exists public.platform_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz default now(),
+  updated_by text
+);
+
+insert into public.platform_settings (key, value) values
+  ('attendance_start_minutes', '480'::jsonb),
+  ('attendance_end_minutes', '900'::jsonb),
+  ('attendance_minimum', '60'::jsonb),
+  ('attendance_alert', '75'::jsonb),
+  ('attendance_excellent', '85'::jsonb),
+  ('marking_paused', 'false'::jsonb),
+  ('maintenance_banner', '""'::jsonb)
+on conflict (key) do nothing;
+
+alter table public.platform_settings enable row level security;
+create policy "platform_settings_select_anon" on public.platform_settings for select to anon using (true);
+create policy "platform_settings_select_auth" on public.platform_settings for select to authenticated using (true);

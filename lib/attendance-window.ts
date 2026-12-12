@@ -49,13 +49,21 @@ export function kolkataNow(date = new Date()) {
   return { date: dateText, minutes: hour * 60 + minute, time };
 }
 
+/** Optional admin overrides from platform_settings (DB-backed Control tab). */
+export interface WindowOverride {
+  startMinutes?: number;
+  endMinutes?: number;
+}
+
 /** True only when the current IST time is inside the window. */
-export function isAttendanceOpen(now = kolkataNow()) {
+export function isAttendanceOpen(now = kolkataNow(), override: WindowOverride = {}) {
+  const start = override.startMinutes ?? ATTENDANCE_START_MINUTES;
+  const end = override.endMinutes ?? ATTENDANCE_END_MINUTES;
   // End time is exclusive: at 15:00 exactly, marking is closed.
-  return now.minutes >= ATTENDANCE_START_MINUTES && now.minutes < ATTENDANCE_END_MINUTES;
+  return now.minutes >= start && now.minutes < end;
 }
 
 /** Same check, but for an arbitrary timestamp (used by the API on queued saves). */
-export function isWithinWindow(value: string | Date) {
-  return isAttendanceOpen(kolkataNow(new Date(value)));
+export function isWithinWindow(value: string | Date, override: WindowOverride = {}) {
+  return isAttendanceOpen(kolkataNow(new Date(value)), override);
 }

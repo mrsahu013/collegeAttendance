@@ -30,8 +30,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useStudentData } from "@/lib/hooks/use-student";
 import { formatISODate } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import { monthMatrix } from "@/lib/hooks/analytics";
-import { ATTENDANCE_ALERT, ATTENDANCE_EXCELLENT } from "@/lib/attendance-policy";
 import type { AttendanceStatus } from "@/lib/types";
 
 const statusMeta: Record<AttendanceStatus, { label: string; className: string }> = {
@@ -46,6 +46,7 @@ export default function StudentPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
   const { user } = useAuth();
+  const { settings } = usePlatformSettings();
   const { student, section, branchCode, semester, attendance, loading, error } = useStudentData(user);
 
   const myStatuses = React.useMemo(() => {
@@ -138,7 +139,7 @@ export default function StudentPage() {
                   icon={CalendarDays}
                   tone="sky"
                 />
-                <StatCard label="Overall attendance" value={percentageValue ? `${percentageValue}%` : "—"} icon={TrendingUp} tone={percentageValue >= ATTENDANCE_EXCELLENT ? "success" : percentageValue >= ATTENDANCE_ALERT ? "warning" : "danger"} />
+                <StatCard label="Overall attendance" value={percentageValue ? `${percentageValue}%` : "—"} icon={TrendingUp} tone={percentageValue >= settings.attendanceExcellent ? "success" : percentageValue >= settings.attendanceAlert ? "warning" : "danger"} />
                 <StatCard label="Sessions marked" value={String((attendance ?? []).length)} icon={CalendarCheck} tone="violet" />
               </div>
               <Card>

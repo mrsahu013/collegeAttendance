@@ -14,8 +14,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { attendanceBand, ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { studentRows } from "@/lib/hooks/analytics";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import type { AttendanceDoc, ClassRoom, Section, Student } from "@/lib/types";
 
 /**
@@ -27,7 +27,7 @@ export function LowAttendanceList({
   attendance,
   sections,
   classes = [],
-  threshold = ATTENDANCE_ALERT,
+  threshold,
   limit = 8,
 }: {
   students: Student[];
@@ -37,8 +37,10 @@ export function LowAttendanceList({
   threshold?: number;
   limit?: number;
 }) {
+  const { settings } = usePlatformSettings();
+  const alertThreshold = threshold ?? settings.attendanceAlert;
   const flagged = studentRows(students, attendance)
-    .filter((row) => row.marked > 0 && row.percent < threshold)
+    .filter((row) => row.marked > 0 && row.percent < alertThreshold)
     .sort((a, b) => a.percent - b.percent)
     .slice(0, limit);
 
@@ -56,7 +58,7 @@ export function LowAttendanceList({
           Low attendance watchlist
         </CardTitle>
         <CardDescription>
-          Alert below {threshold}% · minimum attendance is {ATTENDANCE_MINIMUM}%.
+          Alert below {alertThreshold}% · minimum attendance is {settings.attendanceMinimum}%.
           Follow up with the CR and the assigned TG.
         </CardDescription>
       </CardHeader>
@@ -90,7 +92,7 @@ export function LowAttendanceList({
                     {row.present + row.late}/{row.marked} days
                   </span>
                   <AttendanceBadge value={row.percent} showLabel />
-                  {attendanceBand(row.percent) === "critical" ? (
+                  {row.percent < settings.attendanceMinimum ? (
                     <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
                       below minimum
                     </span>

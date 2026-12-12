@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { AuthProvider } from "@/lib/auth-context";
+import { MaintenanceBanner, PlatformSettingsProvider } from "@/lib/platform-settings-context";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -56,7 +57,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           enableSystem
           disableTransitionOnChange
         >
-          <AuthProvider>{children}</AuthProvider>
+          <PlatformSettingsProvider>
+            <MaintenanceBanner />
+            <AuthProvider>{children}</AuthProvider>
+          </PlatformSettingsProvider>
           <Toaster />
         </ThemeProvider>
       </body>

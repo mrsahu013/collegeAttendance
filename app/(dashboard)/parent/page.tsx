@@ -29,12 +29,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/lib/auth-context";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import { formatISODate } from "@/lib/utils";
-import {
-  ATTENDANCE_ALERT,
-  ATTENDANCE_MINIMUM,
-  needsAttention,
-} from "@/lib/attendance-policy";
 import { studentPercentage } from "@/lib/hooks/mappers";
 import { useParentData } from "@/lib/hooks/use-parent";
 import type { AttendanceStatus } from "@/lib/types";
@@ -51,6 +47,7 @@ export default function ParentPage() {
   const searchParams = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
   const { user } = useAuth();
+  const { settings } = usePlatformSettings();
   const { student, section, attendance, loading, error } = useParentData(user);
 
   const statuses = React.useMemo(() => {
@@ -104,17 +101,17 @@ export default function ParentPage() {
                 <StatCard label="Roll number" value={student.rollNumber} icon={FileText} tone="sky" />
                 <StatCard label="Batch" value={student.batch ?? "—"} icon={CalendarDays} tone="violet" />
                 <StatCard label="Section" value={section?.name ?? "—"} icon={CalendarDays} tone="violet" />
-                <StatCard label="Attendance" value={`${percent}%`} icon={TrendingUp} tone={needsAttention(percent) ? "danger" : "success"} />
+                <StatCard label="Attendance" value={`${percent}%`} icon={TrendingUp} tone={percent < settings.attendanceAlert ? "danger" : "success"} />
               </div>
 
-              {needsAttention(percent) && marked > 0 ? (
+              {percent < settings.attendanceAlert && marked > 0 ? (
                 <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-500/10 p-4">
                   <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" />
                   <div>
                     <p className="text-sm font-semibold">Attendance needs attention</p>
                     <p className="text-xs text-muted-foreground">
-                      Current attendance is {percent}%. The alert level is {ATTENDANCE_ALERT}% and the
-                      minimum is {ATTENDANCE_MINIMUM}%. Please encourage regular attendance.
+                      Current attendance is {percent}%. The alert level is {settings.attendanceAlert}% and the
+                      minimum is {settings.attendanceMinimum}%. Please encourage regular attendance.
                     </p>
                   </div>
                 </div>

@@ -63,13 +63,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { apiFetch, apiFetchBlob } from "@/lib/api-client";
 import { batchContextLabel, formatISODate, todayISO } from "@/lib/utils";
 import { semesterOfDoc } from "@/lib/semester";
-import { ATTENDANCE_ALERT, ATTENDANCE_MINIMUM } from "@/lib/attendance-policy";
 import { useHodData, useWeeklyReports } from "@/lib/hooks/use-hod";
 import { percentage } from "@/lib/hooks/mappers";
 import { lastNDates, studentRows } from "@/lib/hooks/analytics";
 
 import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth-context";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import type { ClassRoom, Section, Student, UserProfile, WeeklyReport } from "@/lib/types";
 import { BulkAddStudentsDialog, classLabel, sectionLabel } from "@/components/hod/bulk-add-students";
 
@@ -119,6 +119,7 @@ export default function HodPage() {
   const tab = searchParams.get("tab") ?? "overview";
   const router = useRouter();
   const { user } = useAuth();
+  const { settings } = usePlatformSettings();
   const {
     branch,
     users,
@@ -799,8 +800,8 @@ const branchTgs = React.useMemo(
 
   const studentAttendanceRows = React.useMemo(() => {
     const rows = studentRows(scopedStudents, visibleAttendance);
-    if (attendanceFilter === "critical") return rows.filter((row) => row.percent < ATTENDANCE_MINIMUM);
-    if (attendanceFilter === "alert") return rows.filter((row) => row.percent < ATTENDANCE_ALERT);
+    if (attendanceFilter === "critical") return rows.filter((row) => row.percent < settings.attendanceMinimum);
+    if (attendanceFilter === "alert") return rows.filter((row) => row.percent < settings.attendanceAlert);
     return rows;
   }, [scopedStudents, visibleAttendance, attendanceFilter]);
 
@@ -1033,8 +1034,8 @@ const branchTgs = React.useMemo(
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All students</SelectItem>
-                  <SelectItem value="critical">Below {ATTENDANCE_MINIMUM}%</SelectItem>
-                  <SelectItem value="alert">Below {ATTENDANCE_ALERT}%</SelectItem>
+                  <SelectItem value="critical">Below {settings.attendanceMinimum}%</SelectItem>
+                  <SelectItem value="alert">Below {settings.attendanceAlert}%</SelectItem>
                 </SelectContent>
               </Select>
               <Button variant="outline" size="sm" onClick={downloadStudentAttendanceExcel}>
@@ -1047,9 +1048,9 @@ const branchTgs = React.useMemo(
             <p className="mb-3 text-xs text-muted-foreground">
               {studentAttendanceRows.length} of {scopedStudents.length} students
               {attendanceFilter === "critical"
-                ? ` below ${ATTENDANCE_MINIMUM}%`
+                ? ` below ${settings.attendanceMinimum}%`
                 : attendanceFilter === "alert"
-                  ? ` below ${ATTENDANCE_ALERT}%`
+                  ? ` below ${settings.attendanceAlert}%`
                   : ""}
             </p>
             {studentAttendanceRows.length === 0 ? (

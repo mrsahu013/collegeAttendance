@@ -1,10 +1,12 @@
+"use client";
+
 /**
  * Developer note: Dashboard UI component (reusable across role pages).
  * File: components/dashboard/badges.tsx
  */
 
 import { Badge } from "@/components/ui/badge";
-import { attendanceBand } from "@/lib/attendance-policy";
+import { usePlatformSettings } from "@/lib/platform-settings-context";
 import { cn } from "@/lib/utils";
 
 const bandStyle = {
@@ -24,7 +26,16 @@ export function AttendanceBadge({
   className?: string;
   showLabel?: boolean;
 }) {
-  const band = attendanceBand(value);
+  const { settings } = usePlatformSettings();
+  // Bands use admin-controlled thresholds from the Control tab.
+  const band =
+    value >= settings.attendanceExcellent
+      ? "excellent"
+      : value >= settings.attendanceAlert
+        ? "good"
+        : value >= settings.attendanceMinimum
+          ? "low"
+          : "critical";
   const style = bandStyle[band];
 
   return (
