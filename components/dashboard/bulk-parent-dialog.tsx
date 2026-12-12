@@ -5,8 +5,9 @@
  * File: components/dashboard/bulk-parent-dialog.tsx
  */
 import * as React from "react";
-import { Loader2, Search, UserPlus } from "lucide-react";
+import { FileSpreadsheet, Loader2, Search, Upload, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import * as XLSX from "xlsx";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,46 @@ function parseRows(text: string): Array<ParentRow | { error: string }> {
     });
 }
 
+/** Pick the best matching column name from an uploaded CSV/Excel sheet. */
+function pickKey(keys: string[], patterns: RegExp[]): string | undefined {
+  for (const pattern of patterns) {
+    const found = keys.find((key) => pattern.test(key));
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Convert a CSV/Excel file into editable `roll, father, mobile` lines. */
+async function fileToText(file: File): Promise<string> {
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  if (!rows.length) return "";
+
+  const keys = Object.keys(rows[0]).map((key) => key.toLowerCase().replace(/[\s_-]+/g, ""));
+  const rollKey = pickKey(keys, [/rollnumber/, /roll/, /registration/, /^number$/]);
+  const fatherKey = pickKey(keys, [/fathername/, /guardianname/, /parentname/, /father/]);
+  const mobileKey = pickKey(keys, [/fathermobile/, /mobile/, /phone/, /contact/]);
+
+  return rows
+    .map((row) => {
+      const values = Object.keys(row).map((key) => String(row[key] ?? "").trim());
+      const lookup = (match?: string) => {
+        if (!match) return "";
+        const actual = Object.keys(row).find(
+          (key) => key.toLowerCase().replace(/[\s_-]+/g, "") === match,
+        );
+        return actual ? String(row[actual] ?? "").trim() : "";
+      };
+      const roll = lookup(rollKey) || values[0] || "";
+      const father = lookup(fatherKey) || values[1] || "";
+      const mobile = lookup(mobileKey) || values[2] || "";
+      return `${roll},${father},${mobile}`;
+    })
+    .filter((line) => line.replace(/[,]/g, "").trim().length > 0)
+    .join("\n");
+}
+
 /** Bulk-add parent accounts after checking each roll number. */
 export function BulkParentDialog({
   open,
@@ -79,6 +120,33 @@ export function BulkParentDialog({
   const [text, setText] = React.useState("");
   const [results, setResults] = React.useState<RowResult[]>([]);
   const [busy, setBusy] = React.useState<"check" | "add" | null>(null);
+  const [mode, setMode] = React.useState<"paste" | "file">("paste");
+  const [fileName, setFileName] = React.useState("");
+  const fileRef = React.useRef<HTMLInputElement>(null);
+
+  const loadFile = async (file: File) => {
+    try {
+      const loaded = await fileToText(file);
+      if (!loaded) {
+        toast.error("No rows found in the file.");
+        return;
+      }
+      const count = loaded.split("\n").length;
+      setText(loaded);
+      setResults([]);
+      setFileName(file.name);
+      setMode("paste");
+      toast.success(`Loaded ${count} row${count === 1 ? "" : "s"} from ${file.name}. Check them before adding.`);
+    } catch {
+      toast.error("Could not read the file. Use CSV or Excel (.xlsx/.xls).");
+    }
+  };
+
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) await loadFile(file);
+    event.target.value = "";
+  };
 
   const submit = async (checkOnly: boolean) => {
     const parsed = parseRows(text);
@@ -125,14 +193,64 @@ export function BulkParentDialog({
         <DialogHeader>
           <DialogTitle>Bulk add parents</DialogTitle>
           <DialogDescription>
-            One row per parent: <strong>roll number, father name, father mobile</strong>.
-            The roll number is checked in your assigned sections before an account is created.
-            The father&apos;s mobile becomes the parent username and password.
+            Paste rows or upload a CSV/Excel file with <strong>roll number, father name,
+            father mobile</strong> columns. The roll number is checked in your assigned
+            sections before an account is created. The father&apos;s mobile becomes the
+            parent username and password.
           </DialogDescription>
         </DialogHeader>
 
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "paste" ? "default" : "outline"}
+            onClick={() => setMode("paste")}
+          >
+            Paste rows
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === "file" ? "default" : "outline"}
+            onClick={() => setMode("file")}
+          >
+            <FileSpreadsheet className="size-3.5" />
+            Upload CSV / Excel
+          </Button>
+        </div>
+
+        {mode === "file" ? (
+          <div
+            className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-center"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const file = event.dataTransfer.files?.[0];
+              if (file) void loadFile(file);
+            }}
+          >
+            <Upload className="size-6 text-muted-foreground" />
+            <p className="text-sm font-medium">Drop a CSV or Excel file here</p>
+            <p className="text-xs text-muted-foreground">
+              Columns: roll number, father name, father mobile. The file is loaded into the editor below.
+            </p>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              className="hidden"
+              onChange={(event) => void handleFile(event)}
+            />
+            <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
+              Choose file
+            </Button>
+            {fileName ? <p className="text-xs text-muted-foreground">Last file: {fileName}</p> : null}
+          </div>
+        ) : null}
+
         <div className="space-y-2">
-          <Label htmlFor="bulk-parent-rows">Parent rows</Label>
+          <Label htmlFor="bulk-parent-rows">Parent rows {fileName ? `· from ${fileName}` : ""}</Label>
           <Textarea
             id="bulk-parent-rows"
             rows={8}
@@ -146,6 +264,7 @@ export function BulkParentDialog({
           />
           <p className="text-xs text-muted-foreground">
             Commas, tabs or pipes work as separators. A header line starting with “roll” is ignored.
+            Uploaded files are shown here so you can edit them before checking/adding.
           </p>
         </div>
 

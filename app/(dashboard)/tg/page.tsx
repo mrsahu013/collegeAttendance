@@ -28,7 +28,6 @@ import { AttendanceTrendChart } from "@/components/charts/attendance-trend";
 import { AttendanceBadge, StatusBadge } from "@/components/dashboard/badges";
 import { BulkAccountBar, type BulkAccountAction } from "@/components/dashboard/bulk-account-bar";
 import { BulkParentDialog } from "@/components/dashboard/bulk-parent-dialog";
-import { CreateParentDialog } from "@/components/dashboard/create-parent-dialog";
 import { EditStudentDialog } from "@/components/dashboard/edit-student-dialog";
 import { EmptyState } from "@/components/dashboard/empty-state";
 import { LowAttendanceList } from "@/components/dashboard/low-attendance-list";
@@ -315,7 +314,6 @@ export default function TgPage() {
   
 const [crOpen, setCrOpen] = React.useState(false);
   const [studentOpen, setStudentOpen] = React.useState(false);
-  const [parentOpen, setParentOpen] = React.useState(false);
   const [bulkParentOpen, setBulkParentOpen] = React.useState(false);
   const [selectedCrs, setSelectedCrs] = React.useState<string[]>([]);
   const [editingStudent, setEditingStudent] = React.useState<Student | null>(null);
@@ -564,9 +562,6 @@ const [crOpen, setCrOpen] = React.useState(false);
               <CardDescription>Students in your assigned sections.</CardDescription>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setParentOpen(true)}>
-                Add parent
-              </Button>
               <Button variant="outline" size="sm" onClick={() => setBulkParentOpen(true)}>
                 <Users className="size-3.5" />
                 Bulk parents
@@ -799,11 +794,6 @@ const [crOpen, setCrOpen] = React.useState(false);
 
       <CreateCrDialog open={crOpen} onOpenChange={setCrOpen} sections={sections} />
       <CreateStudentDialog open={studentOpen} onOpenChange={setStudentOpen} sections={sections} />
-      <CreateParentDialog
-        open={parentOpen}
-        onOpenChange={setParentOpen}
-        students={students}
-      />
       <BulkParentDialog open={bulkParentOpen} onOpenChange={setBulkParentOpen} />
       {editingStudent ? (
         <EditStudentDialog
